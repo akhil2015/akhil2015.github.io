@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b1838">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Tower to Heaven: stack a swaying stone tower into the sky, one perfect floor at a time. Beat your friends on the global leaderboard.">
+<meta name="apple-mobile-web-app-title" content="Tower to Heaven">
+<meta property="og:title" content="Tower to Heaven">
+<meta property="og:description" content="Stack a swaying tower into the sky. How high can you build?">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1838'/%3E%3Crect x='14' y='46' width='36' height='8' rx='2' fill='%23c9a884'/%3E%3Crect x='17' y='36' width='30' height='8' rx='2' fill='%23e3c79f'/%3E%3Crect x='20' y='26' width='24' height='8' rx='2' fill='%23d39a4e'/%3E%3Crect x='23' y='16' width='18' height='8' rx='2' fill='%23ffd08a'/%3E%3Cellipse cx='32' cy='10' rx='9' ry='2.6' fill='none' stroke='%23ffe3a3' stroke-width='2'/%3E%3C/svg%3E">
+<title>Tower to Heaven</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800;9..144,900&family=Outfit:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage" aria-label="Tower to Heaven. Tap to drop a floor."></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+<div id="floats" aria-hidden="true"></div>
+
+<!-- in-game HUD -->
+<div id="hud">
+  <button id="btnPause" class="icon-btn" aria-label="Pause">
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1.2"/><rect x="11" y="2" width="4" height="14" rx="1.2"/></svg>
+  </button>
+  <div class="hud-mid">
+    <div id="hFloor">0</div>
+    <div id="hBest">Best 0</div>
+    <div id="hCombo"></div>
+  </div>
+  <div class="coin-pill sm" aria-label="Coins this run"><i class="coin" aria-hidden="true"></i><span id="hCoins">0</span></div>
+</div>
+<div id="gust" aria-hidden="true"><svg width="54" height="30" viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15h42M34 4l12 11-12 11"/></svg><span>GUST</span></div>
+<div id="banner" aria-live="polite"><div class="bn-rule"></div><div id="bnFloor"></div><div id="bnName"></div><div id="bnBonus"></div><div class="bn-rule"></div></div>
+<div id="tut" aria-live="polite"><span class="tut-ring" aria-hidden="true"></span><p>Tap to drop.<br><b>Line it up perfectly.</b></p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- start screen -->
+<section class="screen" id="scrHome" aria-hidden="true">
+  <div class="home-bar">
+    <button class="me-chip" id="meChip" aria-label="Change your name"><span class="me-av" id="meAv">?</span><span class="me-name" id="meName">Builder</span></button>
+    <span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span>
+  </div>
+  <div class="logo">
+    <svg class="halo" viewBox="0 0 80 40" aria-hidden="true">
+      <defs><radialGradient id="hg" cx="50%" cy="100%" r="80%"><stop offset="0" stop-color="#fff6d8"/><stop offset=".5" stop-color="#ffd08a" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a6a" stop-opacity="0"/></radialGradient></defs>
+      <path d="M40 40 L4 6 M40 40 L22 0 M40 40 L40 0 M40 40 L58 0 M40 40 L76 6" stroke="url(#hg)" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="40" cy="36" rx="16" ry="4" fill="none" stroke="#ffe3a3" stroke-width="2.4"/>
+    </svg>
+    <h1 class="title"><span>Tower</span><small>to</small><span>Heaven</span></h1>
+    <div class="hero-best" aria-live="polite"><small id="homeBestLbl">Best · Classic</small><b id="homeBest">0</b></div>
+  </div>
+  <div class="grow"></div>
+  <div class="home-bottom">
+    <div class="mode-sw" role="group" aria-label="Mode">
+      <button class="ms-arrow" id="modePrev" aria-label="Previous mode">‹</button>
+      <div class="ms-mid"><span class="ms-name" id="homeMode">Classic</span><span class="ms-desc" id="homeDesc"></span></div>
+      <button class="ms-arrow" id="modeNext" aria-label="Next mode">›</button>
+    </div>
+    <button class="tap-play" id="btnPlay"><span class="tp-ring" aria-hidden="true"></span>Tap to build</button>
+    <nav class="home-nav round">
+      <button class="nav-btn" data-go="builds"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="16" width="16" height="5" rx="1"/><rect x="6" y="9.5" width="12" height="5" rx="1"/><rect x="8" y="3" width="8" height="5" rx="1"/></svg><i class="dot" id="buildDot"></i></span><span>Builds</span></button>
+      <button class="nav-btn" data-go="missions"><span class="nav-ico ring" id="misRing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h2.4v18H7zM10.4 4h8l-2 3.6 2 3.6h-8z"/></svg></span><span>Missions</span><span class="badge" id="misBadge"></span></button>
+      <button class="nav-btn" data-go="ranks"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-7h5v7zM9.5 21V9h5v12zM16 21v-10h5v10z"/><path d="M12 1.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 7.5 9.6 8.7l.5-2.6-1.9-1.8 2.6-.4z"/></svg></span><span>Ranks</span></button>
+      <button class="nav-btn" data-go="settings"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.4.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill-rule="evenodd"/></svg></span><span>Settings</span></button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen sheet-screen" id="scrModes" aria-hidden="true">
+  <div class="sheet">
+    <header class="sheet-head"><button class="icon-btn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2>Modes</h2><span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span></header>
+    <div class="sheet-body" id="modeList"></div>
+  </div>
+</section>
+
+<section class="screen sheet-screen" id="scrBuilds" aria-hidden="true">
+  <div class="sheet">
+    <header class="sheet-head"><button class="icon-btn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2>Builds</h2><span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span></header>
+    <p class="sheet-note">Each build changes the stone, the light and the pitch of the tower. The tower behind updates as you equip.</p>
+    <div class="sheet-body build-grid" id="buildList"></div>
+  </div>
+</section>
+
+<section class="screen sheet-screen" id="scrMissions" aria-hidden="true">
+  <div class="sheet">
+    <header class="sheet-head"><button class="icon-btn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2>Missions</h2><span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span></header>
+    <p class="sheet-note">The daily mission pays half again and changes each day. The others are replaced as you finish them.</p>
+    <ul class="sheet-body mis-list" id="misList"></ul>
+    <p class="fine" id="misStats"></p>
+  </div>
+</section>
+
+<section class="screen sheet-screen" id="scrSettings" aria-hidden="true">
+  <div class="sheet">
+    <header class="sheet-head"><button class="icon-btn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2>Settings</h2><span></span></header>
+    <div class="sheet-body" id="setList"></div>
+  </div>
+</section>
+
+<section class="screen sheet-screen" id="scrRanks" aria-hidden="true">
+  <div class="sheet">
+    <header class="sheet-head"><button class="icon-btn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2>Leaderboard</h2><span></span></header>
+    <div class="seg rk-tabs" id="rkTabs" role="tablist"></div>
+    <p class="sheet-note" id="rkNote"></p>
+    <ol class="sheet-body rk-list" id="rkList"></ol>
+    <p class="fine" id="rkFine">Your name and best floors are shown to everyone who opens this game.</p>
+  </div>
+</section>
+
+<section class="screen center-screen" id="scrName" aria-hidden="true">
+  <form class="sheet small name-sheet" id="nameForm" autocomplete="off">
+    <h2 id="nameTitle">Who is building?</h2>
+    <p class="muted">Pick a name for the global leaderboard.</p>
+    <input id="nameInput" maxlength="16" placeholder="Your name" aria-label="Your name" enterkeyhint="done" spellcheck="false">
+    <p class="name-err" id="nameErr"></p>
+    <button class="btn btn-primary btn-xl" type="submit">Let's build</button>
+    <p class="fine">Shown publicly next to your best floors. You can change it in Settings.</p>
+  </form>
+</section>
+
+<section class="screen center-screen" id="scrPause" aria-hidden="true">
+  <div class="sheet small">
+    <h2>Paused</h2>
+    <p class="muted" id="pauseInfo"></p>
+    <button class="btn btn-primary btn-xl" id="btnResume">Resume</button>
+    <div class="row2">
+      <button class="btn" id="btnRestart">Restart</button>
+      <button class="btn" id="btnQuit">Home</button>
+    </div>
+    <div class="quick">
+      <button class="chip-btn" id="qMusic" aria-pressed="true">Music</button>
+      <button class="chip-btn" id="qSfx" aria-pressed="true">Sound</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen over-screen" id="scrOver" aria-hidden="true">
+  <div class="results" id="results">
+    <div class="r-mode" id="oMode">Classic</div>
+    <div class="r-big" id="oFloor">0</div>
+    <div class="r-lbl" id="oFloorLbl">floors raised</div>
+    <span class="nb" id="oNew">New best</span>
+    <div class="r-chase" id="oChase">
+      <div class="rc-row"><span id="oChaseTxt"></span><b id="oBest"></b></div>
+      <div class="bar chase"><i id="oChaseBar"></i><em id="oChaseMark"></em></div>
+    </div>
+    <div class="r-stats">
+      <div><b id="oPerf">0</b><small>Perfects</small></div>
+      <div><b id="oStreak">0</b><small>Best streak</small></div>
+      <div><b id="oGusts">0</b><small>Gusts</small></div>
+    </div>
+    <div class="r-coins"><i class="coin" aria-hidden="true"></i><span>+<span id="oCoins">0</span></span><small id="oCoinNote"></small></div>
+    <ul class="r-mis" id="oMis"></ul>
+    <div class="r-goals" id="oGoals"></div>
+    <button class="r-rank" id="oRank" data-go="ranks"></button>
+    <div class="r-btns">
+      <button class="btn btn-primary btn-xl" id="btnRetry">Retry</button>
+      <button class="btn" id="btnHome">Home</button>
+    </div>
+    <p class="r-hint" id="oHint">Tap anywhere to retry</p>
+  </div>
+</section>
+
+<div id="fade"></div>
+<div id="boot"><div class="boot-title">Tower to Heaven</div><div id="bootMsg">Raising the tower...</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/pwa.js"></script>
+<script src="js/lb-config.js"></script>
+<script src="js/lb.js"></script>
+<script src="js/board.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

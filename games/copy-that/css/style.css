@@ -1,0 +1,152 @@
+/*
+VOICE: getaway-night swagger; loud logo, quiet chrome, nothing in the way of the chase.
+IDEA: a heist crew's night — sodium streetlight gold vs. siren red/blue.
+PICTURE: the live 3D chase behind every menu; the city map during play.
+COLOUR and TYPE: midnight ink, sodium gold, siren red/blue, safehouse mint; Saira Stencil One logo, Saira Condensed numbers, Saira text.
+LAYOUT: logo upper third, menu stack lower third, HUD hugging the edges.
+*/
+:root{color-scheme:dark;--bg:#06080f;--ink:#f4f1ea;--gold:#ffc23d;--gold2:#ffdf8a;--red:#ff3b4e;--blue:#3d7bff;--mint:#5ef0a0;--soft:#aab3c8;--glass:rgba(10,13,24,.72);--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:16px/1.45 Saira,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:inherit}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));pointer-events:none;transition:opacity .35s ease,transform .35s ease}
+.scr.off{opacity:0;visibility:hidden;transform:translateY(8px)}
+.scr .ui{pointer-events:auto}
+
+/* ---------- start ---------- */
+#start{justify-content:space-between;background:linear-gradient(180deg,rgba(6,8,15,.55) 0%,rgba(6,8,15,0) 30%,rgba(6,8,15,0) 52%,rgba(6,8,15,.85) 100%)}
+.logo{margin-top:clamp(10px,6vh,70px);text-align:center;line-height:.86;position:relative}
+.logo .w{display:block;font-family:'Saira Stencil One',sans-serif;font-size:clamp(68px,21vw,150px);color:var(--gold);letter-spacing:.02em;animation:siren 1.2s steps(1) infinite;text-shadow:0 0 18px rgba(255,59,78,.75),0 6px 0 #3a2400}
+.logo .w+.w{animation-delay:.6s;color:var(--ink)}
+@keyframes siren{0%{text-shadow:0 0 22px rgba(255,59,78,.9),0 0 60px rgba(255,59,78,.45),0 6px 0 #3a2400}50%{text-shadow:0 0 22px rgba(61,123,255,.95),0 0 60px rgba(61,123,255,.45),0 6px 0 #3a2400}}
+.logo::after{content:"";position:absolute;left:-10%;right:-10%;top:48%;height:2px;background:linear-gradient(90deg,transparent,var(--gold2),transparent);opacity:.7;animation:sweep 3.2s ease-in-out infinite}
+@keyframes sweep{0%,100%{transform:scaleX(.2);opacity:0}50%{transform:scaleX(1);opacity:.8}}
+.tagline{margin:26px auto 0;line-height:1.4;max-width:28ch;font-size:clamp(15px,4vw,18px);color:var(--ink);text-shadow:0 2px 8px #000;text-wrap:balance}
+.menu{display:grid;gap:10px;width:min(360px,100%)}
+.btn{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:600;font-size:17px;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;transition:transform .12s,border-color .2s,background .2s}
+.btn:hover{border-color:rgba(255,194,61,.6)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.btn.pri{background:var(--gold);color:#241700;border-color:var(--gold);font-family:'Saira Condensed',sans-serif;font-size:26px;font-weight:800;min-height:62px;letter-spacing:.06em;box-shadow:0 8px 30px rgba(255,194,61,.35)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn svg{width:20px;height:20px;flex:none}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.meta{display:flex;gap:16px;justify-content:center;font-size:14px;color:var(--soft);margin-top:4px}
+.meta b{color:var(--gold);font-weight:600}
+
+/* ---------- panels ---------- */
+.panel{width:min(520px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:auto;margin-bottom:auto}
+.ph{display:flex;align-items:center;gap:10px}
+.ph h2{margin:0;font-family:'Saira Condensed',sans-serif;font-size:32px;line-height:1;font-weight:800;flex:1}
+.back{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;display:grid;place-items:center}
+.back:focus-visible{outline:2px solid var(--gold)}
+.list{overflow-y:auto;display:grid;gap:8px;padding-right:2px}
+.lvl{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;min-height:64px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer}
+.lvl:hover:not(:disabled){border-color:rgba(255,194,61,.6)}
+.lvl:focus-visible{outline:2px solid var(--gold)}
+.lvl:disabled{opacity:.38;cursor:default}
+.lvl .n{font-family:'Saira Condensed',sans-serif;font-size:30px;font-weight:800;color:var(--gold);text-align:center}
+.lvl .t{font-weight:600}
+.lvl .d{font-size:13px;color:var(--soft)}
+.lvl .s{font-size:18px;letter-spacing:2px;color:var(--gold);white-space:nowrap}
+.lvl .s i{font-style:normal;color:#39405a}
+.lvl.end .n{color:var(--red)}
+
+#garage{justify-content:flex-end}
+.gar{width:min(420px,100%);display:grid;gap:10px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:20px;padding:16px}
+.gsel{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;gap:8px;text-align:center}
+.gsel .back{width:52px;height:52px}
+.gname{font-family:'Saira Condensed',sans-serif;font-size:30px;font-weight:800;line-height:1}
+.gstat{font-size:14px;color:var(--soft)}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots span{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.dots span.on{border-color:var(--ink);transform:scale(1.15)}
+.dots span.lock{opacity:.3}
+
+.set{display:grid;gap:8px}
+.tg{display:flex;align-items:center;justify-content:space-between;min-height:56px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;font-weight:500;font-size:16px;text-align:left}
+.tg:focus-visible{outline:2px solid var(--gold)}
+.tg .v{min-width:64px;text-align:center;border-radius:999px;padding:4px 12px;background:#242a3c;color:var(--soft);font-weight:600;font-size:14px}
+.tg[aria-pressed=true] .v{background:var(--gold);color:#241700}
+.note{font-size:13px;color:var(--soft);margin:2px 4px}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud.off{display:none}
+.hbar{position:absolute;left:0;right:0;top:calc(6px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;padding:0 64px}
+#money{font-family:'Saira Condensed',sans-serif;font-size:44px;font-weight:800;line-height:1;color:var(--gold);text-shadow:0 2px 0 #3a2400,0 0 18px rgba(255,194,61,.35)}
+#money.pop{animation:pop .25s ease}
+@keyframes pop{50%{transform:scale(1.18)}}
+.hsub{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--soft);white-space:nowrap;text-shadow:0 1px 4px #000}
+#heat{color:var(--red);letter-spacing:2px;font-size:15px}
+#heat i{font-style:normal;color:#3a3f52}
+#goal{color:var(--ink);font-weight:600}
+#goal.exit{color:var(--mint);animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:.45}}
+#mult{color:var(--gold);font-weight:700}
+#heli{color:#ffe7a8;font-weight:600;display:none}
+#pauseBtn{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center;cursor:pointer;pointer-events:auto}
+#pauseBtn:focus-visible{outline:2px solid var(--gold)}
+#label{position:absolute;right:12px;top:calc(14px + env(safe-area-inset-top));font-size:12px;color:var(--soft);text-align:right;max-width:28vw;line-height:1.25}
+.nitro{position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,60vw);text-align:center;font-size:12px;color:var(--soft)}
+.nbar{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px}
+#nfill{height:100%;width:100%;background:#5ef0ff;border-radius:4px;transition:background .2s}
+#nfill.charging{background:#36505c}
+#nfill.active{background:#fff;box-shadow:0 0 12px #5ef0ff}
+#floats{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.fl{position:absolute;left:0;top:0;font-family:'Saira Condensed',sans-serif;font-weight:800;white-space:nowrap;text-shadow:0 2px 0 rgba(0,0,0,.65);animation:rise 1.1s ease-out forwards}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,-30%) scale(.7)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
+#banner{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s}
+#banner.on{opacity:1}
+#banner .bt{font-family:'Saira Condensed',sans-serif;font-size:clamp(40px,12vw,72px);font-weight:800;line-height:1;color:var(--ink);text-shadow:0 4px 0 #000,0 0 30px rgba(255,194,61,.4)}
+#banner .bs{margin-top:6px;font-size:17px;color:var(--gold2);text-shadow:0 2px 6px #000}
+#hint{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(340px,88vw);background:rgba(255,194,61,.95);color:#241700;font-weight:600;font-size:16px;line-height:1.3;padding:10px 16px;border-radius:14px;text-align:center;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .25s,transform .25s}
+#hint.on{opacity:1;transform:translateX(-50%) translateY(-4px)}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0}
+
+/* ---------- result overlays ---------- */
+.ov{background:rgba(5,7,14,.7);justify-content:center;gap:10px;text-align:center}
+.ov .card{width:min(400px,100%);display:grid;gap:10px;justify-items:center}
+.busted{font-family:'Saira Stencil One',sans-serif;font-size:clamp(64px,20vw,112px);line-height:1;animation:sirenc .5s steps(1) infinite}
+@keyframes sirenc{0%{color:var(--red);text-shadow:0 0 30px rgba(255,59,78,.7)}50%{color:var(--blue);text-shadow:0 0 30px rgba(61,123,255,.7)}}
+.cleared{font-family:'Saira Stencil One',sans-serif;font-size:clamp(46px,14vw,84px);line-height:1;color:var(--mint);text-shadow:0 0 30px rgba(94,240,160,.5)}
+.take{font-family:'Saira Condensed',sans-serif;font-size:clamp(48px,15vw,76px);line-height:1;font-weight:800;color:var(--gold)}
+.lbl{font-size:15px;color:var(--soft)}
+.stars{font-size:48px;letter-spacing:8px;line-height:1;color:var(--gold)}
+.stars i{font-style:normal;color:#2e3448}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.stats div{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:8px 4px}
+.stats b{display:block;font-family:'Saira Condensed',sans-serif;font-size:24px;line-height:1.1}
+.stats span{font-size:12px;color:var(--soft)}
+.nb{background:var(--gold);color:#241700;border-radius:999px;padding:3px 14px;font-weight:700;font-size:15px}
+.row{display:flex;gap:10px;width:100%}
+.row .btn{flex:1}
+#pause .card{width:min(320px,100%)}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:20;font-family:'Saira Condensed',sans-serif;font-size:22px;color:var(--soft);transition:opacity .4s}
+#loading.off{opacity:0;pointer-events:none}
+#rot{display:none}
+@media (prefers-reduced-motion:reduce){.logo .w,.busted,#goal.exit{animation:none}.logo::after{display:none}}
+@media (max-height:560px){.logo .w{font-size:clamp(48px,12vh,90px)}.tagline{display:none}}
+/* driver name + leaderboard */
+.who{margin:2px auto 0;background:none;border:0;color:var(--soft);font-size:14px;text-decoration:underline;text-underline-offset:3px;min-height:36px;cursor:pointer}
+.who:hover{color:var(--gold)}
+#name{z-index:30}
+#name .card{background:var(--glass);border:1px solid var(--line);border-radius:20px;padding:22px 18px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#name h2{margin:0;font-family:'Saira Condensed',sans-serif;font-size:34px;font-weight:800;line-height:1}
+#name .btn{width:100%}
+#nameIn{width:100%;min-height:54px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:600 20px system-ui,sans-serif;text-align:center;outline:none}
+#nameIn:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(255,194,61,.25)}
+.err{margin:0;min-height:1em;font-size:13px;color:#ff8a92}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3)}
+.tabs button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--soft);font:700 16px 'Saira Condensed',sans-serif;letter-spacing:.04em;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--gold);color:#241700}
+.rk-list{list-style:none;margin:0;padding:0}
+.rk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.rk .rn{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.07);font-weight:800;font-size:13px;color:var(--soft)}
+.rk .rname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.rk b{font-family:'Saira Condensed',sans-serif;font-size:20px;color:var(--gold)}
+.rk.r1 .rn{background:var(--gold);color:#241700}.rk.r2 .rn{background:#d0d4de;color:#1a1d26}.rk.r3 .rn{background:#d08a50;color:#1e0f00}
+.rk.me{border-color:var(--gold);background:rgba(255,194,61,.1)}
+.rank{border:1px solid rgba(255,194,61,.5);background:rgba(255,194,61,.1);color:var(--gold);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer}

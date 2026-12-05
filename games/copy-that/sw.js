@@ -1,0 +1,26 @@
+/* Offline support. build.sh replaces the version and the asset list. */
+var VERSION = '20261205135329', ASSETS = ["./", "css/style.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "js/cars.js", "js/core.js", "js/game.js", "js/lb-config.js", "js/lb.js", "js/main.js", "js/pwa.js", "js/title.js", "js/ui.js", "js/world.js", "manifest.webmanifest", "screen.png", "thumb.png"];
+var PREFIX = 'game:' + self.registration.scope + ':', CACHE = PREFIX + VERSION;   // per game, so the two games never evict each other
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+});
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return k.indexOf(PREFIX) === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('fetch', function (e) {
+  var req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET') return;
+  if (/script\.google(usercontent)?\.com$/.test(url.hostname)) return;          // leaderboard: always live
+  var cdn = /(cdnjs\.cloudflare|cdn\.jsdelivr)\.net$/.test(url.hostname);       // versioned libraries: cache first
+  var font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
+  if (url.origin !== location.origin && !cdn && !font) return;
+  e.respondWith(caches.open(CACHE).then(function (c) {
+    return c.match(req, { ignoreSearch: url.origin === location.origin }).then(function (hit) {
+      var net = fetch(req).then(function (r) { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; });
+      if (hit) { if (!cdn) net.catch(function () { }); return hit; }              // stale-while-revalidate
+      return net.catch(function () { return req.mode === 'navigate' ? c.match('./') : Response.error(); });
+    });
+  }));
+});
