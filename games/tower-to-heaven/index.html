@@ -52,9 +52,15 @@
   </div>
   <div class="logo">
     <svg class="halo" viewBox="0 0 80 40" aria-hidden="true">
-      <defs><radialGradient id="hg" cx="50%" cy="100%" r="80%"><stop offset="0" stop-color="#fff6d8"/><stop offset=".5" stop-color="#ffd08a" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a6a" stop-opacity="0"/></radialGradient></defs>
-      <path d="M40 40 L4 6 M40 40 L22 0 M40 40 L40 0 M40 40 L58 0 M40 40 L76 6" stroke="url(#hg)" stroke-width="3" stroke-linecap="round"/>
-      <ellipse cx="40" cy="36" rx="16" ry="4" fill="none" stroke="#ffe3a3" stroke-width="2.4"/>
+      <defs>
+        <radialGradient id="hg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff2c8" stop-opacity=".55"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+        <linearGradient id="hr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffc68a"/><stop offset=".5" stop-color="#fff6dc"/><stop offset="1" stop-color="#ffc68a"/></linearGradient>
+        <filter id="hb" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="1.6"/></filter>
+      </defs>
+      <ellipse cx="40" cy="28" rx="30" ry="12" fill="url(#hg)"/>
+      <ellipse cx="40" cy="30" rx="17" ry="4.2" fill="none" stroke="#ffd59a" stroke-width="3" opacity=".7" filter="url(#hb)"/>
+      <ellipse cx="40" cy="30" rx="17" ry="4.2" fill="none" stroke="url(#hr)" stroke-width="1.6"/>
+      <path d="M40 4 Q41 12 48 13 Q41 14 40 22 Q39 14 32 13 Q39 12 40 4Z" fill="#fff6dc" filter="drop-shadow(0 0 3px #ffd08a)"/>
     </svg>
     <h1 class="title"><span>Tower</span><small>to</small><span>Heaven</span></h1>
     <div class="hero-best" aria-live="polite"><small id="homeBestLbl">Best · Classic</small><b id="homeBest">0</b></div>
