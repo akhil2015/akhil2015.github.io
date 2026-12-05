@@ -102,7 +102,7 @@
     SIM.practiceEclipse(G.state, 0); return true;
   };
   G.startTraining = function (c, o) {
-    o = o || {}; var a = G.charIndex(c), b = o.p2 != null ? G.charIndex(o.p2) : a;
+    o = o || {}; var a = G.charIndex(c), b = o.p2 != null ? G.charIndex(o.p2) : G.randomChar(a);   // dummy: a random other fighter unless one was picked
     G.ai = [null, o.dummy === 'cpu' ? MMA.ai.create(o.level == null ? 1 : o.level) : null];
     G.dummy = o.dummy || 'idle';
     begin('train', [cname(a, UI.name()), cname(b, 'Dummy')], { you: 0, chars: [a, b], train: 1, arena: o.arena });
@@ -181,7 +181,7 @@
       case 'sprawl': A.sfx('grab'); A.sfx('roar', { v: 0.4, d: 1 }); if (G.mode !== 'demo') UI.flash('SPRAWL'); break;
       case 'slam': A.sfx('slam'); break;
       case 'special': case 'super': if (G.mode === 'train' && UI.logSpecial) UI.logSpecial(SIM.moveName(e.mv).split('.').pop().replace(/_/g, ' ')); if (t === 'super') A.sfx('roar', { v: 0.5, d: 1 }); break;
-      case 'eclipse': A.sfx('boom'); if (A.duck) A.duck(0.8, 2500); break;   // the music's eclipse stinger comes via MMA.music.event below                                // cut to black, boom, silence; the renderer draws the cinematic
+      case 'eclipse': A.sfx('boom'); if (A.duck) (MMA.music && MMA.music.event ? 0 : A.duck(0.8, 2500)); break;   // the music's eclipse stinger comes via MMA.music.event below                                // cut to black, boom, silence; the renderer draws the cinematic
       case 'eclipseStamp': A.sfx('stamp'); A.sfx('roar', { v: 1.2, d: 4 }); break;
       case 'eclipseMiss': A.sfx('kd'); break;
       case 'mercy': A.sfx('bow'); break;

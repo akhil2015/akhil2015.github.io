@@ -41,9 +41,10 @@
       }
     },
     stats: { power: 100, speed: 86, reach: 108, stamina: 92, grapple: 110 },
-    physics: { mass: 138, height: 112, accel: 4, walk: 34, balance: 1400, stance: 32 },
-    // guard: tall and unhurried, open lead paw low and forward, hatchet raised upright in front of the face
-    stance: { py: 85, sp: 0.16, ch: 0.04, hn: 0.18, tw: 0.22, hw: 0.22, lh: [34, -2], le: -1, rh: [14, 8], re: -1, w1: -0.12, rp: 0.3 },
+    physics: { mass: 138, height: 112, accel: 4, walk: 34, balance: 1400, stance: 34 },
+    // woodsman's ready stance: wide base, leaning in, open lead paw reaching forward as a guard and grab threat,
+    // hatchet gripped at chin height out in front of the face, head up and ready to chop down
+    stance: { px: 1, py: 82, sp: 0.26, ch: 0.06, hn: 0.12, tw: 0.08, hw: 0.14, lh: [40, -6], le: -1, rh: [22, -4], re: -1, w1: 0.4, rp: 0.35 },
     gait: { bob: 3.6, sway: 4.5, lean: 0.06 },
     trait: { name: 'Deep Roots', desc: 'Furs and old scar tissue: takes 8% less damage and 25% less balance damage, and is 25% harder to knock down.', mods: { dmgTaken: 92, balance: 75, kdResist: 75 } },
     passive: {

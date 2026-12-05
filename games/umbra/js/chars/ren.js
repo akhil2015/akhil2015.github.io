@@ -140,8 +140,9 @@
     }
   }
 
-  // guard: stooped, cane held up and forward in the lead hand like a sheathed sword, rear hand resting at the sash
-  var STANCE = { px: -5, py: 86, sp: 0.34, ch: 0.12, hn: -0.08, tw: 0.0, hw: 0.08, lh: [26, -26], le: -1, ca: 58, rh: [6, -32], re: -1, rp: 0.3 };
+  // guard: calm iaido-ready posture, upright but slightly stooped with soft knees; the cane rests low at the obi line,
+  // crook in the lead hand, shaft angled gently forward like a sheathed sword, the rear hand resting by the handle
+  var STANCE = { px: -3, py: 84, sp: 0.14, ch: 0.12, hn: 0.06, tw: 0.12, hw: 0.14, lh: [26, -34], le: -1, ca: 14, rh: [14, -32], re: -1, rp: 0.3 };
   var BACKHAND = { rh: [6, -32], re: -1 };   // rear hand stays behind the back in one-handed cane work
   // ground-top base (mounted), matching the engine's GTOP so the cane GNP blends cleanly
   var GTOP = { px: 18, py: 36, sp: 0.32, ch: 0.1, tw: 0.3, hw: 0.2, hn: 0.25, lh: [28, -6], le: -1, rh: [18, -2], re: -1, lw: 1, lf: [-6, 8], rw: 1, rf: [-14, 8], lp: 0.9, rp: 0.9, lt: 0, rt: 0 };

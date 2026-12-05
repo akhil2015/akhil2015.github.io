@@ -137,7 +137,7 @@
       last = bits(q.seq[i]); out.push(last); out.push(last); prev = q.seq[i];
     }
     if (q.dir && !q.seq.length) last = q.dir === 1 ? fw : q.dir === 2 ? bk : q.dir === 4 ? B_U : B_D;
-    var bb = t === 'G+K' ? (B_G | B_K) : q.btn === 1 ? B_P : q.btn === 2 ? B_K : q.btn === 3 ? B_G : q.btn === 4 ? B_B : 0;
+    var bb = t === 'G+K' ? (B_G | B_K) : t === 'P+K' ? (B_P | B_K) : q.btn === 1 ? B_P : q.btn === 2 ? B_K : q.btn === 3 ? B_G : q.btn === 4 ? B_B : 0;
     out.push(last | bb); out.push(last | bb); out.push(0);
     return out;
   };
@@ -216,7 +216,7 @@
     }).sort(function (a, b) { return b.seq.length - a.seq.length; });
     def._sp.forEach(function (sp) { MV[sp.move].sp = 1; });
     if (def.super) { def._super = { move: res(def.super.move), meter: def.super.meter | 0 || 1000 }; MV[def._super.move].sp = 2; }
-    if (def.finisher) { var q = parseIn(def.finisher.input); def._fin = { move: res(def.finisher.move), victim: res(def.finisher.victim), seq: q.seq, btn: q.btn }; }
+    if (def.finisher) { def.finisher.input = 'P+K'; def._fin = { move: res(def.finisher.move), victim: res(def.finisher.victim), seq: [], btn: 7 }; }   // every Eclipse is Punch + Kick together (SP also works)
     var st = def.stats || {}, ph = def.physics || {};
     var md = []; for (var i = 0; i < MODK.length; i++) md.push(100);
     [def.trait, def.passive].forEach(function (t) { if (t && t.mods) for (var k in t.mods) if (MD[k] != null) md[MD[k]] = (md[MD[k]] * (t.mods[k] | 0) / 100) | 0; });
@@ -244,7 +244,7 @@
       fL: 0, fR: 0, stF: 0, stT: 0, stA: 0, ctl: 0, esc: 0, gU: 0, gH: 0, grT: 0, idle: 0,
       st: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], rs: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       ch: ci, pw: N.pw, sp: N.sp, rc: N.rc, sm: N.sm, gp: N.gp, ms: N.ms, ac: N.ac, wv: N.wv, bmx: N.bmx, bal: N.bmx, sw: N.sw,
-      md: N.md.slice(), mt: 0, np: 5, hq: [0, 0, 0, 0, 0, 0, 0, 0], ht: [0, 0, 0, 0, 0, 0, 0, 0], hw: 0, cb: 0, cbT: 0, cv: [0, 0, 0, 0],
+      md: N.md.slice(), mt: 0, np: 5, hq: [0, 0, 0, 0, 0, 0, 0, 0], ht: [0, 0, 0, 0, 0, 0, 0, 0], hw: 0, cb: 0, cbT: 0, rgH: 1000, rgT: 0, cv: [0, 0, 0, 0],
       y: 0, vy: 0, jg: 0, dsh: 0, ah: 0
     };
     return f;
@@ -286,7 +286,7 @@
 
   var FK = ['x', 'vx', 'face', 'move', 'mq', 'pm', 'pq', 'bq', 'vr', 'hp', 'sta', 'leg', 'kd', 'hd', 'hz', 'hpow', 'pin', 'dir', 'bb', 'bd', 'bt', 'bk',
     'dnT', 'slT', 'fL', 'fR', 'stF', 'stT', 'stA', 'ctl', 'esc', 'gU', 'gH', 'grT', 'idle', 'ch', 'pw', 'sp', 'rc', 'sm', 'gp',
-    'ms', 'ac', 'wv', 'bmx', 'sw', 'bal', 'mt', 'np', 'hw', 'cb', 'cbT', 'y', 'vy', 'jg', 'dsh', 'ah'];
+    'ms', 'ac', 'wv', 'bmx', 'sw', 'bal', 'mt', 'np', 'hw', 'cb', 'cbT', 'y', 'vy', 'jg', 'dsh', 'ah', 'rgH', 'rgT'];
   S.FK = FK;   // hashed fighter fields (physics QA reads this)
   var FA = ['md', 'hq', 'ht', 'cv'], PJK = ['o', 'm', 'x', 'y', 'vx', 'life', 'rt'];
   var SK = ['frame', 'rng', 'rounds', 'roundTime', 'round', 'tm', 'ph', 'phT', 'hs', 'ts', 'winner', 'method', 'endRound', 'endTime', 'arena', 'evn', 'train', 'ecl', 'eclT', 'ecp'];
@@ -346,6 +346,7 @@
     if (f.slT < 255) f.slT++;
     var btn = (pr & B_G) ? 3 : (pr & B_K) ? 2 : (pr & B_P) ? 1 : (pr & B_B) ? 4 : 0;
     if (((pr & B_G) && (inp & B_K)) || ((pr & B_K) && (inp & B_G))) btn = 6;   // super: Grab + Kick together
+    if (s.ecl === 1 && (((pr & B_P) && (inp & B_K)) || ((pr & B_K) && (inp & B_P)))) btn = 7;   // Eclipse: Punch + Kick together
     if (btn) { f.bb = btn; f.bd = dir; f.bt = 8; } else if (f.bt > 0) { f.bt--; if (!f.bt) f.bb = 0; }
     if (pr & bk) f.bk = 8; else if (f.bk > 0) f.bk--;
     if (!live) return;
@@ -738,8 +739,9 @@
     return 1;
   }
 
+  S.DMG_PCT = 115;
   function dmgFor(s, f, o, mv, z, ctr, base) {
-    var dmg = (base * (230 + (f.sta * 15 / 100 | 0)) / 1000) | 0;
+    var dmg = (base * (230 + (f.sta * 15 / 100 | 0)) / 1000 * S.DMG_PCT / 100) | 0;   // S.DMG_PCT: global pace (fast arcade rounds)
     dmg = (dmg * (f.pw || 100) / 100 * f.md[0] / 100 * o.md[1] / 100 * o.md[2 + (z > 0 ? z : 0)] / 100) | 0;
     if (ctr) dmg = dmg * 3 / 2 | 0;
     var hc = hook(f, o, s, 'onHit', { dmg: dmg, zone: z, weapon: mv.wpn | 0, ctr: ctr ? 1 : 0 });
@@ -764,7 +766,7 @@
       if (tdm < 0) { ev(s, 'evade', o.i, { by: f.i }); return; }
       o.hp -= tdm; f.st[LND]++; f.st[DMG] += tdm; gainMeter(f, tdm * 3); gainMeter(o, tdm * 2);
       var te = ev(s, 'throw', f.i, { mv: mvId, dmg: tdm });
-      if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; te.ko = 1; ko(s, f, o, MK); return; } }
+      if (o.hp <= 0) { if (s.train) o.hp = 1; else { o.hp = 0; te.ko = 1; ko(s, f, o, MK); return; } }
       if (mv.throw === 1) takedown(s, f, o, 0);
       else if (mv.throw === 3) {   // over the back (suplex): lands behind the thrower, flat on the floor
         o.x = clamp(f.x - f.face * (MINSEP + 12 * FX), -WALL, WALL); o.y = 0; o.vy = 0;
@@ -823,7 +825,8 @@
     var dv = (force * 100 / o.ms) | 0;
     var e = ev(s, 'hit', f.i, { z: z, dmg: dmg, hv: heavy, ctr: ctr ? 1 : 0, mv: mvId, wpn: mv.wpn | 0 || (f.move === M.GNP && defOf(f) && defOf(f).weapon ? 1 : 0), proj: pm ? 1 : 0, dv: dv, sp: mv.sp ? 1 : 0 });
     if (pm) { e.pmv = pmv; e.pk = pm.kind; }
-    if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; e.ko = 1; ko(s, f, o, MK); return; } }
+    if (o.hp <= 0) { if (s.train) o.hp = 1; else { o.hp = 0; e.ko = 1; ko(s, f, o, MK); return; } }
+    if (o.kd >= 3 && o.hp <= S.TKO_HP && s.ph === PH.FIGHT && !s.train && s.winner < 0) { e.ko = 1; ko(s, f, o, MTKO); return; }   // hurt after 3 knockdowns: stoppage
     if (om.t === T_CL) { setMove(o, M.CHIT, z); return; }
     if (!pm && f.move === M.GNP) { setMove(o, M.GHIT); o.gH++; return; }
     // armour: the defender's move absorbs up to N hits inside its armor window [from, to, hits] (damage still lands, no reaction)
@@ -866,7 +869,13 @@
     f.st[KDS]++; o.vx = f.face * 3 * FX;
     s.hs = 9;
     ev(s, 'kd', f.i, { n: o.kd });
-    if (o.kd >= 3) ko(s, f, o, MTKO);
+    if (!trip) { o.hp -= 30; if (o.hp < 1) o.hp = 1; }   // the fall itself hurts
+    tkoCheck(s, f, o);
+  }
+  // referee stoppage is tied to health: 3 knockdowns only stop the fight once the fighter is hurt (<= S.TKO_HP)
+  S.TKO_HP = 400;
+  function tkoCheck(s, f, o) {
+    if (s.ph === PH.FIGHT && !s.train && s.winner < 0 && o.kd >= 3 && o.hp <= S.TKO_HP) ko(s, f, o, MTKO);
   }
 
   function ko(s, f, o, method) {
@@ -876,6 +885,7 @@
       setMove(o, M.DAZED); o.vx = f.face * 2 * FX; s.ecl = 1; s.eclT = 0;     // Eclipse window: the loser is out on their feet
     } else if (method === MK) { setMove(o, M.KO, (om.t === T_GR || o.move === M.TDD) ? 1 : 0); o.vx = f.face * 3 * FX; }
     s.ph = PH.KO; s.phT = 0; s.ts = 1; s.hs = method === MK ? 10 : 6;
+    if (method === MTKO && !s.train) o.hp = 0;   // the stoppage empties the bar
     s.winner = f.i; s.method = method; s.endRound = s.round; s.endTime = s.roundTime - s.tm;
     ev(s, 'ko', f.i, { method: method });
   }
@@ -992,7 +1002,7 @@
     for (var i = 0; i < 2; i++) {
       var f = s.p[i];
       place(s, f);
-      f.hp = f.hp + 150 > 1000 ? 1000 : f.hp + 150; f.sta = 1000; f.leg = f.leg >> 1; f.kd = 0;
+      f.sta = 1000;   // no health regen between rounds (user request) f.leg = f.leg >> 1; f.kd = 0;
       for (var k = 0; k < NST; k++) f.rs[k] = f.st[k];
     }
     ev(s, 'roundStart', -1, { round: s.round });
@@ -1084,7 +1094,7 @@
         if (f.esc < 0) f.esc = 0;
         var need = 700 + ((o.sta - f.sta) / 3 | 0);
         if (f.esc >= need) { standUp(s, o, f); ev(s, 'escape', f.i); }
-        else if (f.gU >= 180 && f.gH >= 3) { ko(s, o, f, MTKO); ev(s, 'stoppage', o.i); }
+        else if (f.gU >= 180 && f.gH >= 3 && f.hp <= 450) { ko(s, o, f, MTKO); ev(s, 'stoppage', o.i); }
         else if (f.grT > 600 && o.move === M.GTOP) { standUp(s, o, f); ev(s, 'refstand', -1); }
       }
     }
@@ -1092,7 +1102,12 @@
     feet(s, a); feet(s, b);
     if (s._step) ev(s, 'step', -1);
     if (s.train) {   // training: infinite health + meter, frozen clock
-      for (k = 0; k < 2; k++) { var tf = s.p[k]; tf.mt = 1000; if (tf.hp < 1000 && MV[tf.move].t === T_NEU) tf.hp = tf.hp + 8 > 1000 ? 1000 : tf.hp + 8; }
+      for (k = 0; k < 2; k++) {   // training: damage stays; an emptied bar resets to full after 1.5 s without being hit
+        var tf = s.p[k]; tf.mt = 1000;
+        if (tf.hp < tf.rgH) tf.rgT = 90; else if (tf.rgT > 0) tf.rgT--;
+        if (tf.rgT === 0 && tf.hp <= 1 && MV[tf.move].t === T_NEU) tf.hp = 1000;   // no regen: the bar only resets once emptied
+        tf.rgH = tf.hp;
+      }
       s.tm++;
     }
     s.tm--;
@@ -1122,7 +1137,7 @@
       if (s.eclT > 20 && w.bb === 4 && (w.bd & 2)) {   // Mercy Bow
         w.bb = 0; s.ecl = 5; s.eclT = 0; w.face = l.x > w.x ? 1 : -1;
         setMove(w, M.MERCY); w.st[MERCY]++; ev(s, 'mercy', w.i, { ch: w.ch });   // steps back off them, then bows
-      } else if (s.eclT > 20 && w.bb && D && D._fin && w.bb === D._fin.btn && inRange && seqMatch(s, w, D._fin.seq, 40)) {
+      } else if (s.eclT > 20 && w.bb && D && D._fin && (w.bb === 7 || w.bb === 6) && inRange) {
         w.bb = 0; s.ecl = 2; s.eclT = 0;
         w.face = l.x > w.x ? 1 : -1; l.face = -w.face; w.y = 0; w.vy = 0;
         setMove(w, D._fin.move); setMove(l, D._fin.victim >= 0 ? D._fin.victim : M.FINV);

@@ -48,9 +48,10 @@
     hands: { style: 'bare', shape: 'knife' },   // open knife-hands by default; palm strikes use hands:'palm'
     stats: { power: 123, speed: 110, reach: 100, stamina: 102, grapple: 90 },
     physics: { mass: 66, height: 99, accel: 8, walk: 45, balance: 860, stance: 26 },
-    // guard: low and side-on, lead hand open and extended like a blade, rear palm held at the sternum
-    stance: { px: 0, py: 81, sp: 0.08, ch: 0.05, hn: 0.28, tw: 0.04, hw: 0.1, lh: [40, 6], rh: [16, -10], rp: 0.45 },
-    gait: { bob: 1.5, sway: 1.5, lean: 0.02 },
+    // guard: low predatory crouch, weight forward and torso hunched, lead knife-hand reaching out at chin height,
+    // rear hand cocked back by the hip ready to strike
+    stance: { px: -3, py: 79, sp: 0.18, ch: 0.1, hn: 0.24, tw: 0.28, hw: 0.24, lh: [40, 8], le: -1, rh: [14, -12], re: -1, rp: 0.45 },
+    gait: { bob: 1.5, sway: 1.5, lean: 0 },
     trait: { name: 'Shadowborn', desc: 'Her shadow feeds on the fight: +15% meter gain.', mods: { meterGain: 115 } },
     passive: {
       name: 'Living Shadow',

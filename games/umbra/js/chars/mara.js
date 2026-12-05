@@ -45,10 +45,10 @@
       }
     },
     stats: { power: 90, speed: 102, reach: 106, stamina: 100, grapple: 86 },
-    physics: { mass: 66, height: 98, accel: 7, walk: 43, balance: 960, stance: 26 },
-    // warden's guard: staff held almost upright in front of her lead shoulder, tip high, butt end guarding the lead
-    // thigh (nothing trails behind or below the hips)
-    stance: { py: 84, sp: 0.12, ch: 0.05, hn: 0.18, tw: 0.3, hw: 0.3, lh: [34, 4], rh: [24, -30], le: -1, re: -1, rp: 0.3 },
+    physics: { mass: 66, height: 98, accel: 7, walk: 43, balance: 960, stance: 27 },
+    // warden's bo guard: deep front stance, staff diagonal across the body with the hands well apart, the long end
+    // angled up toward the opponent's head line, the short butt end at the rear hip (never below the hip line)
+    stance: { px: 0, py: 82, sp: 0.12, ch: 0.05, hn: 0.18, tw: 0.3, hw: 0.3, lh: [40, -4], rh: [10, -24], le: -1, re: -1, rp: 0.3, w2: 0.3 },
     gait: { bob: 2, sway: 2.5, lean: 0.02 },
     trait: { name: 'Thin Air', desc: 'Raised above the treeline: stamina recovers 15% faster.', mods: { regen: 115 } },
     passive: {

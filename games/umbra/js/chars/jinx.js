@@ -44,8 +44,10 @@
     clinch: { P: 'CLINCH_FOREARM', K: 'CLINCH_KNEE' },   // fingerless gloves
     stats: { power: 124, speed: 110, reach: 104, stamina: 102, grapple: 90 },
     physics: { mass: 72, height: 98, accel: 7, walk: 45, balance: 880, stance: 22 },
-    // loose street guard: chain hand hanging low and relaxed (chain dangling), rear fist tight to the chin, shoulders bladed
-    stance: { py: 85, sp: 0.2, ch: 0.05, hn: 0.26, tw: 0.32, hw: 0.28, lh: [26, -22], le: -1, lr: 0.96, rh: [16, 10], re: -1, rp: 0.45, w1: -0.8, w2: 0 },
+    // scrappy street guard: chain fist up at cheek level out in front of the face with a short loop of chain hanging
+    // from it, rear fist tucked under the chin, chin down, shoulders bladed, bouncing on the knees
+    stance: { py: 83, sp: 0.22, ch: 0.06, hn: 0.34, tw: 0.3, hw: 0.28, lh: [36, 6], le: -1, lr: 0.96, rh: [16, 8], re: -1, rp: 0.5, w1: -1.2, w2: 0.18 },
+    idle: { len: 24, keys: [[0, { py: 83.5 }], [12, { py: 80.5, rp: 0.6 }, 'io'], [24, { py: 83.5 }, 'io']] },   // springy knee bounce
     gait: { bob: 2.8, sway: 2, lean: 0.05 },
     trait: {
       name: 'Live Wire', desc: 'Chain strikes chip 30% harder through a guard.',
@@ -254,6 +256,7 @@
         s: 15, a: 3, r: 16, dmg: 48, z: 1, reach: 172, cost: 40, hv: 1, pull: 6, wpn: 1, trail: 'W', pl: 2,
         keys: [
           [0, null],
+          [3, { lh: [22, -24], le: -1 }, 'io'],   // the guard fist drops before the backswing (keeps the elbow from flipping)
           [7, { px: -8, py: 83, sp: 0.0, tw: 0.8, hw: 0.5, lh: [-26, -14], le: -1, w1: -2.6, w2: 0.4, hn: 0.24, rh: [14, 10], lp: 0.1, rp: 0 }, 'io'],
           [10, { px: -6, py: 82, sp: 0.06, tw: 0.6, hw: 0.35, lh: [-14, -36], le: -1, w1: -1.9, w2: 0.5, hn: 0.25, rh: [14, 10] }, 'l'],
           [12, { px: -3, py: 82, sp: 0.12, tw: 0.4, hw: 0.2, lh: [18, -24], le: -1, w1: -1.2, w2: 0.6, hn: 0.26, rh: [14, 10] }, 'l'],
@@ -282,6 +285,7 @@
         s: 12, a: 3, r: 26, dmg: 48, z: 2, reach: 150, cost: 50, hv: 1, kd: 1, wpn: 1, trail: 'W', pl: 2,
         keys: [
           [0, null],
+          [3, { lh: [22, -24], le: -1 }, 'io'],   // the guard fist drops before the backswing (keeps the elbow from flipping)
           [6, { px: -6, py: 76, sp: 0.35, tw: 0.75, hw: 0.4, lh: [-24, -16], le: -1, w1: -2.9, w2: 0.4, hn: 0.15, rh: [14, 10], lp: 0.1, rp: 0.2 }, 'io'],
           [10, { px: -2, py: 68, sp: 0.6, ch: 0.1, tw: 0.3, lh: [12, -28], le: -1, w1: -1.9, w2: 0.7, hn: 0.05, rh: [16, 8], rp: 0.6 }, 'l'],
           [12, { px: 4, py: 64, sp: 0.75, ch: 0.12, tw: -0.6, hw: -0.4, lh: [48, -52], le: -1, w1: -0.35, w2: 1, hn: 0.0, rh: [14, 6], rp: 0.9 }, 'l'],

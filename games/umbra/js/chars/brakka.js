@@ -18,7 +18,7 @@
     weapon: { kind: 'bottle', name: 'Broken bottle', hand: 'R', len: 30, w: 3, angle: 0.25, stow: { at: 'back', len: 20 } },   // lives in his back pocket; drawn for bottle moves
     hands: { style: 'wraps', size: 1.12 },
     stats: { power: 108, speed: 90, reach: 98, stamina: 94, grapple: 106 },
-    physics: { mass: 128, height: 105, accel: 4, walk: 36, balance: 1300, stance: 30 },
+    physics: { mass: 128, height: 105, accel: 4, walk: 36, balance: 1300, stance: 34 },
     // guard: heavy, wide, lead fist out front and the rear fist at the chin; the bottle rides in his back pocket until he needs it
     stance: { py: 83, sp: 0.2, ch: 0.08, hn: 0.22, lh: [30, 14], le: -1, tw: 0.25, hw: 0.25, rp: 0.3 },
     gait: { bob: 3, sway: 4, lean: 0.05 },

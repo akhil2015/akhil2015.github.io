@@ -620,9 +620,10 @@
   }
 
   /* ---------- crowd ---------- */
-  var roarLvl = 0;
+  // The looping crowd-noise bed was removed (user: it sounded like waves). roar()/crowd() are kept as no-ops.
+  var CROWD_BED = false, roarLvl = 0;
   function roar(amount, dur) {
-    if (!ac || offline) return;
+    if (!CROWD_BED || !ac || offline) return;
     var t = ac.currentTime, g = crowdGain.gain, base = 0.05 + tension * 0.03;
     roarLvl = Math.max(roarLvl, amount);
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
@@ -634,7 +635,7 @@
     crowdF.frequency.setTargetAtTime(650, t + (dur || 1.5), 1);
   }
   A.crowd = function (on) {
-    if (!ac) return;
+    if (!CROWD_BED || !ac) return;
     crowdGain.gain.setTargetAtTime(on ? 0.05 : 0, ac.currentTime, 0.6);
   };
 

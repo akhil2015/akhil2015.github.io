@@ -139,7 +139,7 @@
     color: '#ffc21a',
     backstory: 'Rook plays the berimbau under the flickering signal at the crossing, and when the light turns red the whole intersection becomes his roda. He learned the game from an old mestre who swept the tram depot, and learned the rest from the bookies who tried to move him off their corner. He never throws the first kick and never stops moving, smiling through the ginga until the other fighter loses the beat. The crossing pays him in coins, and in the ones who go home limping.',
     weapon: null,
-    stats: { power: 83, speed: 114, reach: 108, stamina: 106, grapple: 88 },
+    stats: { power: 80, speed: 114, reach: 108, stamina: 106, grapple: 88 },
     physics: { mass: 70, height: 101, accel: 8, walk: 46, balance: 860, stance: SW },
     // ginga-flavoured guard: low and square, lead forearm across the face, rear hand low and loose
     stance: { py: 81, sp: 0.26, ch: 0.06, hn: 0.18, tw: 0.42, hw: 0.36, lh: [20, 22], le: -1, lu: 0.9, rh: [30, -16], re: -1, rp: 0.5 },

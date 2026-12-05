@@ -637,30 +637,6 @@
       c.restore();
     }
 
-    // crowd (two rows), bobbing
-    var excite = cam.crowd || 0;
-    for (var row = 0; row < 2; row++) {
-      var pf = 0.45 + row * 0.15, baseY = fy - (row ? 62 : 92) * k, sc = k * (0.5 + row * 0.1);
-      c.fillStyle = row ? A.crowd : A.far;
-      var x0 = cam.x * pf - (W / 2) / (k * (0.55 + 0.45 * pf)) - 60, x1 = x0 + W / (k * (0.55 + 0.45 * pf)) + 120;
-      var step = 34;
-      for (var wx = Math.floor(x0 / step) * step; wx < x1; wx += step) {
-        var id = Math.round(wx / step) + row * 1000, hsh = hash(id);
-        var bob = sin(t * (2 + hsh * 2) * (1 + excite * 1.5) + hsh * 9) * (1.5 + excite * 5) * sc;
-        var sx = px(wx + hsh * 12, pf), sy = baseY - bob - hsh * 8 * sc;
-        var hr = (7 + hsh * 2) * sc;
-        c.beginPath();
-        c.arc(sx, sy - 27 * sc, hr * 0.85, 0, PI * 2); c.fill();
-        c.beginPath();
-        c.moveTo(sx - 4 * sc, sy - 20 * sc); c.lineTo(sx + 4 * sc, sy - 20 * sc); c.lineTo(sx + 5 * sc, sy - 14 * sc);
-        c.quadraticCurveTo(sx + 17 * sc, sy - 13 * sc, sx + 18 * sc, sy - 4 * sc); c.lineTo(sx + 19 * sc, sy + 40 * sc); c.lineTo(sx - 19 * sc, sy + 40 * sc);
-        c.lineTo(sx - 18 * sc, sy - 4 * sc); c.quadraticCurveTo(sx - 17 * sc, sy - 13 * sc, sx - 5 * sc, sy - 14 * sc); c.closePath();
-        c.fill();
-        if (excite > 0.3 && hsh > 0.6) { // raised arms
-          c.fillRect(sx + 9 * sc, sy - 40 * sc - bob, 4 * sc, 32 * sc);
-        }
-      }
-    }
     // haze over the crowd
     var hg = c.createLinearGradient(0, fy - 200 * k, 0, fy);
     hg.addColorStop(0, A.haze + '0)'); hg.addColorStop(0.6, A.haze + '0.22)'); hg.addColorStop(1, A.haze + '0.38)');
@@ -705,6 +681,7 @@
   }
 
   /* ---------------- fx (render-side, rollback-safe: driven by deduped events) ---------------- */
+  var zFront = 1, zFrame = 0, zMv = [-1, -1];   // fighter draw order memory (render-only)
   var parts = [], flashes = [], shake = 0, shakeT = 0, zoomKick = 0, crowdEx = 0, lastT = 0, rt = 0;
   var camS = null;
   R.fx = function (e, s) {
@@ -735,6 +712,17 @@
           var a = (Math.random() - 0.5) * 1.6 + (f.face > 0 ? 0 : PI) + (e.z === 0 ? 0.25 : 0) * f.face;
           var sp = 90 + Math.random() * 260 * (1 + hv * 0.4);
           parts.push({ x: wx, y: wy, vx: cos(a) * sp, vy: sin(a) * sp * 0.6 + 60 + Math.random() * 120, life: 0.4 + Math.random() * 0.5, t: 0, r: 1 + Math.random() * 2.2, kind: 0 });
+        }
+        // blade cuts / slices: a short blood splash that flies off and fades (never marks the body or floor)
+        var bk = Df && Df.weapon && Df.weapon.kind, bmn = e.mv != null && SIM.moveName ? String(SIM.moveName(e.mv)) : '';
+        var blade = e.proj ? e.pk === 'blade' : (e.wpn || (mvA && mvA.trail === 'W')) && (bk === 'twin' || bk === 'hatchet' || (bk === 'cane' && /IAIDO|RIPOSTE|CRESCENT|PETALS|FIN/.test(bmn)));
+        if (blade && R.blood !== false) {
+          var bn = 10 + hv * 9 + (e.ctr ? 6 : 0), bdir = f.face > 0 ? 0 : PI;
+          for (var bi = 0; bi < bn; bi++) {
+            var ba = bdir + (Math.random() - 0.35) * 1.5 * f.face, bsp = 140 + Math.random() * 320 * (1 + hv * 0.35);
+            parts.push({ x: wx, y: wy, vx: cos(ba) * bsp, vy: Math.abs(sin(ba)) * bsp * 0.5 + 80 + Math.random() * 200, life: 0.35 + Math.random() * 0.45, t: 0, r: 1.3 + Math.random() * 2.4, kind: 2 });
+          }
+          for (bi = 0; bi < 3 + hv * 2; bi++) parts.push({ x: wx, y: wy, vx: f.face * (40 + Math.random() * 90), vy: 40 + Math.random() * 90, life: 0.18 + Math.random() * 0.12, t: 0, r: 5 + Math.random() * 5, kind: 2, mist: 1 });
         }
         var spr = springs[o.i]; spr.vx -= (40 + (e.dv || 40) * 2.2) * (e.z === 1 ? 0.6 : 1); spr.vy += e.z === 0 ? 30 : -50;
         shake = Math.max(shake, (hv >= 2 ? 11 : hv === 1 ? 6 : 2.5) * Math.min(1.6, 0.6 + (e.dv || 50) / 90)); shakeT = 0;
@@ -938,9 +926,21 @@
       ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(sxp, cam.fy + 3 * k, 70 * k, 9 * k, 0, 0, PI * 2); ctx.fill();
     }
     // fighters: the one on the ground / being hit goes behind
-    var order = [0, 1];
+    // sticky front fighter: only changes when the other one STARTS an attack (or someone is down), so overlapping
+    // limbs never flicker in front / behind frame to frame
     var t0 = SIM.MOVES[a.move].t, t1 = SIM.MOVES[b.move].t;
-    if (t1 === 6 || b.move === M.GBOT || b.move === M.GCOVER || b.move === M.GHIT || b.move === M.TDD || (t0 === 1 && t1 !== 1)) order = [1, 0];
+    if (s.frame < zFrame || s.frame - zFrame > 30) { zFront = 1; zMv[0] = zMv[1] = -1; }
+    zFrame = s.frame;
+    var down0 = t0 === 6 || a.move === M.GBOT || a.move === M.GCOVER || a.move === M.GHIT || a.move === M.TDD;
+    var down1 = t1 === 6 || b.move === M.GBOT || b.move === M.GCOVER || b.move === M.GHIT || b.move === M.TDD;
+    if (down1 && !down0) zFront = 0;
+    else if (down0 && !down1) zFront = 1;
+    else {
+      var st0 = t0 === 1 && (a.move !== zMv[0] || a.mq < 8), st1 = t1 === 1 && (b.move !== zMv[1] || b.mq < 8);
+      if (st0 && !st1) zFront = 0; else if (st1 && !st0) zFront = 1;
+    }
+    zMv[0] = t0 === 1 ? a.move : -1; zMv[1] = t1 === 1 ? b.move : -1;
+    var order = zFront === 0 ? [1, 0] : [0, 1];
     for (var oi = 0; oi < 2; oi++) {
       var fi = order[oi], ff = s.p[fi];
       var X = toX(ff.x / FX), Y = cam.fy;
@@ -979,9 +979,17 @@
       var p = parts[i]; p.t += fdt;
       if (p.t > p.life) { parts.splice(i, 1); continue; }
       p.x += p.vx * fdt / 1; p.y += p.vy * fdt; p.vy -= (p.kind === 2 ? 900 : p.kind ? 20 : 600) * fdt; p.vx *= Math.pow(p.kind === 2 ? 0.7 : p.kind ? 0.3 : 0.6, fdt);
-      if (p.y < 0) { p.y = 0; p.vy *= -0.2; }
+      if (p.y < 0) { if (p.kind === 2) { parts.splice(i, 1); continue; } p.y = 0; p.vy *= -0.2; }   // blood droplets vanish on the floor: no stains
       var al = 1 - p.t / p.life;
-      if (p.kind === 3) { ctx.fillStyle = 'rgba(8,6,12,' + al * 0.55 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t * 1.5)); ctx.fill(); }
+      if (p.kind === 2) {   // blood droplet: dark red streak along its velocity; mist puff for the first spray
+        if (p.mist) { ctx.fillStyle = 'rgba(120,6,10,' + al * 0.35 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t * 4)); ctx.fill(); }
+        else {
+          var bl = Math.min(0.045, 0.012 + Math.hypot(p.vx, p.vy) / 12000);
+          ctx.strokeStyle = 'rgba(150,8,14,' + Math.min(1, al * 1.4) + ')'; ctx.lineWidth = p.r * k; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(toX(p.x), toY(p.y)); ctx.lineTo(toX(p.x - p.vx * bl), toY(p.y - p.vy * bl)); ctx.stroke();
+        }
+      }
+      else if (p.kind === 3) { ctx.fillStyle = 'rgba(8,6,12,' + al * 0.55 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t * 1.5)); ctx.fill(); }
       else if (p.kind) { ctx.fillStyle = 'rgba(200,180,170,' + al * 0.18 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t)); ctx.fill(); }
       else { ctx.fillStyle = 'rgba(255,250,235,' + al * 0.9 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * 0.8); ctx.fill(); }
     }

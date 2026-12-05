@@ -189,8 +189,7 @@
     for (var c = 0; c < 2; c++) {
       var d = b.getChannelData(c), lp = 0;
       for (var i = 0; i < len; i++) {
-        lp += ((Math.random() * 2 - 1) - lp) * 0.08;
-        var v = lp * 0.25;
+        var v = 0;   // clicks/pops only: no sustained hiss (it read as surf)
         if (Math.random() < 0.0009) v += (Math.random() - 0.5) * 1.6;
         if (Math.random() < 0.00015) v += (Math.random() - 0.5) * 3;
         d[i] = v;
@@ -334,7 +333,8 @@
     this.env(ng.gain, t, 0.0005, v * 0.8, 0, 0.03); n.connect(f); f.connect(ng); ng.connect(g);
     this.send(g, dest, pan || 0, 1, 0);
   };
-  P.brush = function (t, v, dest, d, pan) {   // brushed snare swish / tap
+  P.brush = function (t, v, dest, d, pan) {   // brushed snare swish / tap (kept short)
+    d = Math.min(d, 0.22);
     if (!this.room(t, t + d, 0)) return;
     var n = this.src(this.noise, t, t + d + 0.05), f = this.filt('bandpass', 2600, 0.9), g = this.ctx.createGain();
     f.frequency.setValueAtTime(2000, t); f.frequency.linearRampToValueAtTime(4200, t + d);
@@ -361,19 +361,22 @@
     this.send(g, dest, 0, 2, 0);
   };
   P.riser = function (t, d, v, dest) {
+    if (d > 1) { t += d - 1; d = 1; }   // short: no long filtered-noise sweeps (no "waves")
+    v *= 0.7;
     if (!this.room(t, t + d, 1)) return;
     var ctx = this.ctx, n = this.src(this.noise, t, t + d), f = this.filt('bandpass', 400, 2.2), g = ctx.createGain();
     f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(7000, t + d);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * 0.97); g.gain.linearRampToValueAtTime(0.0001, t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * 0.4, t + d * 0.97); g.gain.linearRampToValueAtTime(0.0001, t + d);
     n.connect(f); f.connect(g);
     var o = this.osc('sawtooth', 110, t, t + d), of = this.filt('lowpass', 1200, 3), og = ctx.createGain();
     o.frequency.exponentialRampToValueAtTime(440, t + d);
     of.frequency.setValueAtTime(300, t); of.frequency.exponentialRampToValueAtTime(5000, t + d);
-    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.35, t + d * 0.97); og.gain.linearRampToValueAtTime(0.0001, t + d);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.6, t + d * 0.97); og.gain.linearRampToValueAtTime(0.0001, t + d);
     o.connect(of); of.connect(og); og.connect(g);
     this.send(g, dest, 0, 2, 1);
   };
-  P.swell = function (t, d, v, dest) {   // reverse-cymbal style swell ending at t+d
+  P.swell = function (t, d, v, dest) {   // short reverse-cymbal swell ending at t+d (max 1 s)
+    if (d > 1) { t += d - 1; d = 1; }
     if (!this.room(t, t + d, 2)) return;
     var n = this.src(this.hatN, t, t + d), f = this.filt('highpass', 2500, 0.5), g = this.ctx.createGain();
     f.frequency.setValueAtTime(1500, t); f.frequency.exponentialRampToValueAtTime(6000, t + d);
@@ -828,7 +831,6 @@
     if (s === 0 || s === 8) this.heart(t, this.on(1) ? 0.55 : 0.32, L0);
     if (this.on(1)) {
       if (s === 0) this.pad(t, [r + 1, r + 2, r + 13], bar + 0.4, 0.05, L1, { cut: 3000, wave: 'triangle', a: bar * 0.5, rv: 3, noSc: true });
-      if (s === 12) this.swell(t, sd * 4, 0.07, L1);
       if (s === 4 || s === 12) this.fm(t, r + 25, 0.1, 0.03, L1, { ratio: 2.76, index: 3, rel: 1.5, rv: 3, pan: s === 4 ? -0.6 : 0.6 });
     }
   };
@@ -841,7 +843,7 @@
     this.crash(t, v * 0.25, dest, 2.4);
     var n = this.src(this.noise, t, t + 1.2), f = this.filt('lowpass', 4000, 0.6), g = this.ctx.createGain();
     f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(150, t + 0.9);
-    this.env(g.gain, t, 0.002, v * 0.35, 0, 1.0); n.connect(f); f.connect(g); this.send(g, dest, 0, 3, 0);
+    this.env(g.gain, t, 0.002, v * 0.3, 0, 0.55); n.connect(f); f.connect(g); this.send(g, dest, 0, 3, 0);
     if (o.sub !== false) {
       var so = this.osc('sine', 70, t, t + 2.4), sg = this.ctx.createGain();
       so.frequency.exponentialRampToValueAtTime(28, t + 2.2); this.env(sg.gain, t, 0.01, v * 0.5, 0.1, 2.1); so.connect(sg); this.send(sg, dest, 0, 0, 0);

@@ -247,6 +247,7 @@ Every pose is solved with 2-bone IK. Local space is: origin on the floor under y
 | `lk`, `rk` | 1 | Knee bend direction. |
 | `w1` | 0 | Weapon angle offset in rad, added to the forearm direction (staff: added to the hand-to-hand line). With `weapon.wAbs: 1` it is an absolute pose-space angle instead (0 = pointing forward, same convention as the forearm angle), so the weapon keeps its angle while the arm moves. |
 | `w2` | 0 | Weapon aux 0..1. For a chain: extension, 0 hanging and 1 fully extended to `weapon.len`. |
+| `w3` | 0 | Free weapon channel, interpolated like `w1`/`w2` and ignored by the engine and default drawers. Custom `weapon.draw`/`tip` read it from `J.p.w3` (e.g. Kestrel: 1 = both tanto joined at the pommels into one double blade). |
 | `spin` | — | Not a pose value. Put it on a key to add signed full turns to `rot`, e.g. `{rot:0, spin:-1}`. Every later key in the move keeps the offset, so the body completes the spin instead of unwinding back. Blending into the next move takes the short way. |
 | `rot` | 0 | Whole-body rotation about the hips in rad, + = counter-clockwise (head goes back). Use it for flips, spins and cartwheels. |
 

@@ -13,9 +13,9 @@
   var G = P.GUARD = {
     px: 0, py: 86, sp: 0.14, ch: 0.06, tw: 0.18, hw: 0.2, hn: 0.16,
     lh: [27, 6], rh: [14, 4], le: -1, re: -1, lr: 1, rr: 1, lu: 1, ru: 1,
-    lf: [25, 7], rf: [-27, 7], lw: 0, rw: 0, lp: 0, rp: 0.35, lt: 0, rt: 0, lk: 1, rk: 1, w1: 0, w2: 0, rot: 0
+    lf: [25, 7], rf: [-27, 7], lw: 0, rw: 0, lp: 0, rp: 0.35, lt: 0, rt: 0, lk: 1, rk: 1, w1: 0, w2: 0, w3: 0, rot: 0
   };
-  var NUM = ['px', 'py', 'sp', 'ch', 'tw', 'hw', 'hn', 'le', 're', 'lr', 'rr', 'lu', 'ru', 'lw', 'rw', 'lp', 'rp', 'lt', 'rt', 'lk', 'rk', 'w1', 'w2', 'rot'];
+  var NUM = ['px', 'py', 'sp', 'ch', 'tw', 'hw', 'hn', 'le', 're', 'lr', 'rr', 'lu', 'ru', 'lw', 'rw', 'lp', 'rp', 'lt', 'rt', 'lk', 'rk', 'w1', 'w2', 'w3', 'rot'];
   var VEC = ['lh', 'rh', 'lf', 'rf'];
 
   function ext(base, d) {
