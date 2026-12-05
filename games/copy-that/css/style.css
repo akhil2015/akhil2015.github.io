@@ -314,3 +314,6 @@ button{font:inherit;color:inherit}
   .logo .w,.logo .w::before,.logo .w::after,.logo::after,.ribbon.busted,#goal.exit,.bigstars svg.on,.nb,.kicker b,#banner.on .bt,#loading::after,
   .scr:not(.off)>.ui,.scr:not(.off)>.logo,.dc,.dc .go,.dc.nope,.gbtn.hero>span,.gbtn.hero{animation:none!important}
   .logo::after{display:none}.gbtn,.gicon,.back,.dc{transition:none}}
+
+/* mini-map: bottom-left, above the nitro bar */
+#mmap{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(52px + env(safe-area-inset-bottom));pointer-events:none;background:rgba(6,10,22,.72);box-shadow:inset 0 0 0 1px rgba(0,240,255,.45),0 0 14px rgba(0,240,255,.15);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}

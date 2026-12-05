@@ -593,7 +593,7 @@
     const ext = e => isAve(e) ? -AVW : alley.has(e) ? ALW : 0;
     /* half width of the drawn road along a street edge */
     const halfW = e => .4 - ext(e);
-    W.map.avenues = { i: AVI, j: AVJ, is: aveI, js: aveJ, alleys: alley.size };
+    W.map.avenues = { i: AVI, j: AVJ, is: aveI, js: aveJ, alleys: alley.size, alleySet: alley };
 
     function parking(x, z, w, d) {
       MG.flat(FLAT, x, .085, z, w, d, '#1b1d22');

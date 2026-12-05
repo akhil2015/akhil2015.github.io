@@ -994,6 +994,71 @@
     updateCamera(dt);
     if (state === 'play' && (engT += dt) > .05) { engT = 0; au('engineSet', pl.v, pl.nitroT > 0); audioScene(); }
     pushHud();
+    drawMinimap(alpha);
+  }
+
+  /* ---------- mini-map (bottom-left HUD): streets cached per city, live dots for player, cops, loot ---------- */
+  const MM = { el: null, ctx: null, base: null, key: null, w: 0, h: 0, sc: 1, x0: 0, z0: 0, pad: 6, dpr: 1 };
+  function mmSetup() {
+    if (!MM.el) { MM.el = document.getElementById('mmap'); if (!MM.el) return false; MM.ctx = MM.el.getContext('2d'); }
+    if (MM.key === city && MM.base) return true;
+    const x0 = gx(0), x1 = gx(M.NX), z0 = gz(0), z1 = gz(M.NZ), ww = x1 - x0, wh = z1 - z0;
+    const maxW = 104, maxH = 132, pad = MM.pad, sc = Math.min((maxW - pad * 2) / ww, (maxH - pad * 2) / wh);
+    MM.w = Math.round(ww * sc + pad * 2); MM.h = Math.round(wh * sc + pad * 2); MM.sc = sc; MM.x0 = x0; MM.z0 = z0;
+    const dpr = MM.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    MM.el.width = MM.w * dpr; MM.el.height = MM.h * dpr; MM.el.style.width = MM.w + 'px'; MM.el.style.height = MM.h + 'px';
+    const b = MM.base = document.createElement('canvas'); b.width = MM.el.width; b.height = MM.el.height;
+    const g = b.getContext('2d'); g.scale(dpr, dpr);
+    const P = (x, z) => [pad + (x - x0) * sc, pad + (z - z0) * sc];
+    const av = M.avenues || {}, ais = av.is || [], ajs = av.js || [], al = av.alleySet || new Set();
+    if (M.river >= 0) {
+      const a = P(x0, gz(M.river)), c = P(x1, gz(M.river + 1));
+      g.fillStyle = 'rgba(40,120,200,.35)'; g.fillRect(0, a[1] + (c[1] - a[1]) * .3, MM.w, (c[1] - a[1]) * .4);
+    }
+    g.lineCap = 'round';
+    const edge = (e, i1, j1, i2, j2) => {
+      if (M.closed.has(e)) return;
+      const ave = e[0] === 'v' ? ais.indexOf(i1) >= 0 : ajs.indexOf(j1) >= 0, alley = al.has(e);
+      g.strokeStyle = ave ? 'rgba(150,220,255,.75)' : alley ? 'rgba(150,170,200,.28)' : 'rgba(150,180,220,.5)';
+      g.lineWidth = ave ? 3 : alley ? 1 : 1.8;
+      const a = P(gx(i1), gz(j1)), c = P(gx(i2), gz(j2));
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke();
+    };
+    for (let i = 0; i < M.NX; i++) for (let j = 0; j <= M.NZ; j++) edge('h' + i + ',' + j, i, j, i + 1, j);
+    for (let i = 0; i <= M.NX; i++) for (let j = 0; j < M.NZ; j++) edge('v' + i + ',' + j, i, j, i, j + 1);
+    MM.key = city;
+    return true;
+  }
+  function drawMinimap(alpha) {
+    if (!city || !pl || !mmSetup()) return;
+    const g = MM.ctx, pad = MM.pad, sc = MM.sc, dpr = MM.dpr;
+    const P = (x, z) => [Math.max(3, Math.min(MM.w - 3, pad + (x - MM.x0) * sc)), Math.max(3, Math.min(MM.h - 3, pad + (z - MM.z0) * sc))];
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, MM.el.width, MM.el.height); g.drawImage(MM.base, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const dot = (x, z, r, col, glow) => { const p = P(x, z); g.shadowColor = col; g.shadowBlur = glow || 0; g.fillStyle = col; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill(); g.shadowBlur = 0; return p; };
+    const pulse = .5 + .5 * Math.sin(rt * 6);
+    if (item) {
+      const col = item.kind === 'badge' ? '#3d8bff' : item.kind === 'exit' ? '#5ef0a0' : '#ffc23d';
+      const p = dot(item.x, item.z, item.kind === 'exit' ? 3.6 : 3, col, 8);
+      g.strokeStyle = col; g.globalAlpha = 1 - pulse * .8; g.lineWidth = 1.2; g.beginPath(); g.arc(p[0], p[1], 4 + pulse * 4, 0, 6.2832); g.stroke(); g.globalAlpha = 1;
+    }
+    if (jewel) dot(jewel.x, jewel.z, 3, '#ff6ad5', 8);
+    for (const c of cops) {
+      const x = c.ox + (c.x - c.ox) * alpha, z = c.oz + (c.z - c.oz) * alpha;
+      g.globalAlpha = c.leaving ? Math.max(0, c.fade == null ? 1 : c.fade) : st - c.born < c.grace ? .5 : 1;
+      dot(x, z, 2.6, Math.sin(rt * 9 + c.born * 3) > 0 ? '#ff3b4e' : '#3d7bff', 5);
+    }
+    g.globalAlpha = 1;
+    if (heli && heli.on) {
+      const p = P(heli.x, heli.z); g.strokeStyle = '#ff3df0'; g.lineWidth = 1.4; g.globalAlpha = .55 + .45 * pulse;
+      g.beginPath(); g.arc(p[0], p[1], 5, 0, 6.2832); g.stroke(); g.globalAlpha = 1;
+    }
+    const px = pl.pvx != null ? pl.pvx + (pl.vx - pl.pvx) * alpha : pl.x, pz = pl.pvz != null ? pl.pvz + (pl.vz - pl.pvz) * alpha : pl.z;
+    const hd = pl.vhd != null ? pl.vhd : 0, p = P(px, pz), fx = Math.sin(hd), fz = Math.cos(hd);
+    g.save(); g.translate(p[0], p[1]); g.rotate(Math.atan2(fz, fx) - Math.PI / 2);
+    g.shadowColor = '#00f0ff'; g.shadowBlur = 8; g.fillStyle = '#e8fdff'; g.strokeStyle = '#00f0ff'; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(0, 5); g.lineTo(3.6, -3.4); g.lineTo(0, -1.6); g.lineTo(-3.6, -3.4); g.closePath(); g.fill(); g.stroke();
+    g.restore();
   }
 
   /* ---------- lifecycle ---------- */
