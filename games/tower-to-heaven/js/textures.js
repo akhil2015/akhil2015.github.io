@@ -832,30 +832,52 @@
     return g;
   };
 
+  /* Soft white sprites are built from pure math into a DataTexture (RGB fixed at white, only alpha varies).
+     Canvas-made textures pick up per-pixel RGB noise on privacy-hardened mobile browsers (Safari private,
+     Brave, Samsung), which showed as coloured dots drifting with the clouds. */
+  function alphaTex(w, h, alphaAt) {
+    var d = new Uint8Array(w * h * 4);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = ((h - 1 - y) * w + x) * 4; // row 0 of data = bottom of the image (no flipY)
+      d[i] = d[i + 1] = d[i + 2] = 255;
+      d[i + 3] = Math.round(Math.max(0, Math.min(1, alphaAt(x + 0.5, y + 0.5))) * 255);
+    }
+    var t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  }
+  function stops(t, st) { // piecewise-linear alpha over [[pos, a], ...]
+    if (t <= st[0][0]) return st[0][1];
+    for (var k = 1; k < st.length; k++) if (t <= st[k][0]) {
+      var u = (t - st[k - 1][0]) / (st[k][0] - st[k - 1][0]); return st[k - 1][1] + (st[k][1] - st[k - 1][1]) * u;
+    }
+    return st[st.length - 1][1];
+  }
+
   T.glow = function () {
     if (glowT) return glowT;
-    var c = cv(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)');
-    r.addColorStop(0.6, 'rgba(255,255,255,.12)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-    glowT = new THREE.CanvasTexture(c);
+    var GS = [[0, 1], [0.25, 0.55], [0.6, 0.12], [1, 0]];
+    glowT = alphaTex(64, 64, function (x, y) { return stops(Math.hypot(x - 32, y - 32) / 32, GS); });
     return glowT;
   };
 
   T.cloud = function () {
     if (cloudT) return cloudT;
-    var c = cv(256, 128), g = c.getContext('2d'), r = S.rng(77);
+    var r = S.rng(77), puffs = [], CS = [[0, 0.55], [0.6, 0.25], [1, 0]];
     for (var i = 0; i < 22; i++) {
       var x = 40 + r() * 176, y = 70 - Math.sin((x - 40) / 176 * Math.PI) * (18 + r() * 22) + r() * 10, rad = 18 + r() * 26;
-      var gr = g.createRadialGradient(x, y, 0, x, y, rad);
-      gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.6, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      puffs.push([x, y, rad]);
     }
-    var fade = g.createLinearGradient(0, 70, 0, 128);
-    g.globalCompositeOperation = 'destination-out';
-    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
-    g.fillStyle = fade; g.fillRect(0, 70, 256, 58);
-    cloudT = new THREE.CanvasTexture(c);
+    cloudT = alphaTex(256, 128, function (px, py) {
+      var a = 0;
+      for (var k = 0; k < puffs.length; k++) { // source-over compositing of each puff
+        var p = puffs[k], dd = Math.hypot(px - p[0], py - p[1]) / p[2];
+        if (dd < 1) { var s = stops(dd, CS); a = s + a * (1 - s); }
+      }
+      if (py > 70) a *= 1 - Math.min(1, (py - 70) / 58); // fade the underside
+      return a;
+    });
     return cloudT;
   };
 })(SS);

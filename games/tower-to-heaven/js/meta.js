@@ -1,4 +1,4 @@
-/* Tower to Heaven: meta progression (missions, shop). */
+/* Tower to Heaven: meta progression (missions, builds unlocked by height). */
 (function (S) {
   'use strict';
   var M = S.meta = {};
@@ -26,6 +26,7 @@
     for (var j = 1; j < 3; j++) if (!ms.list[j]) ms.list[j] = fresh(ms.list);
     S.save.missions = ms;
     S.persist('missions');
+    M.checkUnlocks(); // older saves: unlock whatever their bests already reach
   };
   M.refresh = function () {
     M.ensure();
@@ -33,7 +34,6 @@
     for (var j = 1; j < 3; j++) if (ms.list[j].done) { ms.list[j] = null; ms.list[j] = fresh(ms.list); }
     S.persist('missions');
   };
-  M.reward = function (m) { var d = S.missionDef(m.id); return m.daily ? Math.round(d.reward * 1.5 / 5) * 5 : d.reward; };
   M.list = function () { M.ensure(); return S.save.missions.list; };
   M.openCount = function () { return M.list().filter(function (m) { return !m.done; }).length; };
 
@@ -50,11 +50,8 @@
       if (np !== m.p) { m.p = np; changed = true; }
       if (m.p >= d.n) {
         m.p = d.n; m.done = true;
-        var rw = M.reward(m);
-        S.save.coins += rw;
-        M.runDone.push({ text: d.text, reward: rw });
-        S.persist('coins');
-        if (S.ui) S.ui.toast('Mission complete', d.text, rw);
+        M.runDone.push({ text: d.text });
+        if (S.ui) S.ui.toast('Mission complete', d.text);
         if (S.audio) S.audio.sfx('mission');
         S.buzz([20, 40, 20]);
       }
@@ -62,14 +59,38 @@
     if (changed) S.persist('missions');
   };
 
-  M.buy = function (id) {
-    var th = S.themeById(id);
-    if (S.save.owned.indexOf(id) >= 0) return true;
-    if (S.save.coins < th.price) return false;
-    S.save.coins -= th.price;
-    S.save.owned.push(id);
-    S.save.skin = id;
-    S.persist('coins'); S.persist('owned'); S.persist('skin');
+  /* ---------- builds: each one unlocks when the best floor count (any mode) reaches th.floor ---------- */
+  M.bestFloor = function () {
+    var b = S.save.best || {}, n = 0;
+    Object.keys(b).forEach(function (k) { n = Math.max(n, +b[k] || 0); });
+    return n;
+  };
+  M.owns = function (id) { return S.save.owned.indexOf(id) >= 0; };
+  /* the next locked build (lowest floor first), or null when every build is unlocked */
+  M.nextBuild = function () {
+    for (var i = 0; i < S.THEMES.length; i++) if (!M.owns(S.THEMES[i].id)) return S.THEMES[i];
+    return null;
+  };
+  /* unlock every build the best floor has reached; returns the newly unlocked themes */
+  M.checkUnlocks = function () {
+    var best = M.bestFloor(), got = [];
+    S.THEMES.forEach(function (th) {
+      if (!M.owns(th.id) && best >= (th.floor || 0)) {
+        S.save.owned.push(th.id);
+        if (S.save.newBuilds.indexOf(th.id) < 0) S.save.newBuilds.push(th.id);
+        got.push(th);
+      }
+    });
+    if (got.length) { S.persist('owned'); S.persist('newBuilds'); }
+    return got;
+  };
+  M.isNew = function (id) { return S.save.newBuilds.indexOf(id) >= 0; };
+  M.hasNew = function () { return S.save.newBuilds.length > 0; };
+  M.markSeen = function () { if (S.save.newBuilds.length) { S.save.newBuilds = []; S.persist('newBuilds'); } };
+  M.equip = function (id) {
+    if (!M.owns(id)) return false;
+    S.save.skin = id; S.persist('skin');
+    if (S.save.newBuilds.indexOf(id) >= 0) { S.save.newBuilds.splice(S.save.newBuilds.indexOf(id), 1); S.persist('newBuilds'); }
     return true;
   };
 })(SS);

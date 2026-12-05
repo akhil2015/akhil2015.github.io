@@ -320,7 +320,8 @@
 
   document.addEventListener('visibilitychange', () => { if (document.hidden && HT.mode === 'game') U.pause(); });
   const unlockAudio = () => { HT.audio.init(); };
-  addEventListener('pointerdown', unlockAudio, true); addEventListener('keydown', unlockAudio, true);
+  /* iOS only unlocks audio on touchend/click; capture on window so stopPropagation can't swallow it, keep listening to recover from 'interrupted' */
+  ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { capture: true, passive: true }));
   addEventListener('keydown', e => {
     if (HT.mode !== 'title') return;
     if (e.key === 'Escape' && $('start').classList.contains('off') && $('pause').classList.contains('off')) U.go('start');

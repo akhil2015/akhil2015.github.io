@@ -41,14 +41,60 @@
     return true;
   }
 
+  /* ---------- mobile unlock ----------
+     iOS: the context must be resumed inside a trusted gesture (touchend/click, not pointerdown), it can drop
+     to 'interrupted' after calls / app switches, and the ringer switch mutes Web Audio unless the page's audio
+     session is 'playback'. We set navigator.audioSession where supported and, as a fallback, keep a tiny silent
+     looping <audio> element playing (started from a gesture) so Web Audio is routed as media playback. */
+  var silentEl = null;
+  function silentURI() {
+    var n = 4000, b = [], i;   // 0.5 s of 8-bit mono 8 kHz silence (short: no media notification on Android)
+    function s(x) { for (var k = 0; k < x.length; k++) b.push(x.charCodeAt(k)); }
+    function u32(v) { b.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255); }
+    function u16(v) { b.push(v & 255, (v >> 8) & 255); }
+    s('RIFF'); u32(36 + n); s('WAVEfmt '); u32(16); u16(1); u16(1); u32(8000); u32(8000); u16(1); u16(8); s('data'); u32(n);
+    for (i = 0; i < n; i++) b.push(128);
+    var str = ''; for (i = 0; i < b.length; i++) str += String.fromCharCode(b[i]);
+    return 'data:audio/wav;base64,' + btoa(str);
+  }
+  function wantSound() { var st = S.save && S.save.settings; return !st || !!(st.music || st.sfx); }
+  function silentLoop(on) {
+    try {
+      if (!on) { if (silentEl && !silentEl.paused) silentEl.pause(); return; }
+      if (!silentEl) {
+        silentEl = document.createElement('audio');
+        silentEl.setAttribute('playsinline', ''); silentEl.setAttribute('webkit-playsinline', '');
+        silentEl.setAttribute('x-webkit-airplay', 'deny'); silentEl.preload = 'auto'; silentEl.loop = true;
+        silentEl.src = silentURI();
+      }
+      if (silentEl.paused) { var p = silentEl.play(); if (p && p.catch) p.catch(function () {}); }
+    } catch (e) {}
+  }
+  A.silentEl = function () { return silentEl; };
+  function wakeAudio(gesture) {
+    if (!ac || document.hidden) return;
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (ac.state !== 'running' && ac.state !== 'closed') {
+      try { var p = ac.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      if (gesture) {   // older iOS also wants a buffer started inside the gesture
+        try { var b = ac.createBufferSource(); b.buffer = ac.createBuffer(1, 1, 22050); b.connect(ac.destination); b.start(0); } catch (e) {}
+      }
+    }
+    if (gesture || silentEl) silentLoop(wantSound());   // the element was blessed by an earlier gesture, so replay is allowed
+  }
+
   A.unlock = function () {
+    var fresh = !ac;
     if (!init()) return;
-    try { if (ac.state === 'suspended') ac.resume(); } catch (e) {}
+    if (fresh) ac.onstatechange = function () { if (ac.state !== 'running' && !document.hidden) wakeAudio(false); };
+    wakeAudio(true);
     if (!track && !switchAt) A.setTrack(trackName, true);
   };
-  A.suspend = function () { try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
-  A.resume = function () { try { if (ac && ac.state === 'suspended') ac.resume(); } catch (e) {} };
+  A.suspend = function () { silentLoop(false); try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
+  A.resume = function () { wakeAudio(false); };
+  A.state = function () { return ac ? ac.state : 'none'; };
   A.apply = function () {
+    if (silentEl || ac) silentLoop(wantSound());
     if (!ac) return;
     var st = S.save.settings, t = ac.currentTime;
     musicBus.gain.setTargetAtTime(st.music ? 0.55 : 0, t, 0.05);

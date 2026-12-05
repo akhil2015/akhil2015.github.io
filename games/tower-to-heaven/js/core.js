@@ -40,17 +40,19 @@ var SS = window.SS = window.SS || {};
   };
 
 
-  var KEYS = ['name', 'coins', 'best', 'owned', 'skin', 'mode', 'settings', 'missions', 'tut', 'windTip', 'stats'];
+  var KEYS = ['name', 'best', 'owned', 'newBuilds', 'skin', 'mode', 'settings', 'missions', 'tut', 'windTip', 'stats'];
   S.save = {};
   S.loadSave = function () {
     var st = S.store, sv = S.save;
     var nm = st.get('name', ''); sv.name = typeof nm === 'string' ? nm.slice(0, 16) : '';
-    sv.coins = Math.max(0, +st.get('coins', 0) || 0);
     var b = st.get('best', {}) || {};
     sv.best = { classic: +b.classic || 0, zen: +b.zen || 0, gale: +b.gale || 0 };
     sv.owned = st.get('owned', ['stone']);
     if (!Array.isArray(sv.owned)) sv.owned = ['stone'];
     if (sv.owned.indexOf('stone') < 0) sv.owned.push('stone');
+    // builds unlocked by height that the player has not looked at yet (drives the "new" dot)
+    var nbs = st.get('newBuilds', []);
+    sv.newBuilds = Array.isArray(nbs) ? nbs.filter(function (id) { return typeof id === 'string'; }) : [];
     sv.skin = st.get('skin', 'stone');
     if (sv.owned.indexOf(sv.skin) < 0) sv.skin = 'stone';
     sv.mode = st.get('mode', 'classic');
@@ -65,7 +67,10 @@ var SS = window.SS = window.SS || {};
     sv.windTip = +st.get('windTip', 0) || 0;
     var x = st.get('stats', {}) || {};
     sv.stats = { runs: +x.runs || 0, floors: +x.floors || 0, perfects: +x.perfects || 0, gusts: +x.gusts || 0 };
+    S.dropLegacy();
   };
+  // the old coin economy is gone: drop its key from saves made before the change
+  S.dropLegacy = function () { try { localStorage.removeItem('ss.coins'); } catch (e) {} };
   S.persist = function (k) {
     (k ? [k] : KEYS).forEach(function (key) { S.store.set(key, S.save[key]); });
   };

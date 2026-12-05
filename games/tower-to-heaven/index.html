@@ -38,7 +38,7 @@
     <div id="hBest">Best 0</div>
     <div id="hCombo"></div>
   </div>
-  <div class="coin-pill sm" aria-label="Coins this run"><i class="coin" aria-hidden="true"></i><span id="hCoins">0</span></div>
+  <span class="hud-side" aria-hidden="true"></span>
 </div>
 <div id="gust" aria-hidden="true"><svg width="54" height="30" viewBox="0 0 54 30" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15h42M34 4l12 11-12 11"/></svg><span>GUST</span></div>
 <div id="banner" aria-live="polite"><div class="bn-rule"></div><div id="bnFloor"></div><div id="bnName"></div><div id="bnBonus"></div><div class="bn-rule"></div></div>
@@ -49,7 +49,6 @@
 <section class="screen" id="scrHome" aria-hidden="true">
   <div class="home-bar">
     <button class="me-chip" id="meChip" aria-label="Change your name"><span class="me-av" id="meAv">?</span><span class="me-name" id="meName">Builder</span></button>
-    <span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span>
   </div>
   <div class="logo">
     <svg class="halo" viewBox="0 0 80 40" aria-hidden="true">
@@ -79,15 +78,16 @@
 
 <section class="screen sheet-screen" id="scrModes" aria-hidden="true">
   <div class="sheet">
-    <header class="sheet-head"><button class="icon-btn gicon sm" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2 class="ribbon">Modes</h2><span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span></header>
+    <header class="sheet-head"><button class="icon-btn gicon sm" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2 class="ribbon">Modes</h2><span></span></header>
     <div class="sheet-body" id="modeList"></div>
   </div>
 </section>
 
 <section class="screen sheet-screen" id="scrBuilds" aria-hidden="true">
   <div class="sheet">
-    <header class="sheet-head"><button class="icon-btn gicon sm" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2 class="ribbon">Builds</h2><span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span></header>
+    <header class="sheet-head"><button class="icon-btn gicon sm" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2 class="ribbon">Builds</h2><span></span></header>
     <div class="collect" aria-live="polite"><span class="cl-t">Collection</span><span class="bar"><i id="bOwnedBar"></i></span><b id="bOwned">0/0</b></div>
+    <p class="sheet-note b-note">Build higher to unlock more. Your best: floor <b id="bBest">0</b> (any mode).</p>
     <div class="sheet-body build-grid" id="buildList"></div>
     <p class="fine">Each build changes the stone, the light and the pitch of the tower.</p>
   </div>
@@ -95,8 +95,8 @@
 
 <section class="screen sheet-screen" id="scrMissions" aria-hidden="true">
   <div class="sheet">
-    <header class="sheet-head"><button class="icon-btn gicon sm" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2 class="ribbon">Missions</h2><span class="coin-pill"><i class="coin" aria-hidden="true"></i><span class="js-coins">0</span></span></header>
-    <p class="sheet-note">The daily mission pays half again and changes each day. The others are replaced as you finish them.</p>
+    <header class="sheet-head"><button class="icon-btn gicon sm" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h2 class="ribbon">Missions</h2><span></span></header>
+    <p class="sheet-note">The daily mission changes each day. The others are replaced as you finish them.</p>
     <ul class="sheet-body mis-list" id="misList"></ul>
     <p class="fine" id="misStats"></p>
   </div>
@@ -160,7 +160,7 @@
       <div><b id="oStreak">0</b><small>Best streak</small></div>
       <div><b id="oGusts">0</b><small>Gusts</small></div>
     </div>
-    <div class="r-coins"><i class="coin" aria-hidden="true"></i><span>+<span id="oCoins">0</span></span><small id="oCoinNote"></small></div>
+    <div class="r-unlock" id="oUnlocked" aria-live="polite"></div>
     <ul class="r-mis" id="oMis"></ul>
     <div class="r-goals" id="oGoals"></div>
     <button class="r-rank" id="oRank" data-go="ranks"></button>
@@ -198,5 +198,6 @@
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

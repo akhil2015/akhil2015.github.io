@@ -112,15 +112,60 @@ window.HT = {};
     A.pumpB = G(1, A.grp.bass);
     A.apply(); A.mixTo(true);
   };
-  A.init = function () {
-    if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
-    try {
-      const C = window.AudioContext || window.webkitAudioContext;
-      A.build(new C({ latencyHint: 'interactive' }));
-      if (A.wantMusic) A.startMusic(A.wantMusic);
-    } catch (e) { A.ctx = null; }
+  /* ---- mobile unlock ----
+     iOS: the context must be resumed inside a trusted gesture (touchend/click, not pointerdown), it can drop
+     to 'interrupted' after calls / app switches, and the ringer switch mutes Web Audio unless the page's audio
+     session is 'playback'. Set navigator.audioSession where supported and, as a fallback, keep a tiny silent
+     looping <audio> element playing (started from a gesture) so Web Audio is routed as media playback. */
+  let silentEl = null;
+  const silentURI = () => {
+    const n = 4000, b = [];   // 0.5 s of 8-bit mono 8 kHz silence (short: no media notification on Android)
+    const s = x => { for (const ch of x) b.push(ch.charCodeAt(0)); };
+    const u32 = v => b.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255), u16 = v => b.push(v & 255, (v >> 8) & 255);
+    s('RIFF'); u32(36 + n); s('WAVEfmt '); u32(16); u16(1); u16(1); u32(8000); u32(8000); u16(1); u16(8); s('data'); u32(n);
+    for (let i = 0; i < n; i++) b.push(128);
+    return 'data:audio/wav;base64,' + btoa(String.fromCharCode.apply(null, b));
   };
+  const wantSound = () => !!(HT.settings.music || HT.settings.sfx);
+  function silentLoop(on) {
+    try {
+      if (!on) { if (silentEl && !silentEl.paused) silentEl.pause(); return; }
+      if (!silentEl) {
+        silentEl = document.createElement('audio');
+        silentEl.setAttribute('playsinline', ''); silentEl.setAttribute('webkit-playsinline', '');
+        silentEl.setAttribute('x-webkit-airplay', 'deny'); silentEl.preload = 'auto'; silentEl.loop = true;
+        silentEl.src = silentURI();
+      }
+      if (silentEl.paused) { const p = silentEl.play(); if (p && p.catch) p.catch(() => { }); }
+    } catch (e) { }
+  }
+  A.silentEl = () => silentEl;
+  function wakeAudio(gesture) {
+    const c = A.ctx; if (!c || document.hidden) return;
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { }
+    if (c.state !== 'running' && c.state !== 'closed') {
+      try { const p = c.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+      if (gesture) {   // older iOS also wants a buffer started inside the gesture
+        try { const b = c.createBufferSource(); b.buffer = c.createBuffer(1, 1, 22050); b.connect(c.destination); b.start(0); } catch (e) { }
+      }
+    }
+    if (gesture || silentEl) silentLoop(wantSound());   // the element was blessed by an earlier gesture, so replay is allowed
+  }
+  /* call from every user gesture (see ui.js); cheap once running */
+  A.init = function () {
+    if (!A.ctx) {
+      try {
+        const C = window.AudioContext || window.webkitAudioContext;
+        A.build(new C({ latencyHint: 'interactive' }));
+        A.ctx.onstatechange = () => { if (A.ctx.state !== 'running' && !document.hidden) wakeAudio(false); };
+        if (A.wantMusic) A.startMusic(A.wantMusic);
+      } catch (e) { A.ctx = null; return; }
+    }
+    wakeAudio(true);
+  };
+  A.resume = () => wakeAudio(false);
   A.apply = () => {
+    if (silentEl || A.ctx) silentLoop(wantSound());
     if (!A.ctx) return; const t = A.t();
     A.sfx.gain.setTargetAtTime(HT.settings.sfx ? 1 : 0, t, .03);
     A.mus.gain.setTargetAtTime(HT.settings.music ? .42 : 0, t, .08);
@@ -128,8 +173,10 @@ window.HT = {};
   /* pause the whole audio clock while the tab is hidden */
   document.addEventListener('visibilitychange', () => {
     if (!A.ctx) return;
-    try { if (document.hidden) A.ctx.suspend(); else A.ctx.resume(); } catch (e) { }
+    if (document.hidden) { silentLoop(false); try { A.ctx.suspend(); } catch (e) { } }
+    else wakeAudio(false);   // may need the next tap on iOS: the gesture listeners in ui.js retry
   });
+  addEventListener('pageshow', () => { if (!document.hidden) wakeAudio(false); });
   /* duck music under a big sfx: dip to `depth`, hold, recover */
   A.duck = function (depth, hold) {
     if (!A.ctx) return; const g = A.musDuck.gain, t = A.t();

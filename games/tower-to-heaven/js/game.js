@@ -9,7 +9,7 @@
 
   G.state = 'boot'; // menu | play | paused | over
   var stack = [], pieces = [], sl = null, mode = S.MODES.classic, kit = null, theme = null;
-  var floors = 0, perfects = 0, streak = 0, maxStreak = 0, widens = 0, gusts = 0, coinsRun = 0, nearMisses = 0;
+  var floors = 0, perfects = 0, streak = 0, maxStreak = 0, widens = 0, gusts = 0, nearMisses = 0;
   var t = 0, swT = 0, swayOn = 0, bx = 0, bz = 0, gust = null, nextGust = -1, wdx = 1, wdz = 0;
   var shake = 0, flash = 0, overT = 0, camAz = AZ0, timeScale = 1, slowT = 0, skyF = 70, menuT = 0, tutLeft = 0;
   var resultsShown = false, lastRun = null, wasNarrow = false;
@@ -88,14 +88,14 @@
   /* ---------- run flow ---------- */
   function newRun() {
     clearAll();
-    floors = perfects = streak = maxStreak = widens = gusts = coinsRun = nearMisses = 0;
+    floors = perfects = streak = maxStreak = widens = gusts = nearMisses = 0;
     swT = 0; swayOn = 0; gust = null; wasNarrow = false; nextGust = -1; timeScale = 1; slowT = 0; shake = 0; resultsShown = false;
     pushSlab(0, 0, SIZE, SIZE);
     spawn();
     S.meta.startRun();
     tutLeft = S.save.tut ? 0 : 3;
     S.ui.tutorial(tutLeft > 0);
-    S.ui.setHud(floors, S.save.best[mode.id] || 0, 0, 0);
+    S.ui.setHud(floors, S.save.best[mode.id] || 0, 0);
     S.audio.setIntensity(0);
   }
   function spawn() {
@@ -197,7 +197,6 @@
       sl = null; gameOver(); return;
     }
     var perfect = ad < mode.perfect, close = !perfect && ad < CLOSE, kc = c0, ks = s0, wy = yAt(i);
-    var mul = mode.coinMul;
     if (!perfect) {
       ks = s0 - ad; kc = c0 + delta / 2;
       var cc = c0 + sg * (s0 / 2 + ad / 2), m = slabMesh(ax ? sl.w : ad, ax ? ad : sl.d, i);
@@ -224,7 +223,6 @@
       S.ui.float(wx, wy + 1, wz, (grew ? 'Wider! ' : 'Perfect ') + 'x' + streak, '#ffe3a3', grew ? 26 : 22 + Math.min(streak, 8));
       S.audio.sfx('perfect', streak); if (grew) S.audio.sfx('widen');
       S.buzz(grew ? [15, 30, 15] : 15);
-      coinsRun += 1 * mul;
       S.meta.track('streak', streak); S.meta.track('perfRun', perfects); S.meta.track('perfTotal', 1);
       if (grew) S.meta.track('widen', widens);
     } else {
@@ -237,12 +235,11 @@
     if (sl.mesh.children.length) fitLanterns(sl.mesh, w, d);
     stack.push({ x: x, z: z, w: w, d: d, mesh: sl.mesh, land: 1, lan: 0, hasLan: i % 5 === 0 });
     sl = null;
-    floors++; coinsRun += 1 * mul;
+    floors++;
     shake = Math.max(shake, 0.05);
 
     if (floors % 25 === 0) {
-      var bonus = 10 * mul; coinsRun += bonus;
-      S.ui.banner(floors, S.milestoneName(floors), bonus);
+      S.ui.banner(floors, S.milestoneName(floors));
       S.audio.sfx('milestone'); S.buzz([20, 50, 20, 50, 40]);
       W.burst(wx, wy + 0.5, wz, '#fff2c0', 40, 4, 6);
     }
@@ -252,12 +249,15 @@
       if (!S.save.windTip) { S.save.windTip = 1; S.persist('windTip'); S.ui.toast('The tower sways now', 'Time your drop against the moving top floor.'); }
     }
     if (tutLeft > 0) { tutLeft--; if (!tutLeft) { S.ui.tutorial(false); S.save.tut = 1; S.persist('tut'); } }
+    // a build unlocks the moment the tower reaches its height (saved when the run ends)
+    S.THEMES.forEach(function (th) {
+      if (th.floor === floors && !S.meta.owns(th.id)) { S.ui.toast('New build unlocked', th.name); S.audio.sfx('unlock'); }
+    });
     S.meta.track('floor', floors);
     if (mode.id === 'zen') S.meta.track('zenFloor', floors);
     if (mode.id === 'gale') S.meta.track('galeFloor', floors);
-    S.meta.track('coinsRun', coinsRun);
     S.audio.setIntensity(floors / 40);
-    S.ui.setHud(floors, Math.max(S.save.best[mode.id] || 0, floors), streak, coinsRun);
+    S.ui.setHud(floors, Math.max(S.save.best[mode.id] || 0, floors), streak);
     spawn();
   }
 
@@ -285,14 +285,14 @@
     // results + persistence
     var sv = S.save, prev = sv.best[mode.id] || 0, isBest = floors > prev && floors > 0;
     if (isBest) sv.best[mode.id] = floors;
-    sv.coins += coinsRun;
+    var unlocked = S.meta.checkUnlocks(); // builds this run's height reached
     sv.stats.runs++; sv.stats.floors += floors; sv.stats.perfects += perfects; sv.stats.gusts += gusts;
     S.meta.track('runs', 1); S.meta.track('floorTotal', floors);
     S.persist();
     S.board.run(mode.id, floors, { perfects: perfects, streak: maxStreak, gusts: gusts });
     lastRun = {
-      mode: mode, floors: floors, perfects: perfects, maxStreak: maxStreak, gusts: gusts, coins: coinsRun,
-      best: sv.best[mode.id], prev: prev, isBest: isBest, missions: S.meta.runDone.slice(), total: sv.coins
+      mode: mode, floors: floors, perfects: perfects, maxStreak: maxStreak, gusts: gusts, unlocked: unlocked,
+      best: sv.best[mode.id], prev: prev, isBest: isBest, missions: S.meta.runDone.slice()
     };
     S.audio.duck(true);
   }
@@ -317,12 +317,12 @@
       if (p > 1) {
         gust = null; nextGust = swT + S.rand(mode.gustGap[0], mode.gustGap[1]);
         if (G.state === 'play') {
-          gusts++; coinsRun += 2 * mode.coinMul;
+          gusts++;
           var top = stack[stack.length - 1];
-          S.ui.float(top.x, yAt(stack.length - 1) + 1.4, top.z, 'Gust weathered +' + 2 * mode.coinMul, '#cfe6ff', 18);
+          S.ui.float(top.x, yAt(stack.length - 1) + 1.4, top.z, 'Gust weathered', '#cfe6ff', 18);
           S.audio.sfx('weathered');
           S.meta.track('gusts', gusts);
-          S.ui.setHud(floors, Math.max(S.save.best[mode.id] || 0, floors), streak, coinsRun);
+          S.ui.setHud(floors, Math.max(S.save.best[mode.id] || 0, floors), streak);
         }
       }
     }

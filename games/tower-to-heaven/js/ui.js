@@ -12,7 +12,6 @@
     zen: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="none" stroke-width="3"/><path d="M8 26h24" stroke-width="3" fill="none"/><circle cx="20" cy="16" r="4"/></svg>',
     gale: '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke-width="3.2" stroke-linecap="round"><path d="M4 14h20a5 5 0 1 0-5-5"/><path d="M4 22h28a5 5 0 1 1-5 5"/><path d="M4 30h12"/></svg>'
   };
-  var COIN = '<i class="coin" aria-hidden="true"></i>';
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function click() { S.audio.unlock(); S.audio.sfx('click'); }
@@ -53,7 +52,10 @@
       click();
       S.save.name = n; S.persist('name'); S.board.sync();
       $('nameInput').blur();
-      U.show(nameBack || 'home'); nameBack = null;
+      var back = nameBack || 'home'; nameBack = null;
+      U.show(back);
+      // the keyboard is still closing: start the next screen at the top once the viewport settles
+      setTimeout(function () { try { window.scrollTo(0, 0); } catch (e) {} }, 350);
     });
     $('meChip').addEventListener('click', function () { click(); U.askName('home'); });
     $('modePrev').addEventListener('click', function () { cycleMode(-1); });
@@ -95,15 +97,11 @@
     else if (name === 'name') {
       $('nameInput').value = S.save.name || ''; $('nameErr').textContent = '';
       $('nameTitle').textContent = S.save.name ? 'Change your name' : 'Who is building?';
-      setTimeout(function () { try { $('nameInput').focus(); } catch (e) {} }, 320);
+      setTimeout(function () { try { if (cur === 'name') $('nameInput').focus(); } catch (e) {} }, 320);
     }
-    U.coins();
   };
   U.current = function () { return cur; };
   U.hideScreens = function () { U.show(null); };
-  U.coins = function () {
-    document.querySelectorAll('.js-coins').forEach(function (e) { e.textContent = S.fmt(S.save.coins); });
-  };
   U.fade = function (cb) {
     if (fading) return;
     fading = true;
@@ -115,12 +113,8 @@
     }, 230);
   };
 
-  /* cheapest build not owned yet, or null when everything is owned */
-  U.nextBuild = function () {
-    var nb = null;
-    S.THEMES.forEach(function (th) { if (S.save.owned.indexOf(th.id) < 0 && (!nb || th.price < nb.price)) nb = th; });
-    return nb;
-  };
+  /* lowest build still locked, or null when every build is unlocked */
+  U.nextBuild = function () { return S.meta.nextBuild(); };
   function bar(el, frac) { el.style.width = Math.round(S.clamp(frac, 0, 1) * 100) + '%'; }
 
   function cycleMode(dir) {
@@ -147,9 +141,8 @@
     var dm = S.meta.list()[0], dd = S.missionDef(dm.id), f = dm.done ? 1 : Math.min(1, dm.p / dd.n);
     $('misRing').style.setProperty('--p', Math.round(f * 100));
     $('misRing').classList.toggle('full', dm.done);
-    // a build is ready to unlock
-    var nb = U.nextBuild();
-    $('buildDot').classList.toggle('on', !!nb && S.save.coins >= nb.price);
+    // a build was unlocked that the player has not looked at yet
+    $('buildDot').classList.toggle('on', S.meta.hasNew());
   }
 
   function renderModes() {
@@ -187,51 +180,49 @@
   }
   var LOCK = '<svg class="lk" viewBox="0 0 11 13" aria-hidden="true"><path fill="currentColor" d="M2.5 5.5V4a3 3 0 0 1 6 0v1.5h.7c.4 0 .8.4.8.8v5.9c0 .4-.4.8-.8.8H1.8c-.4 0-.8-.4-.8-.8V6.3c0-.4.4-.8.8-.8zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z"/></svg>';
   function renderBuilds() {
-    var el = $('buildList'), scroll = el.scrollTop, nOwned = 0;
+    var el = $('buildList'), scroll = el.scrollTop, nOwned = 0, best = S.meta.bestFloor();
     el.innerHTML = '';
     S.THEMES.forEach(function (th) {
-      var owned = S.save.owned.indexOf(th.id) >= 0, eq = S.save.skin === th.id, afford = S.save.coins >= th.price;
+      var owned = S.meta.owns(th.id), eq = S.save.skin === th.id, fresh = owned && S.meta.isNew(th.id);
       if (owned) nOwned++;
       var card = document.createElement('button');
-      card.className = 'build-card' + (eq ? ' eq' : '') + (owned ? ' owned' : '') + (!owned && !afford ? ' locked' : '') + (!owned && afford ? ' ready' : '');
+      card.className = 'build-card' + (eq ? ' eq' : '') + (owned ? ' owned' : ' locked') + (fresh ? ' ready' : '');
       var action = eq ? '<span class="bc-state">Equipped</span>' : owned ? '<span class="bc-state gbtn sec">Equip</span>' :
-        '<span class="bc-price gbtn ' + (afford ? 'pri' : 'off') + '">' + COIN + S.fmt(th.price) + (afford ? '' : LOCK) + '</span>';
-      var tag = eq ? '<span class="bc-tag eq">&#10003;</span>' : (!owned && afford) ? '<span class="bc-tag new">New</span>' : '';
+        '<span class="bc-lock"><span class="bc-goal">' + LOCK + 'Reach floor ' + S.fmt(th.floor) + '</span>' +
+        '<span class="bar"><i style="width:' + Math.round(S.clamp(best / Math.max(1, th.floor), 0, 1) * 100) + '%"></i></span>' +
+        '<span class="bc-p">' + S.fmt(Math.min(best, th.floor)) + ' / ' + S.fmt(th.floor) + '</span></span>';
+      var tag = eq ? '<span class="bc-tag eq">&#10003;</span>' : fresh ? '<span class="bc-tag new">New</span>' : '';
       card.innerHTML = buildThumb(th) + tag + '<span class="bc-name">' + esc(th.name) + '</span>' +
         '<span class="bc-desc">' + esc(th.desc || '') + '</span>' + action;
-      card.setAttribute('aria-label', th.name + (eq ? ', equipped' : owned ? ', owned, tap to equip' : ', costs ' + th.price + ' coins' + (afford ? '' : ', locked')));
+      card.setAttribute('aria-label', th.name + (eq ? ', equipped' : owned ? ', unlocked, tap to equip' : ', locked, reach floor ' + th.floor + ' to unlock'));
       card.addEventListener('click', function () {
         if (owned) {
-          if (!eq) { S.save.skin = th.id; S.persist('skin'); S.game.setTheme(th.id); click(); }
-        } else if (afford) {
-          if (S.meta.buy(th.id)) {
-            S.audio.unlock(); S.audio.sfx('unlock'); S.buzz([20, 40, 20]);
-            S.game.setTheme(th.id);
-            U.toast('Unlocked', th.name, 0);
-          }
+          if (!eq) { S.meta.equip(th.id); S.game.setTheme(th.id); click(); }
         } else {
           S.audio.unlock(); S.audio.sfx('deny');
           card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
           return;
         }
-        renderBuilds(); U.coins();
+        renderBuilds();
       });
       el.appendChild(card);
     });
     el.scrollTop = scroll;
     $('bOwned').textContent = nOwned + '/' + S.THEMES.length;
     bar($('bOwnedBar'), nOwned / Math.max(1, S.THEMES.length));
+    $('bBest').textContent = S.fmt(best);
+    S.meta.markSeen(); // the "new" tags show this once; the home dot clears
   }
 
   function renderMissions() {
     var el = $('misList'); el.innerHTML = '';
     S.meta.list().forEach(function (m) {
-      var d = S.missionDef(m.id), pct = Math.round(Math.min(1, m.p / d.n) * 100), rw = S.meta.reward(m);
+      var d = S.missionDef(m.id), pct = Math.round(Math.min(1, m.p / d.n) * 100);
       var li = document.createElement('li');
       li.className = 'mis' + (m.done ? ' done' : '') + (m.daily ? ' daily' : '');
       li.innerHTML = '<div class="mis-top">' + (m.daily ? '<span class="chip">Daily</span>' : '') +
         '<span class="mis-text">' + esc(d.text) + '</span>' +
-        '<span class="mis-rw">' + (m.done ? 'Done' : COIN + rw) + '</span></div>' +
+        (m.done ? '<span class="mis-rw">Done</span>' : '') + '</div>' +
         '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
         '<div class="mis-p">' + (m.done ? (m.daily ? 'New daily mission tomorrow' : 'Complete') : S.fmt(Math.min(m.p, d.n)) + ' / ' + S.fmt(d.n)) + '</div>';
       el.appendChild(li);
@@ -255,20 +246,20 @@
     var el = $('setList');
     el.innerHTML = '<div class="set-row"><span><b>Name</b><small id="setNameV"></small></span><button class="btn gbtn sec sm" id="setName">Change</button></div>' + sw('Music', 'music') + sw('Sound effects', 'sfx') + sw('Haptics', 'haptics', 'Vibration on supported phones') +
       '<div class="set-row"><span><b>Tutorial</b><small>Show the first-run hint again</small></span><button class="btn gbtn sec sm" id="setTut">Show</button></div>' +
-      '<div class="set-row"><span><b>Reset progress</b><small>Coins, builds, bests and missions</small></span><button class="btn gbtn danger sm" id="setReset">Reset</button></div>' +
+      '<div class="set-row"><span><b>Reset progress</b><small>Builds, bests and missions</small></span><button class="btn gbtn danger sm" id="setReset">Reset</button></div>' +
       '<p class="fine">Keys: Space or Enter drops a floor, Esc pauses.</p>';
     el.querySelectorAll('.switch').forEach(function (b) {
       b.addEventListener('click', function () { toggle(b.getAttribute('data-k')); renderSettings(); });
     });
     $('setNameV').textContent = (S.save.name || 'Not set') + ' · shown on the leaderboard';
     $('setName').addEventListener('click', function () { click(); U.askName('settings'); });
-    $('setTut').addEventListener('click', function () { S.save.tut = 0; S.save.windTip = 0; S.persist('tut'); S.persist('windTip'); click(); U.toast('Tutorial', 'The hint will show on your next run.', 0); });
+    $('setTut').addEventListener('click', function () { S.save.tut = 0; S.save.windTip = 0; S.persist('tut'); S.persist('windTip'); click(); U.toast('Tutorial', 'The hint will show on your next run.'); });
     $('setReset').addEventListener('click', function () {
       var b = $('setReset');
       if (Date.now() - resetArm > 3000) { resetArm = Date.now(); b.textContent = 'Sure?'; S.audio.sfx('deny'); return; }
       resetArm = 0;
       S.resetSave(); S.persist(); S.meta.ensure(); S.game.setTheme(S.save.skin); S.audio.apply(); S.world.applyQuality();
-      U.toast('Progress reset', 'A fresh start.', 0); renderSettings(); U.coins();
+      U.toast('Progress reset', 'A fresh start.'); renderSettings();
     });
   }
 
@@ -376,16 +367,16 @@
     setTimeout(function () { cb.style.transition = ''; bar(cb, r.isBest ? 1 : r.floors / Math.max(1, r.best)); }, 120);
     $('oPerf').textContent = r.perfects; $('oStreak').textContent = r.maxStreak;
     $('oGusts').textContent = r.mode.windFrom === Infinity ? '–' : r.gusts;
-    $('oCoinNote').textContent = r.mode.coinMul > 1 ? r.mode.coinMul + 'x ' + r.mode.name : '';
     var ul = $('oMis'); ul.innerHTML = '';
     r.missions.forEach(function (m) {
       var li = document.createElement('li');
-      li.innerHTML = '<span class="tick" aria-hidden="true"></span><span>' + esc(m.text) + '</span><b>' + COIN + '+' + m.reward + '</b>';
+      li.innerHTML = '<span class="tick" aria-hidden="true"></span><span>' + esc(m.text) + '</span><b>Done</b>';
       ul.appendChild(li);
     });
     ul.style.display = r.missions.length ? '' : 'none';
+    renderUnlocked(r.unlocked || []);
     renderGoals();
-    var nb = U.nextBuild(); $('oBuildDot').classList.toggle('on', !!nb && S.save.coins >= nb.price);
+    $('oBuildDot').classList.toggle('on', S.meta.hasNew());
     var rk = $('oRank'); rk.style.display = 'none';
     if (S.board.state === 'online' && r.floors > 0) setTimeout(function () {
       S.board.top(r.mode.id, function (rows, myRank) {
@@ -396,14 +387,8 @@
       });
     }, 1500);
     U.show('over');
-    // count the coins up
-    var el = $('oCoins'), t0 = performance.now(), dur = Math.min(1200, 300 + r.coins * 12), lastV = -1, lastSnd = 0;
-    (function step(now) {
-      var k = Math.min(1, (now - t0) / dur), v = Math.round(r.coins * (1 - Math.pow(1 - k, 3)));
-      if (v !== lastV) { el.textContent = S.fmt(v); if (v > lastV && now - lastSnd > 80) { S.audio.sfx('coin'); lastSnd = now; } lastV = v; }
-      if (k < 1 && cur === 'over') requestAnimationFrame(step); else el.textContent = S.fmt(r.coins);
-    })(t0);
-    if (r.isBest) S.buzz([20, 40, 20]);
+    if (r.unlocked && r.unlocked.length) { S.audio.sfx('unlock'); S.buzz([20, 40, 20]); }
+    else if (r.isBest) S.buzz([20, 40, 20]);
   };
 
   function shareRun() {
@@ -413,12 +398,12 @@
     try {
       if (navigator.share) { navigator.share({ title: 'Tower to Heaven', text: txt, url: url }).catch(function () {}); return; }
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt + ' ' + url).then(function () { U.toast('Copied', 'Paste it to challenge a friend.', 0); },
-          function () { U.toast('Share', txt, 0); });
+        navigator.clipboard.writeText(txt + ' ' + url).then(function () { U.toast('Copied', 'Paste it to challenge a friend.'); },
+          function () { U.toast('Share', txt); });
         return;
       }
     } catch (e) {}
-    U.toast('Share', txt, 0);
+    U.toast('Share', txt);
   }
 
   /* next goals on the results card: the open mission closest to done, and the next build */
@@ -436,26 +421,37 @@
     }
     var nb = U.nextBuild();
     if (nb) {
-      var ready = S.save.coins >= nb.price;
-      html += '<div class="goal' + (ready ? ' ready' : '') + '"><span class="g-ico" aria-hidden="true">&#9650;</span><span class="g-mid"><span class="g-t">' +
-        (ready ? 'Unlock <b>' + esc(nb.name) + '</b>' : 'Next build: <b>' + esc(nb.name) + '</b>') + '</span><span class="bar"><i style="width:' +
-        Math.round(Math.min(1, S.save.coins / nb.price) * 100) + '%"></i></span></span>' +
-        (ready ? '<button class="btn gbtn pri sm" id="oUnlock">' + COIN + S.fmt(nb.price) + '</button>' : '<span class="g-r">' + COIN + S.fmt(S.save.coins) + '/' + S.fmt(nb.price) + '</span>') + '</div>';
+      var best = S.meta.bestFloor();
+      html += '<div class="goal"><span class="g-ico" aria-hidden="true">&#9650;</span><span class="g-mid"><span class="g-t">Next build: <b>' + esc(nb.name) +
+        '</b> at floor ' + S.fmt(nb.floor) + '</span><span class="bar"><i style="width:' + Math.round(Math.min(1, best / Math.max(1, nb.floor)) * 100) + '%"></i></span></span>' +
+        '<span class="g-r">' + S.fmt(best) + '/' + S.fmt(nb.floor) + '</span></div>';
     }
     box.innerHTML = html;
     box.style.display = html ? '' : 'none';
-    var ub = $('oUnlock');
-    if (ub) ub.addEventListener('click', function () {
-      if (S.meta.buy(nb.id)) {
-        S.audio.unlock(); S.audio.sfx('unlock'); S.buzz([20, 40, 20]);
-        S.game.setTheme(nb.id); U.toast('Unlocked and equipped', nb.name, 0); U.coins(); renderGoals();
-      }
+  }
+
+  /* builds this run unlocked: the highest one gets an Equip button */
+  function renderUnlocked(list) {
+    var box = $('oUnlocked');
+    box.innerHTML = '';
+    box.style.display = list.length ? '' : 'none';
+    if (!list.length) return;
+    var th = list[list.length - 1], more = list.length - 1;
+    box.innerHTML = '<span class="ou-thumb">' + buildThumb(th) + '</span><span class="g-mid"><span class="ou-k">New build unlocked</span>' +
+      '<span class="ou-n">' + esc(th.name) + '</span>' + (more ? '<span class="ou-more">and ' + more + ' more in Builds</span>' : '') + '</span>' +
+      '<button class="btn gbtn pri sm" id="oEquip"></button>';
+    var b = $('oEquip');
+    function label() { var on = S.save.skin === th.id; b.textContent = on ? 'Equipped' : 'Equip'; b.disabled = on; }
+    label();
+    b.addEventListener('click', function () {
+      click();
+      if (S.meta.equip(th.id)) { S.game.setTheme(th.id); label(); U.toast('Equipped', th.name); $('oBuildDot').classList.toggle('on', S.meta.hasNew()); }
     });
   }
 
   /* ---------- HUD ---------- */
   U.hud = function (on) { $('hud').classList.toggle('on', on); };
-  U.setHud = function (fl, best, streak, coins) {
+  U.setHud = function (fl, best, streak) {
     if (hudCache.fl !== fl) {
       $('hFloor').textContent = fl;
       if (fl > 0) {
@@ -470,32 +466,26 @@
       c.classList.toggle('hot', streak >= 5);
       if (streak > 1) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
     }
-    if (hudCache.coins !== coins) {
-      $('hCoins').textContent = S.fmt(coins);
-      if (coins > 0) { var cp = $('hCoins').parentNode; cp.classList.remove('pop'); void cp.offsetWidth; cp.classList.add('pop'); }
-    }
-    hudCache = { fl: fl, best: best, streak: streak, coins: coins };
+    hudCache = { fl: fl, best: best, streak: streak };
   };
   U.tutorial = function (on) { $('tut').classList.toggle('on', !!on); };
   U.slow = function (on) { $('vignette').classList.toggle('slow', !!on); };
 
-  U.banner = function (floor, name, bonus) {
+  U.banner = function (floor, name) {
     var b = $('banner');
     $('bnFloor').textContent = 'Floor ' + floor;
     $('bnName').textContent = name;
-    $('bnBonus').innerHTML = bonus ? COIN + '+' + bonus : '';
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
   };
 
-  U.toast = function (title, sub, coins) {
+  U.toast = function (title, sub) {
     var box = $('toast'), el = document.createElement('div');
     el.className = 'toast-item';
-    el.innerHTML = '<b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + (coins ? '<em>' + COIN + '+' + coins + '</em>' : '');
+    el.innerHTML = '<b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '');
     box.appendChild(el);
     while (box.children.length > 3) box.removeChild(box.firstChild);
     setTimeout(function () { el.classList.add('out'); }, 2600);
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3100);
-    U.coins();
   };
 
   U.float = function (x, y, z, txt, color, size) {

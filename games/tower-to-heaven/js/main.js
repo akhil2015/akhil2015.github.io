@@ -41,10 +41,12 @@
       S.game.tap();
     });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    // iOS needs a gesture to start audio; any of these will do
-    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) {
-      document.addEventListener(ev, function () { S.audio.unlock(); }, { capture: true, passive: true });
+    // iOS only counts touchend/click as audio-unlocking gestures; listen in the capture phase on window so a
+    // button that stops propagation can't swallow the first tap, and keep listening so 'interrupted' recovers
+    ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown'].forEach(function (ev) {
+      addEventListener(ev, function () { S.audio.unlock(); }, { capture: true, passive: true });
     });
+    addEventListener('pageshow', function () { if (!document.hidden) S.audio.resume(); });
 
     addEventListener('keydown', function (e) {
       if (e.repeat || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;

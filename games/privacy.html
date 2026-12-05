@@ -101,7 +101,7 @@ footer a{color:var(--soft)}
   <h2>What stays on your device</h2>
   <p>Progress, settings, coins and unlocks are saved in your browser's local storage. Clearing your browser data removes them.</p>
   <h2>Where it is stored</h2>
-  <p>Leaderboard entries are stored in a Google Sheet operated by the studio through Google Apps Script, so Google processes them on our behalf. Fonts and game libraries load from Google Fonts, cdnjs and jsDelivr, which may see your IP address as part of a normal web request.</p>
+  <p>Leaderboard entries are stored in a database hosted by Supabase (Mumbai region), and the site is hosted by Vercel. We use Vercel Web Analytics to count page visits; it uses no cookies and does not identify you. Fonts and game libraries load from Google Fonts, cdnjs and jsDelivr, which may see your IP address as part of a normal web request.</p>
   <h2>Choosing your name</h2>
   <p>Please don't use your full real name or anything offensive. We may rename or remove entries.</p>
   <h2>Removing your data</h2>
@@ -114,5 +114,6 @@ footer a{color:var(--soft)}
   <a href="privacy.html">Privacy</a><a href="press.html">Press kit</a>
   
 </div></footer>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

@@ -690,7 +690,9 @@
     var w = window.innerWidth || 360, h = window.innerHeight || 640, pr = renderer.getPixelRatio();
     renderer.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    W.fitD = Math.max(15, 4.6 / (Math.tan(FOV * Math.PI / 360) * camera.aspect));
+    // portrait phones: frame tighter (close-up) instead of fitting the full width; landscape/PC unchanged
+    var fitW = camera.aspect < 1 ? 3.9 : 4.6;
+    W.fitD = Math.max(15, fitW / (Math.tan(FOV * Math.PI / 360) * camera.aspect));
     if (composer) {
       try {
         if (composer.setPixelRatio) composer.setPixelRatio(pr);
