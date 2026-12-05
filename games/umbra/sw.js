@@ -1,5 +1,5 @@
 /* Offline support. build.sh replaces the version and the asset list. */
-var VERSION = '20261205180626', ASSETS = ["./", "css/style.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "index.html", "js/ai.js", "js/audio.js", "js/game.js", "js/input.js", "js/lb-config.js", "js/lb.js", "js/mp-config.js", "js/net.js", "js/pose.js", "js/pwa.js", "js/render.js", "js/sim.js", "js/ui.js", "manifest.webmanifest"];
+var VERSION = '20261205180926', ASSETS = ["./", "css/style.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "index.html", "js/ai.js", "js/audio.js", "js/game.js", "js/input.js", "js/lb-config.js", "js/lb.js", "js/mp-config.js", "js/net.js", "js/pose.js", "js/pwa.js", "js/render.js", "js/sim.js", "js/ui.js", "manifest.webmanifest"];
 var PREFIX = 'game:' + self.registration.scope + ':', CACHE = PREFIX + VERSION;   // per game, so the two games never evict each other
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));

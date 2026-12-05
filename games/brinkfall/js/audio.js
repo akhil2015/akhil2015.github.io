@@ -85,6 +85,7 @@
     if (fresh) ac.onstatechange = function () { if (ac.state !== 'running' && !document.hidden) wakeAudio(false); };
     wakeAudio(true);
     if (!track && !switchAt) A.setTrack(trackName, true);
+    A.engine(engWant);
   };
   A.suspend = function () { silentLoop(false); try { if (ac && ac.state === 'running') ac.suspend(); } catch (e) {} };
   A.resume = function () { wakeAudio(false); };
@@ -100,6 +101,31 @@
   };
   A.setIntensity = function (v) { intensity = B.clamp(v, 0, 1); };
   A.duck = function (on) { duck = on ? 0.4 : 1; if (ac && !switchAt) trackGain.gain.setTargetAtTime(duck, ac.currentTime, 0.3); };
+
+  /* diesel engine idle while in a match */
+  var engWant = false, eng = null;
+  A.engine = function (on) {
+    engWant = !!on;
+    if (!ac) return;
+    try {
+      if (engWant && !eng) {
+        var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 36;
+        var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 170;
+        var g = ac.createGain(); g.gain.value = 0;
+        var am = ac.createGain(); am.gain.value = 0.5;
+        var lfo = ac.createOscillator(); lfo.frequency.value = 11; var lg = ac.createGain(); lg.gain.value = 0.5;
+        lfo.connect(lg); lg.connect(am.gain);
+        o.connect(lp); lp.connect(am); am.connect(g); g.connect(sfxBus);
+        o.start(); lfo.start();
+        g.gain.setTargetAtTime(0.05, ac.currentTime, 0.6);
+        eng = { o: o, lfo: lfo, g: g };
+      } else if (!engWant && eng) {
+        var e = eng; eng = null;
+        e.g.gain.setTargetAtTime(0, ac.currentTime, 0.3);
+        setTimeout(function () { try { e.o.stop(); e.lfo.stop(); } catch (x) {} }, 1500);
+      }
+    } catch (x) {}
+  };
 
   /* ---------- voices ---------- */
   function out(node, bus, fx, pan) {
@@ -136,7 +162,7 @@
     src.start(t0, Math.random() * 1.5); src.stop(t0 + d + 0.05);
   }
 
-  A.sfx = function (name, arg) {
+  A.sfx = function (name, arg, sub) {
     if (!ac || !B.save.settings.sfx || ac.state !== 'running') return;
     try {
       var t = ac.currentTime, i, pan = typeof arg === 'number' ? B.clamp(arg, -1, 1) * 0.6 : 0;
@@ -206,6 +232,33 @@
         case 'lose':
           [7, 4, 0, -5].forEach(function (s, j) { tone({ t: t + j * 0.14, f: 392 * Math.pow(2, s / 12), d: 0.45, type: 'triangle', v: 0.06, fx: 0.5 }); });
           break;
+        case 'drive':   // diesel rev + tread/gravel crunch
+          tone({ f: 55, slide: 85, d: 0.55, type: 'sawtooth', v: 0.07, lp: 320, pan: pan });
+          noise({ d: 0.6, f: 900, q: 0.6, v: 0.05, a: 0.08, pan: pan });
+          for (i = 0; i < 6; i++) noise({ t: t + 0.08 + i * 0.08, d: 0.04, f: 1800 + Math.random() * 800, q: 2, v: 0.025, pan: pan });
+          break;
+        case 'clank':
+          tone({ f: 620, d: 0.25, type: 'square', v: 0.05, lp: 2400, pan: pan }); tone({ f: 931, d: 0.18, type: 'triangle', v: 0.05, pan: pan });
+          noise({ d: 0.08, f: 3000, q: 1.5, v: 0.08, pan: pan });
+          tone({ f: 140, slide: 80, d: 0.18, type: 'triangle', v: 0.12, pan: pan });
+          break;
+        case 'launch':  // whoosh + roar
+          if (sub) { noise({ d: 0.5, f: 1400, slide: 400, q: 0.7, v: 0.05, pan: pan }); break; }
+          noise({ d: 0.12, f: 600, q: 0.5, v: 0.16, pan: pan });
+          noise({ d: 0.9, f: 500, mid: 2600, slide: 700, q: 0.6, v: 0.14, a: 0.03, pan: pan, fx: 0.3 });
+          tone({ f: 70, slide: 40, d: 0.35, v: 0.14 });
+          break;
+        case 'whistle':
+          tone({ f: 1900, slide: 520, d: 0.42, type: 'sine', v: 0.035, pan: pan, fx: 0.2 });
+          break;
+        case 'boom':
+          noise({ d: 0.9, f: 1200, slide: 120, q: 0.5, v: 0.24, pan: pan, fx: 0.4 });
+          tone({ f: 85, slide: 30, d: 0.7, v: 0.34, pan: pan });
+          noise({ t: t + 0.05, d: 1.2, f: 260, slide: 60, q: 0.6, v: 0.16, pan: pan });
+          break;
+        case 'siren':
+          for (i = 0; i < 2; i++) { tone({ t: t + i * 0.9, f: 520, slide: 880, d: 0.45, type: 'sawtooth', v: 0.035, lp: 1800, fx: 0.3 }); tone({ t: t + i * 0.9 + 0.45, f: 880, slide: 520, d: 0.45, type: 'sawtooth', v: 0.035, lp: 1800, fx: 0.3 }); }
+          break;
         case 'join': tone({ f: 784, d: 0.12, type: 'triangle', v: 0.06 }); tone({ t: t + 0.08, f: 1175, d: 0.2, type: 'triangle', v: 0.05, fx: 0.4 }); break;
         case 'start':
           tone({ f: 392, slide: 784, d: 0.3, type: 'triangle', v: 0.08, fx: 0.4 });
@@ -217,10 +270,12 @@
 
   /* ---------- music ---------- */
   var TR = {
-    menu: { bpm: 88, root: 53, prog: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 7]], scale: [0, 2, 4, 7, 9],
-      pad: 0.03, bass: 0.05, bassPat: [3, 0, 0, 1, 2, 0, 0, 0], pluck: 0.03, pluckP: 0.45, bell: 0.045, bellP: 0.12, hat: 0, kick: 0, snap: 0 },
-    game: { bpm: 104, root: 50, prog: [[0, 4, 7, 12], [5, 9, 12, 16], [-3, 0, 4, 9], [7, 11, 14, 17]], scale: [0, 2, 4, 7, 9],
-      pad: 0.022, bass: 0.07, bassPat: [2, 0, 1, 0, 2, 0, 1, 1], pluck: 0.032, pluckP: 0.7, bell: 0.03, bellP: 0.06, hat: 0.02, kick: 0.09, snap: 0.04 }
+    menu: { bpm: 84, root: 45, prog: [[0, 3, 7, 12], [-4, 0, 3, 8], [-2, 2, 5, 10], [-5, -1, 2, 7]], scale: [0, 2, 3, 7, 8],
+      pad: 0.03, bass: 0.06, bassPat: [3, 0, 0, 1, 2, 0, 0, 0], pluck: 0.018, pluckP: 0.3, bell: 0.03, bellP: 0.08, hat: 0, kick: 0.07,
+      snare: [0, 0, 0, 0, 1, 0, 0, 0.4], tom: [0, 0, 0, 0, 0, 0, 0.5, 0], drum: 0.05 },
+    game: { bpm: 108, root: 43, prog: [[0, 3, 7, 12], [0, 3, 7, 12], [-4, 0, 3, 8], [-2, 2, 5, 10]], scale: [0, 2, 3, 7, 8],
+      pad: 0.022, bass: 0.08, bassPat: [1, 0, 1, 1, 1, 0, 1, 1], pluck: 0.022, pluckP: 0.45, bell: 0.02, bellP: 0.04, hat: 0.018, kick: 0.1,
+      snare: [0, 0.35, 0, 0.35, 1, 0.3, 0.6, 0.45], tom: [0.6, 0, 0, 0, 0, 0, 0, 0.5], drum: 0.06 }
   };
 
   A.setTrack = function (name, now) {
@@ -277,7 +332,12 @@
       }
       if (tr.hat && pos % 2 === 1) noise({ bus: 'music', t: t, d: 0.04, f: 8000, ft: 'highpass', q: 0.7, v: tr.hat * (0.6 + I * 0.6) });
       if (tr.kick && pos % 4 === 0) tone({ bus: 'music', t: t, f: 120, slide: 45, d: 0.22, v: tr.kick });
-      if (tr.snap && pos % 8 === 4) noise({ bus: 'music', t: t, d: 0.09, f: 1900, q: 0.9, v: tr.snap * (0.7 + I * 0.5) });
+      if (tr.snare && tr.snare[pos] && Math.random() < 0.5 + tr.snare[pos] * 0.6) {   // field snare
+        var sv = tr.drum * tr.snare[pos] * (0.7 + I * 0.5);
+        noise({ bus: 'music', t: t, d: 0.12, f: 2400, q: 0.7, v: sv, fx: 0.2 }); tone({ bus: 'music', t: t, f: 190, slide: 150, d: 0.07, type: 'triangle', v: sv * 0.6 });
+        if (tr.snare[pos] < 0.5) noise({ bus: 'music', t: t + sd / 2, d: 0.06, f: 2600, q: 0.7, v: sv * 0.6 });
+      }
+      if (tr.tom && tr.tom[pos]) tone({ bus: 'music', t: t, f: 110, slide: 70, d: 0.3, v: tr.drum * tr.tom[pos] * 1.6 });
       if (I > 0.5 && pos % 2 === 0) tone({ bus: 'music', t: t, f: mtof(R + 12 + ch[1]), d: sd * 0.6, type: 'square', v: 0.012 * I, lp: 1800 });
     } catch (e) {}
   }

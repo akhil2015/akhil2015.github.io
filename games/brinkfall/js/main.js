@@ -60,15 +60,22 @@
     var cv = B.world.renderer.domElement, down = null;
     cv.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
-      down = { x: e.clientX, y: e.clientY };
+      down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+      try { cv.setPointerCapture(e.pointerId); } catch (er) {}
     });
     cv.addEventListener('pointerup', function (e) {
-      if (!down) return;
-      var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
-      if (moved > 18) return;
+      if (!down || e.pointerId !== down.id) return;
+      var dx = e.clientX - down.x, dy = e.clientY - down.y, dist = Math.hypot(dx, dy), dt = performance.now() - down.t; down = null;
       B.audio.unlock();
-      B.game.tap(e.clientX, e.clientY);
+      if (dist < 12 && dt < 350) { B.game.tap(e.clientX, e.clientY); return; }     // tap / click = missile target
+      if (dist > 28 && B.game.isPlanning()) {                                       // swipe / drag = drive (screen-relative)
+        var sx = 0, sy = 0;
+        if (Math.abs(dx) > Math.abs(dy)) sx = dx > 0 ? 1 : -1; else sy = dy > 0 ? 1 : -1;
+        var n = dist > 110 ? 2 : 1;
+        for (var i = 0; i < n; i++) if (!B.game.step(sx, sy)) break;
+      }
     });
+    cv.addEventListener('pointercancel', function () { down = null; });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     // iOS only counts touchend/click as unlocking gestures: listen in the capture phase on window so a
     // button that stops propagation can't swallow the first tap, and keep listening so 'interrupted' recovers
@@ -80,6 +87,11 @@
     addEventListener('keydown', function (e) {
       if (e.repeat || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
       var k = e.key, G = B.game;
+      var DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], W: [0, -1], s: [0, 1], S: [0, 1], a: [-1, 0], A: [-1, 0], d: [1, 0], D: [1, 0] };
+      if (G.isPlanning() && !B.ui.overlayName()) {
+        if (DIRS[k]) { e.preventDefault(); G.step(DIRS[k][0], DIRS[k][1]); return; }
+        if (k === 'Backspace' || k === 'Escape') { e.preventDefault(); G.stay(); return; }
+      }
       if (k === 'Escape' || k === 'p' || k === 'P') {
         var ov = B.ui.overlayName();
         if (ov === 'pause') G.resume();
@@ -89,8 +101,7 @@
         e.preventDefault(); G.lockIn();
       } else if (k === 'm' || k === 'M') {
         var st = B.save.settings, on = !(st.music || st.sfx); st.music = on; st.sfx = on; B.persist('settings'); B.audio.apply();
-      } else if (k === '1') G.setMode('move');
-      else if (k === '2') G.setMode('strike');
+      }
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { if (B.game.mode === 'practice') B.game.pause(); B.audio.suspend(); } else B.audio.resume();

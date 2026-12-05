@@ -6,22 +6,18 @@
   var SCREENS = { home: 'scrHome', lobby: 'scrLobby', game: 'scrGame' };
   var OVS = { pause: 'ovPause', round: 'ovRound', match: 'ovMatch', how: 'ovHow', join: 'ovJoin', name: 'ovName', practice: 'ovPractice' };
 
-  /* little creature avatar in a seat colour (matches the 3D figures' head pieces) */
+  /* little missile-launcher truck in a seat colour (matches the 3D launchers) */
   U.avatar = function (seat, size) {
-    var c = B.color(seat), k = ((seat | 0) % 6 + 6) % 6, top = '';
-    switch (k) {
-      case 0: top = '<path d="M20 9V4" stroke="' + c.dark + '" stroke-width="2"/><circle cx="20" cy="4" r="2.6" fill="' + c.hex + '"/>'; break;
-      case 1: top = '<circle cx="11" cy="10" r="4" fill="' + c.hex + '"/><circle cx="29" cy="10" r="4" fill="' + c.hex + '"/>'; break;
-      case 2: top = '<path d="M14 10l2-6 2 6M18.5 9l1.5-6 1.5 6M22 10l2-6 2 6" fill="' + c.dark + '"/>'; break;
-      case 3: top = '<path d="M20 9V5" stroke="' + c.dark + '" stroke-width="2"/><ellipse cx="24" cy="4.5" rx="5" ry="2.4" fill="#59c26a" transform="rotate(-20 24 4.5)"/>'; break;
-      case 4: top = '<path d="M17.5 9.5L20 1.5l2.5 8z" fill="' + c.dark + '"/>'; break;
-      case 5: top = '<ellipse cx="16" cy="6" rx="2.6" ry="6" fill="' + c.hex + '"/><ellipse cx="24" cy="6" rx="2.6" ry="6" fill="' + c.hex + '"/>'; break;
-    }
-    return '<svg class="avatar" viewBox="0 0 40 40" width="' + (size || 32) + '" height="' + (size || 32) + '" aria-hidden="true">' + top +
-      '<ellipse cx="20" cy="23" rx="13.5" ry="14.5" fill="' + c.hex + '"/>' +
-      '<ellipse cx="15.5" cy="21" rx="3.4" ry="4" fill="#fff"/><ellipse cx="24.5" cy="21" rx="3.4" ry="4" fill="#fff"/>' +
-      '<circle cx="15.8" cy="21.6" r="1.9" fill="#1d1b2a"/><circle cx="24.2" cy="21.6" r="1.9" fill="#1d1b2a"/>' +
-      '<ellipse cx="11" cy="27" rx="2.2" ry="1.4" fill="#ff8fa3" opacity=".7"/><ellipse cx="29" cy="27" rx="2.2" ry="1.4" fill="#ff8fa3" opacity=".7"/></svg>';
+    var c = B.color(seat);
+    return '<svg class="avatar" viewBox="0 0 40 40" width="' + (size || 32) + '" height="' + (size || 32) + '" aria-hidden="true">' +
+      '<path d="M30 9v9" stroke="#3c3f3a" stroke-width="1.4"/><path d="M30 9h6l-1.5 2.2L36 13.5h-6z" fill="' + c.hex + '"/>' +
+      '<g transform="rotate(-24 9 22)"><rect x="5" y="15" width="20" height="8" rx="2" fill="' + c.dark + '"/>' +
+      '<circle cx="24" cy="17.2" r="1.3" fill="#1d1b1a"/><circle cx="24" cy="20.8" r="1.3" fill="#1d1b1a"/><circle cx="20.5" cy="17.2" r="1.3" fill="#1d1b1a" opacity="0"/></g>' +
+      '<rect x="3" y="23" width="25" height="6" rx="1.5" fill="' + c.hex + '"/>' +
+      '<path d="M27 18h6.5l3.5 5v6H27z" fill="' + c.hex + '"/><path d="M29 19.6h4l2.2 3.2H29z" fill="#22324a"/>' +
+      '<rect x="2" y="28" width="35" height="3" rx="1" fill="#3c3f3a"/>' +
+      '<circle cx="8" cy="32" r="4" fill="#1f1f22"/><circle cx="18" cy="32" r="4" fill="#1f1f22"/><circle cx="31" cy="32" r="4" fill="#1f1f22"/>' +
+      '<circle cx="8" cy="32" r="1.6" fill="#c9c3b5"/><circle cx="18" cy="32" r="1.6" fill="#c9c3b5"/><circle cx="31" cy="32" r="1.6" fill="#c9c3b5"/></svg>';
   };
   var BOT_IC = '<svg class="bot-ic" viewBox="0 0 16 16" aria-label="Bot"><rect x="2.5" y="5" width="11" height="8" rx="2.5"/><circle cx="6" cy="9" r="1.2" fill="#fff"/><circle cx="10" cy="9" r="1.2" fill="#fff"/><rect x="7.3" y="1.8" width="1.4" height="3.2"/></svg>';
   var CHK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -58,8 +54,8 @@
   var ERR = {
     'bf:full': 'That room is full', 'bf:started': 'That match has already started', 'bf:bad_code': 'That code does not look right',
     'bf:not_found': 'No room with that code', 'bf:no_room': 'That room is gone', 'bf:not_host': 'Only the host can do that',
-    'bf:need_2': 'You need at least 2 players', 'bf:slow_down': 'Easy there! Try again in a moment', 'bf:bad_move': 'You cannot hop there',
-    'bf:bad_strike': 'That tile is out of strike range', 'bf:not_planning': 'Too late for this turn', 'bf:bad_turn': 'Too late for this turn',
+    'bf:need_2': 'You need at least 2 players', 'bf:slow_down': 'Easy there! Try again in a moment', 'bf:bad_move': 'You cannot drive there',
+    'bf:bad_strike': 'That tile is out of missile range', 'bf:not_planning': 'Too late for this turn', 'bf:bad_turn': 'Too late for this turn',
     'bf:not_in_room': 'You are not in that room', 'bf:auth': 'Could not verify your seat'
   };
   U.errText = function (e, dflt) {
@@ -147,7 +143,7 @@
     if (!info) { panel.classList.remove('on'); wait.classList.remove('on'); return; }
     if (info.waiting && !info.mode) {
       panel.classList.remove('on'); wait.classList.add('on');
-      $('waitTxt').textContent = info.waiting === 'out' ? 'You fell. Watching the others...' : 'Locked in · ' + info.planned + ' / ' + info.total + ' ready';
+      $('waitTxt').textContent = info.waiting === 'out' ? 'Launcher lost. Watching the others...' : 'Locked in · ' + info.planned + ' / ' + info.total + ' ready';
       wait.classList.toggle('out', info.waiting === 'out');
       return;
     }
@@ -157,14 +153,11 @@
       return;
     }
     wait.classList.remove('on'); panel.classList.add('on');
-    $('stepMove').classList.toggle('active', info.mode === 'move');
-    $('stepStrike').classList.toggle('active', info.mode === 'strike');
     $('stepMove').classList.toggle('set', !!info.move);
     $('stepStrike').classList.toggle('set', !!info.strike);
     $('stepMoveV').textContent = dirName(info.me, info.move);
     $('stepStrikeV').textContent = info.strike ? (info.strike[0] === info.me[0] && info.strike[1] === info.me[1] ? 'Own tile' : 'Tile ' + tileName(info.strike)) : 'None';
-    $('hint').textContent = info.mode === 'move' ? 'Tap a glowing tile to hop, or your own to stay' :
-      info.strike ? 'Tap the target again to clear it' : 'Tap any red tile to strike it (optional)';
+    $('hint').textContent = info.strike ? 'Tap the target again to cancel the missile' : 'Swipe or use the arrows to drive \u00b7 tap a tile to fire';
     var lb = $('btnLock'); lb.disabled = !!info.sending; lb.classList.toggle('busy', !!info.sending);
   };
 
@@ -174,8 +167,8 @@
     var rr = s.round_result || [];
     $('rrKicker').textContent = 'Round ' + s.round + ' of ' + R.ROUNDS;
     var first = rr.filter(function (r) { return r.place === 1; }).map(function (r) { return R.find(s, r.id); }).filter(Boolean);
-    $('rrTitle').textContent = !first.length ? 'Round over' : first.length > 1 ? (first.length + ' survivors share it') :
-      (first[0].id === me ? 'You survived!' : first[0].name + ' survived!');
+    $('rrTitle').textContent = !first.length ? 'Round over' : first.length > 1 ? (first.length + ' launchers share the win') :
+      (first[0].id === me ? 'Last launcher standing: you!' : first[0].name + ' is the last launcher standing!');
     var html = '';
     rr.forEach(function (r) {
       var p = R.find(s, r.id); if (!p) return;
@@ -315,6 +308,10 @@
     $('coachText').textContent = info.text;
     U.coachPos();
   };
+  U.denyPad = function (dx, dy) {
+    var k = dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'up' : 'down', b = document.querySelector('#dpad .dp-' + k);
+    if (!b) return; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); setTimeout(function () { b.classList.remove('no'); }, 320);
+  };
   U.coachPos = function () {
     if (!coachInfo) return;
     var dot = $('coachDot');
@@ -370,7 +367,7 @@
       B.audio.sfx('click'); netCall('ready', !(p && p.ready));
     });
     bindTap('btnShare', function () {
-      var url = U.lobbyLink || location.href, text = 'Join my Brinkfall room: ' + $('lobbyCode').textContent;
+      var url = U.lobbyLink || location.href, text = 'Join my Brinkfall battle: ' + $('lobbyCode').textContent;
       if (navigator.share) navigator.share({ title: 'Brinkfall', text: text, url: url }).catch(function () {});
       else copy(url);
     });
@@ -381,8 +378,13 @@
     bindTap('btnRestart', function () { B.audio.sfx('click'); B.practice.again(); });
     bindTap('btnLeave', function () { B.audio.sfx('soft'); B.game.quit(); });
     bindTap('btnLock', function () { B.game.lockIn(); });
-    bindTap('stepMove', function () { B.game.setMode('move'); });
-    bindTap('stepStrike', function () { B.game.setMode('strike'); });
+    document.querySelectorAll('#dpad .dp').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); B.audio.unlock();
+        var d = b.dataset.d;
+        if (d === 'stay') B.game.stay(); else B.game.step(d === 'left' ? -1 : d === 'right' ? 1 : 0, d === 'up' ? -1 : d === 'down' ? 1 : 0);
+      });
+    });
     bindTap('btnNextRound', function () { B.audio.sfx('click'); B.practice.skip(); });
     bindTap('btnAgain', function () { B.audio.sfx('click'); B.game.again(); });
     bindTap('btnHome', function () { B.audio.sfx('soft'); B.game.quit(); });

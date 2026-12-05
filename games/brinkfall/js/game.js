@@ -32,7 +32,7 @@
     if (mode !== 'practice' && B.practice.active()) B.practice.stop();
     B.world.setCam('game'); B.world.setTagsVisible(true); B.world.clearFigures(); B.world.setPlan(null);
     B.ui.show('game'); B.ui.overlay(null);
-    B.audio.setTrack('game');
+    B.audio.setTrack('game'); B.audio.engine(true);
   };
 
   G.setRoom = function (room) {
@@ -78,7 +78,7 @@
     if (fresh) { B.audio.sfx('start'); if (s.round > 1) B.ui.feed('Round ' + s.round + ' of ' + R.ROUNDS); }
     phaseUI();
   }
-  /* figures hop down onto a freshly raised island */
+  /* launchers are dropped onto a freshly raised plateau */
   function dropIn(s) {
     s.players.forEach(function (p, i) {
       var f = B.world.figs[p.id]; if (!f || !p.alive) return;
@@ -98,30 +98,43 @@
     var moves = (l.moves || []).filter(function (m) { return m.from && m.to && (m.from[0] !== m.to[0] || m.from[1] !== m.to[1]); });
     moves.forEach(function (m) { if (m.end && !m.bounced) m.to = m.end; });   // to = intent, end = actual tile
     moves.forEach(function (m) {
-      ev.push({ t: 0.1, fn: function () { B.world.hop(m.id, m.from, m.to, m.bounced, 0.62); B.audio.sfx('hop', (m.from[0] - 3) / 3); } });
+      ev.push({ t: 0.05, fn: function () { B.world.drive(m.id, m.from, m.to, m.bounced, 0.68); B.audio.sfx('drive', (m.from[0] - 3) / 3); } });
     });
-    t = moves.length ? 0.95 : 0.25;
-    (l.strikes || []).forEach(function (st, i) {
-      var x = st.at[0], y = st.at[1], k = R.idx(x, y), before = board[k], tt = t + i * 0.14;
+    // missile strikes: every launcher swings its rack onto its target, fires, missiles arc over and land
+    var FLY = B.world.MISSILE_T, strikes = l.strikes || [], lastImpact = 0;
+    strikes.forEach(function (st) { ev.push({ t: 0.05, fn: function () { B.world.aim(st.id, st.at); } }); });
+    strikes.forEach(function (st, i) {
+      var x = st.at[0], y = st.at[1], k = R.idx(x, y), before = board[k], tl = 0.55 + i * 0.09, ti = tl + FLY;
       board[k] = Math.max(0, before - 1);
       var after = board[k];
-      if (before > 0 && after === 0) dropAt[x + ',' + y] = tt + 0.1;
-      ev.push({ t: tt, fn: function () {
-        B.world.bolt(x, y); B.audio.sfx('bolt', (x - 3) / 3); B.buzz(15);
+      if (before > 0 && after === 0) dropAt[x + ',' + y] = ti + 0.05;
+      lastImpact = Math.max(lastImpact, ti);
+      ev.push({ t: tl, fn: function () {
+        var from = B.world.figs[st.id] && B.world.figs[st.id].root.visible ? st.id : { x: B.world.wx(x) - 4, y: 6, z: B.world.wz(y) - 10 };
+        B.world.missile(from, x, y, function () {});
+        B.audio.sfx('launch', (x - 3) / 3);
+      } });
+      ev.push({ t: ti, fn: function () {
+        B.audio.sfx('boom', (x - 3) / 3); B.buzz(15);
         if (before > 0) { B.world.hitTile(x, y, after); B.audio.sfx(after > 0 ? 'crack' : 'crumble', (x - 3) / 3); }
         var who = B.world.figAt(x, y); if (who) B.world.flinch(who);
+        B.world.aim(st.id, null);
       } });
     });
-    t += (l.strikes || []).length ? (l.strikes.length - 1) * 0.14 + 0.5 : 0.1;
+    t = strikes.length ? lastImpact + 0.15 : (moves.length ? 0.75 : 0.25);
     if (l.collapse && l.collapse.length) {
-      var tc = t;
-      ev.push({ t: tc, fn: function () { B.world.rumble(0.25); B.audio.sfx('rumble'); B.ui.feed('The edge crumbles!', 'warn'); } });
-      l.collapse.forEach(function (c) {
-        var ang = Math.atan2(c[1] - 3, c[0] - 3), d = tc + 0.15 + ((ang + Math.PI) / (Math.PI * 2)) * 0.45;
-        if (!dropAt[c[0] + ',' + c[1]]) dropAt[c[0] + ',' + c[1]] = d;
-        ev.push({ t: d, fn: function () { B.world.dropTile(c[0], c[1], 0); } });
+      var tc = 0.95;
+      ev.push({ t: tc - 0.1, fn: function () { B.audio.sfx('siren'); B.ui.feed('Incoming barrage!', 'warn'); } });
+      var ring = l.collapse.slice().sort(function (a, b) { return Math.atan2(a[1] - 3, a[0] - 3) - Math.atan2(b[1] - 3, b[0] - 3); });
+      var step = Math.min(0.04, 0.85 / ring.length);
+      ring.forEach(function (c, i) {
+        var tl = tc + i * step, ti = tl + B.world.BARRAGE_T;
+        if (!dropAt[c[0] + ',' + c[1]]) dropAt[c[0] + ',' + c[1]] = ti + 0.03;
+        ev.push({ t: tl, fn: function () { B.world.barrage(c[0], c[1], function () {}); if (i % 4 === 0) B.audio.sfx('launch', 0, true); } });
+        ev.push({ t: ti, fn: function () { B.world.dropTile(c[0], c[1], 0.02); if (i % 3 === 0) B.audio.sfx('boom', (c[0] - 3) / 3); } });
+        t = Math.max(t, ti + 0.1);
       });
-      t = tc + 0.75;
+      ev.push({ t: tc + B.world.BARRAGE_T, fn: function () { B.world.rumble(0.3); B.audio.sfx('rumble'); } });
     }
     var endT = t;
     (l.falls || []).forEach(function (id) {
@@ -130,11 +143,12 @@
       if (!pos && p) pos = [p.x, p.y];
       var at = pos && dropAt[pos[0] + ',' + pos[1]] != null ? dropAt[pos[0] + ',' + pos[1]] + 0.05 : t + 0.1;
       at = Math.max(at, moves.length ? 0.8 : 0.2);
+      endT = Math.max(endT, at + 0.9);
       endT = Math.max(endT, at + 0.6);
       var pl = R.find(s, id) || p;
       ev.push({ t: at, fn: function () {
         B.world.fall(id, 0); B.audio.sfx('fall', pos ? (pos[0] - 3) / 3 : 0);
-        B.ui.feed((id === G.me ? 'You' : (pl ? pl.name : 'Someone')) + ' fell into the clouds', id === G.me ? 'bad' : '');
+        B.ui.feed((id === G.me ? 'You' : (pl ? pl.name : 'Someone')) + ' went over the edge', id === G.me ? 'bad' : '');
         if (id === G.me) B.buzz([30, 40, 60]);
       } });
     });
@@ -143,7 +157,7 @@
       var x = i % 7, y = (i / 7) | 0;
       if (h <= 0 && board[i] > 0 && !dropAt[x + ',' + y]) ev.push({ t: t, fn: function () { B.world.dropTile(x, y, 0); } });
     });
-    anim = { t: 0, dur: Math.min(3.1, Math.max(2.4, endT + 0.5)), ev: ev };
+    anim = { t: 0, dur: Math.min(3.3, Math.max(2.6, endT + 0.4)), ev: ev };
     B.ui.hud(s, G.me, true);
     B.ui.phaseTag('reveal');
   }
@@ -173,7 +187,7 @@
         sel = { key: s.turn_key, move: null, strike: null, mode: 'move', locked: !!(me && me.planned), sending: false };
         lastTick = -1;
         var w = R.collapseWarn(s.turn);
-        if (w && warnKey !== s.turn_key) { warnKey = s.turn_key; B.audio.sfx('warn'); }
+        if (w && warnKey !== s.turn_key) { warnKey = s.turn_key; B.audio.sfx('siren'); }
         B.audio.setIntensity(B.clamp((s.turn - 1) / 12, 0, 1));
       }
       if (me && me.planned) sel.locked = true;
@@ -204,7 +218,7 @@
   function refreshPlan() {
     var s = G.state, me = G.meP();
     var warn = s && s.phase === 'plan' ? R.collapseWarn(s.turn) : null;
-    B.ui.banner(warn ? (warn.now ? 'Edge crumbles this turn!' : 'Edge crumbles next turn') : '', warn && warn.now ? 'hot' : 'warn');
+    B.ui.banner(warn ? (warn.now ? 'Barrage hits the edge this turn!' : 'Barrage incoming next turn') : '', warn && warn.now ? 'hot' : 'warn');
     if (!G.isPlanning() || !sel) {
       B.world.setHighlights({ reach: [], strike: [], warn: warn }); B.world.setPlan(null);
       var alive = s ? s.players.filter(function (p) { return p.alive; }) : [];
@@ -213,13 +227,8 @@
       return;
     }
     var col = B.color(me.seat).hex;
-    if (sel.locked) {
-      B.world.setHighlights({ reach: [], strike: [], warn: warn });
-    } else if (sel.mode === 'move') {
-      B.world.setHighlights({ reach: R.reachable(s, me), strike: [], warn: warn, color: col });
-    } else {
-      B.world.setHighlights({ reach: [], strike: strikeRange(me), warn: warn, color: col });
-    }
+    if (sel.locked) B.world.setHighlights({ reach: [], strike: [], warn: warn });
+    else B.world.setHighlights({ reach: R.reachable(s, me), strike: strikeRange(me), warn: warn, color: col, faint: true });
     B.world.setPlan({ me: G.me, move: sel.move, strike: sel.strike });
     var alive2 = s.players.filter(function (p) { return p.alive; });
     B.ui.planPanel({ mode: sel.mode, move: sel.move, strike: sel.strike, me: [me.x, me.y], locked: sel.locked, sending: sel.sending,
@@ -228,28 +237,30 @@
   G.refresh = refreshPlan;
 
   /* ---------- input ---------- */
-  G.setMode = function (m) {
-    if (!G.isPlanning() || !sel || sel.locked) return;
-    sel.mode = m === 'strike' ? 'strike' : 'move'; B.audio.sfx('soft'); refreshPlan(); coach();
+  G.setMode = function () {};   // legacy: drive is buttons, strike is tap
+  /* D-pad: shift the planned destination one tile (screen-relative: up = away from camera = -y) */
+  G.step = function (dx, dy) {
+    if (!G.isPlanning() || !sel || sel.locked || sel.sending) return false;
+    var s = G.state, me = G.meP(), cur = sel.move || [me.x, me.y], n = [cur[0] + dx, cur[1] + dy];
+    if (!R.inb(n[0], n[1]) || R.dist(me.x, me.y, n[0], n[1]) > R.MOVE || R.hp(s, n[0], n[1]) <= 0) {
+      B.audio.sfx('deny'); B.ui.denyPad(dx, dy); return false;
+    }
+    sel.move = n[0] === me.x && n[1] === me.y ? null : n;
+    B.audio.sfx('select'); B.buzz(8);
+    refreshPlan(); coach();
+    return true;
   };
+  G.stay = function () {
+    if (!G.isPlanning() || !sel || sel.locked || sel.sending) return false;
+    sel.move = null; B.audio.sfx('clear'); refreshPlan(); coach(); return true;
+  };
+  /* tap / click on the board = missile target only */
   G.tapTile = function (x, y) {
     if (!G.isPlanning() || !sel || sel.locked || sel.sending) return false;
-    var s = G.state, me = G.meP(), t = [x, y];
-    var inStrike = R.dist(me.x, me.y, x, y) <= R.STRIKE;
-    if (sel.mode === 'move') {
-      if (R.canMove(s, me, t)) {
-        sel.move = (x === me.x && y === me.y) ? null : t; sel.mode = 'strike';
-        B.audio.sfx('select'); B.buzz(8);
-      } else if (inStrike) { sel.mode = 'strike'; return G.tapTile(x, y); }
-      else { B.audio.sfx('deny'); return false; }
-    } else {
-      if (!inStrike) {
-        if (R.canMove(s, me, t)) { sel.mode = 'move'; return G.tapTile(x, y); }
-        B.audio.sfx('deny'); B.ui.toast('Out of strike range (3 steps)'); return false;
-      }
-      if (sel.strike && sel.strike[0] === x && sel.strike[1] === y) { sel.strike = null; B.audio.sfx('clear'); }
-      else { sel.strike = t; B.audio.sfx('aim'); B.buzz(8); }
-    }
+    var me = G.meP();
+    if (R.dist(me.x, me.y, x, y) > R.STRIKE) { B.audio.sfx('deny'); B.ui.toast('Out of missile range (3 tiles)', 1200); return false; }
+    if (sel.strike && sel.strike[0] === x && sel.strike[1] === y) { sel.strike = null; B.audio.sfx('clear'); }
+    else { sel.strike = [x, y]; B.audio.sfx('aim'); B.buzz(8); }
     refreshPlan(); coach();
     return true;
   };
@@ -291,14 +302,14 @@
   function coach() {
     if (B.save.tut || G.mode !== 'practice' || !sel || sel.locked) { B.ui.coach(null); return; }
     var me = G.meP(); if (!me) return;
-    if (sel.mode === 'move' && !sel.move) {
-      var r = R.reachable(G.state, me).filter(function (t) { return R.dist(me.x, me.y, t[0], t[1]) === 2 && R.ring(t[0], t[1]) >= 1; })[0] || [me.x, me.y];
-      B.ui.coach({ step: 1, text: 'Tap a glowing tile to hop there (up to 2 steps).', at: r });
+    if (!sel.move) {
+      var r = R.reachable(G.state, me).filter(function (t) { return R.dist(me.x, me.y, t[0], t[1]) === 2 && R.ring(t[0], t[1]) >= 1; })[0] || null;
+      B.ui.coach({ step: 1, text: 'Swipe or use the arrows to drive (up to 2 tiles). Centre button = stay.', at: r, pad: true });
     } else if (!sel.strike) {
       var o = G.state.players.filter(function (p) { return p.id !== G.me && p.alive; }).sort(function (a, b) { return R.dist(me.x, me.y, a.x, a.y) - R.dist(me.x, me.y, b.x, b.y); })[0];
       var at = o && R.dist(me.x, me.y, o.x, o.y) <= 3 ? [o.x, o.y] : null;
-      B.ui.coach({ step: 2, text: 'Now tap a tile to strike it. Hit tiles crack, then fall.', at: at });
-    } else B.ui.coach({ step: 3, text: 'Lock in before the timer runs out. Everyone reveals at once!', lock: true });
+      B.ui.coach({ step: 2, text: 'Tap a tile to fire a missile at it (red tiles are in range).', at: at });
+    } else B.ui.coach({ step: 3, text: 'Lock in before the timer runs out. Everyone fires at once!', lock: true });
   }
 
   /* ---------- pause / leave ---------- */
@@ -324,7 +335,7 @@
     B.world.setPlan(null); B.world.setHighlights(null);
     G.menuScene();
     B.ui.overlay(null); B.ui.planPanel(null); B.ui.coach(null); B.ui.show('home');
-    B.audio.setTrack('menu'); B.audio.setIntensity(0);
+    B.audio.setTrack('menu'); B.audio.setIntensity(0); B.audio.engine(false);
     try { if (/[?&]room=/.test(location.search)) history.replaceState(null, '', location.pathname); } catch (e) {}
   };
   G.again = function () {
