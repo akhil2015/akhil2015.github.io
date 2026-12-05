@@ -1088,9 +1088,11 @@
   const CSM = 6, cpA = [0, 0], cpB = [0, 0];
   function pathAt(c, i, out) {
     i = clamp(i, 0, c.n - 1);
-    const K = Math.min(CSM, i, c.n - 1 - i); let sx = 0, sz = 0;
-    for (let q = -K; q <= K; q++) { sx += c.px[i + q]; sz += c.pz[i + q]; }
-    out[0] = sx / (2 * K + 1); out[1] = sz / (2 * K + 1); return out;
+    const n1 = c.n - 1; let sx = 0, sz = 0;
+    if (n1 < 1) { out[0] = c.px[0]; out[1] = c.pz[0]; return out; }
+    /* indices reflect at the path ends, matching the ping-pong motion → units ease into the turnaround instead of bouncing */
+    for (let q = -CSM; q <= CSM; q++) { let j = Math.abs(i + q); j = j > n1 ? Math.max(0, 2 * n1 - j) : j; sx += c.px[j]; sz += c.pz[j]; }
+    out[0] = sx / (2 * CSM + 1); out[1] = sz / (2 * CSM + 1); return out;
   }
   function updateCops(dt, alpha) {
     const live = state === 'play';
@@ -1113,7 +1115,10 @@
         c.hd = th + angTo(th, C.hd) * ease(bl);
         if (u0 > 0 && u0 < .9 && sp > 2) for (let q = 0, n = emitN(10, dt); q < n; q++) smoke.emit(x, .1, z, rand(-.3, .3), rand(.2, .5), rand(-.3, .3), '#3e4250', rand(.4, .8));
         if (u0 >= 1 && !C.done) { C.done = true; c.body.pitch.v += 1.4; c.body.heave.v -= .2; smoke.burst(x, z, '#454a58', 5, .8, 1, .8); }
-      } else if (Math.abs(hx) + Math.abs(hz) > .01 && !c.rb) c.hd += angTo(c.hd, Math.atan2(hx, hz)) * expK(14, dt);
+      } else if (Math.abs(hx) + Math.abs(hz) > .01 && !c.rb) {
+        /* follow the smoothed path tangent closely; only big swings (turnarounds) are eased */
+        const dh = angTo(c.hd, Math.atan2(hx, hz)); c.hd += dh * expK(Math.abs(dh) > .5 ? 9 : 30, dt);
+      }
       let hdR = c.hd;
       if (c.rb) {
         rbStep(c.rb, dt); x += c.rb.x; z += c.rb.z; hdR += c.rb.a; sp = Math.hypot(c.rb.vx, c.rb.vz);

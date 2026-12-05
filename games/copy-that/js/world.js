@@ -928,7 +928,7 @@
         A.flame(F.wp(0, .28, .75), .9, '#ff9a30'); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.glow('#ffb050', .35, .9, a * .3, .2, .75 + b * .3);
         F.glow('#ffcf90', 3.2, .22, 0, 1.2, .3); F.pool('#ffb060', 3, .32, 0, .6);
       } },
-    docks: { name: 'VICTORIA MEMORIAL', hw: 1.47, hd: 1.4, s: 1.1, build(A, x, z, s) { const F = A.frame(x, z, s, 0), WM = '#c8cad0'; A.flood(0, 2.4);
+    docks: { name: 'VICTORIA MEMORIAL', hw: 1.47, hd: 1.0, s: 1.1, build(A, x, z, s) { const F = A.frame(x, z, s, 0), WM = '#c8cad0'; A.flood(0, 2.4);
         F.box(0, 0, 0, 2.9, .2, 1.4, '#c8c4ba'); F.box(0, .2, 0, 2.4, .55, 1.05, WM); F.box(0, .75, 0, 2.46, .05, 1.1, '#d0ccc4');
         F.box(0, .2, .55, .86, .62, .2, WM); for (let k = 0; k < 4; k++) F.cyl(-.3 + k * .2, .2, .68, .04, .04, .55, '#e0e0e4', 8);
         F.shape(new THREE.Shape([new THREE.Vector2(-.46, 0), new THREE.Vector2(.46, 0), new THREE.Vector2(0, .2)]), .06, 0, .82, .6, WM);
@@ -1304,7 +1304,7 @@
         const bw = gx(i + 1) - gx(i) - .8, bd = gz(j + 1) - gz(j) - .8;
         const cl = ['h' + i + ',' + j, 'h' + i + ',' + (j + 1), 'v' + i + ',' + j, 'v' + (i + 1) + ',' + j].filter(e => M.closed.has(e)).length;
         const fit = Math.min(bw / (2 * LMIN.hw), bd / (2 * LMIN.hd), LMIN.s);
-        const sc = -cl * 3 + fit * 4 - Math.abs(j - NZ * .6) * .6 - Math.abs(i + .5 - NX / 2) * .35;
+        const sc = -cl * 3 + fit * 8 - Math.abs(j - NZ * .6) * .6 - Math.abs(i + .5 - NX / 2) * .35;
         if (sc > best) { best = sc; LMK = i + ',' + j; }
       }
     }
@@ -1375,13 +1375,13 @@
 
     /* superblocks: build over closed streets between two blocks */
     /* every closed street (all cities) is built over by a full-height building bridging the two blocks.
-       It stops .8 short of each junction so the striped barrier + no-entry sign at each mouth stay in front of it. */
+       It stops .74 short of each junction so the striped barrier + no-entry sign at each mouth stay in front of it. */
     for (const e of M.closed) {
       if (inRiver(e)) continue;
       const [a, b] = e.slice(1).split(',').map(Number), hz = e[0] === 'h';
       const A = hz ? blockR[a + ',' + (b - 1)] : blockR[(a - 1) + ',' + b], B = blockR[a + ',' + b];
-      const u0 = (hz ? gx(a) : gz(b)) + .8, u1 = (hz ? gx(a + 1) : gz(b + 1)) - .8, c = hz ? gz(b) : gx(a);
-      if (u1 - u0 < .3) continue;
+      const u0 = (hz ? gx(a) : gz(b)) + .74, u1 = (hz ? gx(a + 1) : gz(b + 1)) - .74, c = hz ? gz(b) : gx(a);
+      if (u1 - u0 < .2) continue;
       /* across the street: from block A's far kerb to block B's (or just the road strip at the map edge / river) */
       const c0 = A && B ? (hz ? A.z1 - .08 : A.x1 - .08) : c - .48, c1 = A && B ? (hz ? B.z0 + .08 : B.x0 + .08) : c + .48;
       const cx = hz ? (u0 + u1) / 2 : (c0 + c1) / 2, cz = hz ? (c0 + c1) / 2 : (u0 + u1) / 2, w = hz ? u1 - u0 : c1 - c0, d = hz ? c1 - c0 : u1 - u0;

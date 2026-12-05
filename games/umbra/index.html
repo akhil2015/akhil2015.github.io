@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark only">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0710">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Umbra">
+<title>Umbra</title>
+<meta name="description" content="Umbra: a PvP MMA fighting game with backlit silhouette fighters. Strike, clinch, take it down. Fight the CPU, a friend on the same device, or anyone online.">
+<meta property="og:title" content="Umbra">
+<meta property="og:description" content="Silhouette MMA. Strike, clinch, take it down. Online PvP in your browser.">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- in-fight HUD -->
+<div id="hud" hidden>
+  <div class="side s0">
+    <div class="nm"><span class="name">Player</span><span class="you">YOU</span></div>
+    <div class="bar hp"><b></b><i></i></div>
+    <div class="bar st"><i></i></div>
+    <div class="kds"></div>
+  </div>
+  <div class="mid">
+    <div class="timer">1:00</div>
+    <div class="rdots"></div>
+    <div class="net"><span class="ping"></span><svg class="conn" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.3"/></svg></div>
+  </div>
+  <div class="side s1">
+    <div class="nm"><span class="name">CPU</span><span class="you">YOU</span></div>
+    <div class="bar hp"><b></b><i></i></div>
+    <div class="bar st"><i></i></div>
+    <div class="kds"></div>
+  </div>
+  <button class="icon-btn" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+</div>
+<div id="card"><span></span><small></small></div>
+<div id="flash"></div>
+<div id="tape" hidden></div>
+<div id="touch" hidden></div>
+<div id="rotate" hidden><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 14a9 9 0 0 0 7 7M21 10a9 9 0 0 0-7-7"/></svg><span>Turn your phone sideways for the best view</span><button aria-label="Dismiss">&times;</button></div>
+
+<!-- home -->
+<section class="screen" id="home">
+  <div class="home-wrap">
+    <header class="brand">
+      <h1>UMBRA</h1>
+      <p>Silhouette MMA &middot; a Bluexebra game</p>
+    </header>
+    <div class="menu">
+      <div class="group">
+        <div class="glabel">Online</div>
+        <button class="btn primary" data-act="quick"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Quick match</span></button>
+        <div class="row2">
+          <button class="btn" data-act="create"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Create room</span></button>
+          <button class="btn" data-act="join"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg><span>Join code</span></button>
+        </div>
+      </div>
+      <div class="group">
+        <div class="glabel">Offline</div>
+        <div class="cpu-row">
+          <button class="btn" data-act="cpu"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg><span>vs CPU</span></button>
+          <div class="seg" id="lvl"><button data-lv="0">Easy</button><button data-lv="1">Normal</button><button data-lv="2">Hard</button></div>
+        </div>
+        <button class="btn" data-act="local"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5"/></svg><span>Local 2P &middot; one device</span></button>
+      </div>
+      <div class="foot">
+        <button class="chip" data-act="name" aria-label="Edit your name"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span id="nameLbl">Fighter</span></button>
+        <div class="swatches" id="swatches" aria-label="Glove colour"></div>
+        <button class="icon-btn" data-act="howto" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button>
+        <button class="icon-btn" data-act="mute" aria-label="Sound"><svg viewBox="0 0 24 24" class="snd-on"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg viewBox="0 0 24 24" class="snd-off"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- name editor -->
+<section class="screen modal" id="namebox">
+  <div class="panel small">
+    <h2>Your fighter name</h2>
+    <input id="nameIn" maxlength="14" autocomplete="off" spellcheck="false">
+    <div class="actions"><button class="btn" data-act="back">Cancel</button><button class="btn primary" data-act="saveName">Save</button></div>
+  </div>
+</section>
+
+<!-- how to play -->
+<section class="screen modal" id="howto">
+  <div class="panel wide">
+    <div class="phead"><h2>How to fight</h2><button class="icon-btn" data-act="back" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="howgrid">
+      <div>
+        <h3>Controls</h3>
+        <table class="keys">
+          <tr><td>Move</td><td><kbd>A</kbd><kbd>D</kbd> &middot; <kbd>W</kbd> up &middot; <kbd>S</kbd> down</td><td class="t">left stick</td></tr>
+          <tr><td>Punch</td><td><kbd>J</kbd></td><td class="t">fist</td></tr>
+          <tr><td>Kick</td><td><kbd>K</kbd></td><td class="t">foot</td></tr>
+          <tr><td>Grab</td><td><kbd>L</kbd></td><td class="t">hand</td></tr>
+          <tr><td>Block</td><td><kbd>Space</kbd> / <kbd>I</kbd></td><td class="t">shield</td></tr>
+          <tr><td>Player 2</td><td>Arrows &middot; <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> <kbd>Shift</kbd> (or Numpad 1 2 3 0)</td><td class="t">right cluster</td></tr>
+        </table>
+        <h3>Rules</h3>
+        <p>3 rounds of 60 s. Win by KO, TKO (3 knockdowns in a round, or taking ground strikes without defending for 3 s) or on the judges' cards. Stamina drains on every strike, whiff and scramble &mdash; a tired fighter hits softer and gets taken down easier. Hitting someone mid-attack is a counter: +50% and a stagger.</p>
+      </div>
+      <div>
+        <h3>Moves</h3>
+        <ul class="moves">
+          <li><b>Jab</b> Punch</li>
+          <li><b>Cross</b> Forward + Punch (or Punch during a jab)</li>
+          <li><b>Hook</b> Back + Punch (or Punch during a cross)</li>
+          <li><b>Body shot</b> Down + Punch</li>
+          <li><b>Uppercut</b> Punch right after a slip or duck</li>
+          <li><b>Leg kick</b> Kick &mdash; stacks up and slows them down</li>
+          <li><b>Body kick</b> Forward + Kick</li>
+          <li><b>Head kick</b> Back + Kick &mdash; slow, huge</li>
+          <li><b>Knee</b> Up + Kick, or Forward + Kick up close</li>
+          <li><b>Clinch</b> Grab up close &rarr; Punch knees, Forward+Punch elbows, Grab trips, Back breaks</li>
+          <li><b>Takedown</b> Down + Grab &mdash; sprawl it by pressing Down as they shoot</li>
+          <li><b>Guard</b> hold Block &middot; Down+Block checks kicks &middot; Back+Block slips &middot; Down ducks</li>
+          <li><b>Ground</b> top: Punch to pound, Kick/Back to stand &middot; bottom: Block covers, Grab scrambles, Back shrimps</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- online -->
+<section class="screen modal" id="online">
+  <div class="panel small">
+    <div class="phead"><h2 id="onTitle">Online</h2><button class="icon-btn" data-act="cancelOnline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="onBody"></div>
+  </div>
+</section>
+
+<!-- pause -->
+<section class="screen modal" id="pause">
+  <div class="panel small center">
+    <h2>Paused</h2>
+    <div class="actions col"><button class="btn primary" data-act="resume">Resume</button><button class="btn" data-act="howto">Moves</button><button class="btn" data-act="quit">Quit to menu</button></div>
+  </div>
+</section>
+
+<!-- results -->
+<section class="screen modal" id="results">
+  <div class="panel res">
+    <div class="res-head"><div class="res-who"></div><div class="res-how"></div></div>
+    <table class="stats"></table>
+    <div class="res-cards"></div>
+    <div class="actions"><button class="btn" data-act="quit"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button class="btn primary" data-act="rematch"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg><span>Rematch</span></button></div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script src="js/sim.js"></script>
+<script src="js/pose.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/mp-config.js"></script><script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script src="js/pwa.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

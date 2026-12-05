@@ -1,0 +1,238 @@
+/* Umbra game: fixed 60 Hz loop, modes (demo / vs CPU / local 2P / online), events -> audio + fx, results. */
+(function () {
+  'use strict';
+  var MMA = window.MMA = window.MMA || {};
+  var G = MMA.game = {};
+  var SIM = MMA.sim, PH = SIM.PHASE, M = SIM.M, R = MMA.renderer, UI = MMA.ui, A = MMA.audio;
+  var DT = 1 / 60;
+
+  G.mode = 'none'; G.state = null; G.ai = [null, null]; G.inject = [null, null];
+  G.paused = false; G.acc = 0; G.info = null;
+  var endFrame = -1, endShown = false, match = null, demoEndT = 0, lastFrame = -1;
+
+  function net() { return MMA.net && MMA.net.session ? MMA.net.session : null; }
+  G.inFight = function () { return G.mode === 'cpu' || G.mode === 'local' || G.mode === 'online' || G.mode === 'cvc'; };
+
+  function begin(mode, names, opts) {
+    opts = opts || {};
+    G.mode = mode; G.paused = false; G.acc = 0; endFrame = -1; endShown = false; lastFrame = -1;
+    G.inject = [null, null];
+    MMA.input.twoPlayer = mode === 'local';
+    MMA.input.clear();
+    if (!opts.keepState) {
+      var seed = (Math.random() * 2147483647) | 0;
+      G.state = SIM.create(seed, { rounds: 3, roundTime: 3600, arena: opts.arena != null ? opts.arena : (Math.random() * 3) | 0, p1: { name: names[0] }, p2: { name: names[1] } });
+    }
+    G.info = { names: names, you: opts.you != null ? opts.you : -1, online: mode === 'online', rounds: 3, lv: opts.lv };
+    R.clearFx();
+    R.colors[1] = { rim: '#58e4ff', glove: '#1fc4ff', band: '#2fd0ff' };
+    UI.applyColor();
+    if (mode === 'online' && G.info.you === 1) { var c0 = R.colors[0]; R.colors[0] = { rim: '#58e4ff', glove: '#1fc4ff', band: '#2fd0ff' }; R.colors[1] = c0; }
+    if (mode === 'demo') {
+      UI.hideHud();
+      if (A) { A.music(true); A.crowd(true); A.tension(0); }
+      return;
+    }
+    UI.show(null);
+    UI.hudFor(G.info);
+    UI.tape(names, opts.lv);
+    UI.touchControls(mode);
+    UI.rotateHint(true);
+    if (A) { A.unlock(); A.music(true); A.crowd(true); A.sfx('intro'); }
+  }
+
+  G.startDemo = function () { G.ai = [MMA.ai.create(1), MMA.ai.create(1)]; begin('demo', ['Vesper', 'Kade']); };
+  G.startCPU = function (level) {
+    level = level == null ? 1 : level;
+    G.ai = [null, MMA.ai.create(level)];
+    begin('cpu', [UI.name(), UI.cpuName(level)], { you: 0, lv: level });
+  };
+  G.startCPUvsCPU = function (level) {
+    level = level == null ? 1 : level;
+    G.ai = [MMA.ai.create(level), MMA.ai.create(level)];
+    begin('cvc', ['CPU ' + ['Easy', 'Normal', 'Hard'][level], UI.cpuName(level)], { lv: level });
+  };
+  G.startLocal = function () { G.ai = [null, null]; begin('local', [UI.name(), 'Player 2']); };
+  G.startOnline = function (m) {
+    match = m; G.ai = [null, null];
+    var me = UI.name(), opp = (m.opponent && m.opponent.name) || 'Opponent';
+    var names = m.side === 0 ? [me, opp] : [opp, me];
+    var S = net();
+    if (S && S.state) G.state = S.state;
+    begin('online', names, { you: m.side, keepState: !!(S && S.state) });
+    if (!G.state) G.state = SIM.create(m.seed | 0, { p1: { name: names[0] }, p2: { name: names[1] } });
+  };
+  G.opponentLeft = function (reason) {
+    if (G.mode !== 'online') return;
+    var s = G.state;
+    if (s && s.ph !== PH.END && match) {
+      SIM.forfeit(s, match.side);
+      UI.toast(reason === 'timeout' ? 'Opponent disconnected' : 'Opponent left the fight');
+    }
+    endFrame = s ? s.frame : 0;
+    if (!endShown && s) { endShown = true; UI.results(s, G.info); var rb = document.querySelector('#results [data-act=rematch]'); if (rb) rb.hidden = true; }
+  };
+  G.onlineEnded = function () {
+    if (G.mode !== 'online') return;
+    UI.toast('You left the match'); G.home();
+  };
+
+  G.home = function () {
+    if (G.mode === 'online' && MMA.net) try { MMA.net.leave(); } catch (e) {}
+    match = null;
+    var rb = document.querySelector('#results [data-act=rematch]'); if (rb) rb.hidden = false;
+    G.startDemo();
+    UI.show('home');
+  };
+  G.rematch = function () {
+    if (G.mode === 'online') {
+      var S = net(); if (!S || !S.rematch) return;
+      var b = document.querySelector('#results [data-act=rematch] span'); if (b) b.textContent = 'Waiting for opponent…';
+      S.rematch().then(function () {
+        G.state = S.state; endFrame = -1; endShown = false; lastFrame = -1; R.clearFx();
+        UI.show(null); UI.hudFor(G.info);
+      }, function () { UI.toast('Rematch unavailable'); });
+      return;
+    }
+    if (G.mode === 'cpu') G.startCPU(G.info.lv);
+    else if (G.mode === 'local') G.startLocal();
+    else if (G.mode === 'cvc') G.startCPUvsCPU(G.info.lv);
+  };
+  G.pause = function () {
+    if (!G.inFight() || G.mode === 'online' || endShown) { if (G.mode === 'online' && !endShown) { if (confirm('Leave this online fight?')) G.home(); } return; }
+    G.paused = true; UI.show('pause');
+  };
+  G.resume = function () { G.paused = false; G.acc = 0; UI.show(null); };
+  G.setInput = function (player, bits) { G.inject[player] = bits == null ? null : bits & 255; };
+
+  /* ---------- events ---------- */
+  var HEAVY = {}; [M.CROSS, M.HOOK, M.UPPER, M.BKICK, M.HKICK, M.KNEE, M.SHOOT].forEach(function (m) { HEAVY[m] = 1; });
+  function onEvent(e, s) {
+    var t = e.t || e.type;
+    if (R.fx) R.fx(e, s);
+    if (!A) return;
+    switch (t) {
+      case 'swing': A.sfx('swing', { heavy: HEAVY[e.mv] }); break;
+      case 'hit':
+        A.sfx('hit', e);
+        if (e.ctr && G.mode !== 'demo') UI.flash('COUNTER');
+        if (navigator.vibrate && G.mode !== 'demo' && (G.info.you === 1 - e.p)) try { navigator.vibrate(e.hv >= 2 ? 40 : 15); } catch (x) {}
+        break;
+      case 'block': A.sfx('block'); break;
+      case 'whiff': A.sfx('whiff'); break;
+      case 'step': A.sfx('step'); break;
+      case 'clinch': case 'td': case 'trip': case 'pummel': A.sfx('grab'); if (t === 'td' && G.mode !== 'demo') UI.flash('TAKEDOWN'); break;
+      case 'sprawl': A.sfx('grab'); A.sfx('roar', { v: 0.4, d: 1 }); if (G.mode !== 'demo') UI.flash('SPRAWL'); break;
+      case 'slam': A.sfx('slam'); break;
+      case 'kd': A.sfx('kd'); if (G.mode !== 'demo') UI.flash('KNOCKDOWN'); break;
+      case 'ko': A.sfx('ko'); break;
+      case 'fight': A.sfx('bell', { n: 1 }); break;
+      case 'roundEnd': A.sfx('bell', { n: 3 }); break;
+      case 'decision': case 'end': A.sfx('roar', { v: 1, d: 3 }); break;
+      case 'escape': case 'standup': case 'refstand': A.sfx('grab'); break;
+    }
+  }
+
+  /* ---------- fixed step ---------- */
+  function tick() {
+    var s = G.state, evs;
+    if (G.mode === 'online') {
+      var S = net();
+      if (!S) return;
+      S.tick(MMA.input.read(0));
+      G.state = s = S.state;
+      evs = S.newEvents ? S.newEvents() : [];
+    } else {
+      if (!s) return;
+      var i0 = G.inject[0] != null ? G.inject[0] : G.ai[0] ? G.ai[0].think(s, 0) : MMA.input.read(0);
+      var i1 = G.inject[1] != null ? G.inject[1] : G.ai[1] ? G.ai[1].think(s, 1) : G.mode === 'local' ? MMA.input.read(1) : 0;
+      SIM.step(s, i0, i1);
+      evs = s.ev;
+    }
+    for (var i = 0; i < evs.length; i++) {
+      onEvent(evs[i], s);
+      if ((evs[i].t || evs[i].type) === 'end' && endFrame < 0) endFrame = evs[i].frame != null ? evs[i].frame : s.frame;
+    }
+    if (s && A) {
+      var lowHp = Math.min(s.p[0].hp, s.p[1].hp);
+      A.tension(s.ph === PH.FIGHT ? (s.round - 1) * 0.25 + (1 - lowHp / 1000) * 0.6 + (s.tm < 900 ? 0.2 : 0) : 0.1);
+    }
+    checkEnd(s);
+  }
+  function checkEnd(s) {
+    if (!s || s.ph !== PH.END) return;
+    if (endFrame < 0) endFrame = s.frame;
+    if (G.mode === 'demo') { if (s.frame - endFrame > 150) G.startDemo(); return; }
+    if (endShown || s.frame - endFrame < 100) return;
+    if (G.mode === 'online') { var S = net(); if (S && S.confirmedFrame != null && S.confirmedFrame < endFrame) return; }
+    endShown = true;
+    UI.results(s, G.info);
+  }
+
+  // MMA.game.update(dt) is the manual-stepping hook (headless tests); once used, the rAF loop stops stepping
+  G.manual = false;
+  G.update = function (dt) { G.manual = true; step(dt); };
+  function step(dt) {
+    if (G.paused || !G.state && G.mode !== 'online') return;
+    G.acc += Math.min(dt, 0.25);
+    var n = 0;
+    while (G.acc >= DT && n < 8) { tick(); G.acc -= DT; n++; }
+    if (n >= 8) G.acc = 0;
+  }
+
+  MMA.renderFrame = function () {
+    var s = G.state;
+    R.render(s);
+    if (s && G.mode !== 'demo') {
+      var info = G.info;
+      if (G.mode === 'online') { var S = net(); if (S) { info.ping = S.ping; info.waiting = S.status === 'waiting' || S.waiting; } }
+      UI.hud(s, info);
+    }
+  };
+  MMA.render = function (state) { R.render(state); };
+
+  MMA.debug = function () {
+    var s = G.state;
+    if (!s) return { mode: G.mode };
+    return {
+      mode: G.mode, paused: G.paused, screen: UI.current(), frame: s.frame, phase: ['INTRO', 'FIGHT', 'ROUNDEND', 'KO', 'END'][s.ph], phT: s.phT,
+      round: s.round, timer: s.tm, hs: s.hs, ts: s.ts, winner: s.winner, method: SIM.METHOD[s.method], hash: SIM.hash(s), endShown: endShown,
+      cards: s.cards,
+      p: s.p.map(function (f) {
+        return { move: SIM.moveName(f.move), mf: f.mq >> 2, pose: MMA.pose.keyName(f.move, f), x: +(f.x / SIM.FX).toFixed(1), face: f.face, hp: f.hp, sta: f.sta, leg: f.leg, kd: f.kd, stats: f.st.slice() };
+      })
+    };
+  };
+
+  /* ---------- boot ---------- */
+  var last = 0;
+  function frame(t) {
+    var dt = last ? (t - last) / 1000 : DT; last = t;
+    if (!G.manual) { step(dt); MMA.renderFrame(); }
+    requestAnimationFrame(frame);
+  }
+  function boot() {
+    R.init(document.getElementById('cv'));
+    UI.init();
+    if (A) A.bindUnlock();
+    addEventListener('keydown', function (e) {
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (G.paused) G.resume();
+        else if (G.inFight() && !endShown) G.pause();
+        else if (UI.current() && UI.current() !== 'home' && UI.current() !== 'results') UI.back();
+      } else if ((e.key === 'm' || e.key === 'M') && A) { A.setMuted(!A.isMuted()); document.body.classList.toggle('muted', A.isMuted()); }
+    });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && G.inFight() && G.mode !== 'online' && !endShown) G.pause(); });
+    addEventListener('resize', function () { UI.rotateHint(G.inFight() && !endShown); });
+    MMA.input.active = function () { return G.inFight() && !G.paused; };
+    G.startDemo();
+    UI.show('home');
+    // ?room=CODE share links
+    var code = null;
+    try { code = MMA.net && MMA.net.linkCode ? MMA.net.linkCode() : new URLSearchParams(location.search).get('room'); } catch (e) {}
+    if (code) { if (MMA.net) UI.join(code); else UI.toast('Online coming soon'); }
+    requestAnimationFrame(frame);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();

@@ -1,0 +1,548 @@
+/* Umbra: hand-authored keyframe poses + skeleton solve (2-bone IK). Pure function of sim state.
+   Local space: facing +x, y up, origin on the floor under the fighter's sim x. */
+(function () {
+  'use strict';
+  var MMA = window.MMA = window.MMA || {};
+  var P = MMA.pose = {};
+  var SIM = MMA.sim, M = SIM.M, FX = SIM.FX;
+
+  // bone lengths (px)
+  var L = P.L = { waist: 25, chest: 30, neck: 8, head: 12, ua: 30, fa: 28, hand: 6, th: 47, sh: 45, ank: 7 };
+
+  // base guard (orthodox, facing right)
+  var G = P.GUARD = {
+    px: 0, py: 86, sp: 0.14, ch: 0.06, tw: 0.18, hw: 0.2, hn: 0.16,
+    lh: [27, 6], rh: [14, 4], le: -1, re: -1, lr: 1, rr: 1, lu: 1, ru: 1,
+    lf: [25, 7], rf: [-27, 7], lw: 0, rw: 0, lp: 0, rp: 0.35, lt: 0, rt: 0, lk: 1, rk: 1
+  };
+  var NUM = ['px', 'py', 'sp', 'ch', 'tw', 'hw', 'hn', 'le', 're', 'lr', 'rr', 'lu', 'ru', 'lw', 'rw', 'lp', 'rp', 'lt', 'rt', 'lk', 'rk'];
+  var VEC = ['lh', 'rh', 'lf', 'rf'];
+
+  function ext(base, d) {
+    var o = {}, k;
+    for (k in base) o[k] = base[k];
+    if (d) for (k in d) o[k] = d[k];
+    return o;
+  }
+  // ---------- easing ----------
+  var EASE = {
+    l: function (t) { return t; },
+    o: function (t) { var u = 1 - t; return 1 - u * u * u; },
+    i: function (t) { return t * t; },
+    io: function (t) { return t * t * (3 - 2 * t); },
+    b: function (t) { var c = 1.9, u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; }
+  };
+  P.EASE = EASE;
+  function lerpPose(a, b, t, out) {
+    out = out || {};
+    var i, k;
+    for (i = 0; i < NUM.length; i++) { k = NUM[i]; out[k] = a[k] + (b[k] - a[k]) * t; }
+    for (i = 0; i < VEC.length; i++) { k = VEC[i]; out[k] = [a[k][0] + (b[k][0] - a[k][0]) * t, a[k][1] + (b[k][1] - a[k][1]) * t]; }
+    return out;
+  }
+  P.lerpPose = lerpPose;
+
+  // ---------- keyframes ----------
+  // K[moveName] = { base, keys: [[frame, delta, ease]], loop }
+  var K = P.K = {};
+  function def(name, base, keys, opt) {
+    var b = base || G, ks = [];
+    for (var i = 0; i < keys.length; i++) ks.push({ f: keys[i][0], p: ext(b, keys[i][1]), e: EASE[keys[i][2] || 'io'] });
+    K[name] = { base: b, keys: ks, opt: opt || {} };
+  }
+  function sample(k, mf) {
+    var ks = k.keys;
+    if (mf <= ks[0].f) return ks[0].p;
+    for (var i = 1; i < ks.length; i++) {
+      if (mf <= ks[i].f) {
+        var a = ks[i - 1], b = ks[i], t = (mf - a.f) / (b.f - a.f || 1);
+        return lerpPose(a.p, b.p, b.e(t));
+      }
+    }
+    return ks[ks.length - 1].p;
+  }
+  P.sample = function (name, mf) { return sample(K[name], mf); };
+
+  /* ===== standing defence ===== */
+  var BLK = ext(G, { px: -2, py: 83, sp: 0.2, ch: 0.08, tw: 0.12, hn: 0.4, lh: [18, 11], rh: [10, 9], lr: 0.9, rr: 0.9, rp: 0.4 });
+  def('BLOCK', G, [[0, null], [3, BLK, 'o']]);
+  var BLO = ext(G, { px: -4, py: 87, sp: 0.06, ch: 0.04, lw: 1, lf: [24, 38], lt: 0.25, lp: 0, lh: [22, 8], rh: [11, 6], hn: 0.22, rp: 0.2 });
+  def('BLOCKLO', G, [[0, null], [4, BLO, 'o']]);
+  def('BSTUN', BLK, [[0, null], [2, { px: -7, sp: 0.1, hn: 0.15, lh: [13, 15], rh: [6, 13] }, 'o'], [10, null]]);
+  def('BSTUNLO', BLO, [[0, null], [2, { px: -6, lf: [18, 30] }, 'o'], [10, null]]);
+  def('SLIP', G, [[0, null], [4, { px: -13, py: 82, sp: -0.26, ch: -0.12, hn: 0.25, lh: [18, 6], rh: [8, 4], lp: 0.45, rp: 0 }, 'o'],
+    [14, { px: -12, py: 82, sp: -0.22, ch: -0.1, hn: 0.22, lh: [18, 6], rh: [8, 4], lp: 0.4, rp: 0 }], [22, null]]);
+  def('DUCK', G, [[0, null], [3, { px: -1, py: 66, sp: 0.38, ch: 0.08, hn: 0.12, lh: [24, 8], rh: [14, 6] }, 'o'],
+    [7, { px: -2, py: 63, sp: 0.46, ch: 0.1, hn: 0.1, lh: [23, 9], rh: [13, 7], rp: 0.5 }, 'o'], [12, { px: -2, py: 64, sp: 0.44, ch: 0.1, hn: 0.1, lh: [23, 9], rh: [13, 7] }], [18, null]]);
+
+  /* ===== punches ===== */
+  def('JAB', G, [
+    [0, null],
+    [3, { px: -2, py: 84, sp: 0.12, tw: 0.26, lh: [21, 3], hn: 0.2 }, 'io'],                                    // load: drop weight, cock
+    [6, { px: 6, py: 84, sp: 0.27, ch: 0.06, tw: -0.4, hw: -0.05, lh: [74, 11], rh: [11, 7], hn: 0.24, rp: 0.5 }, 'o'], // snap out, lead shoulder in
+    [8, { px: 7, py: 84, sp: 0.28, ch: 0.06, tw: -0.44, hw: -0.05, lh: [77, 11], rh: [11, 7], hn: 0.24, rp: 0.5 }, 'l'],
+    [13, { px: 3, py: 85, sp: 0.2, tw: 0.02, lh: [40, 8], rh: [12, 6], hn: 0.2 }, 'io'],                       // retract along the line
+    [18, null, 'io']
+  ]);
+  def('CROSS', G, [
+    [0, null],
+    [4, { px: -5, py: 83, sp: 0.06, tw: 0.02, hw: 0.0, rh: [9, 1], lh: [25, 9], rp: 0.25, hn: 0.2 }, 'io'],      // load rear hip
+    [9, { px: 8, py: 82, sp: 0.33, ch: 0.08, tw: 1.0, hw: 0.95, rh: [80, 9], lh: [9, 11], rp: 1, lp: 0.1, hn: 0.32 }, 'o'], // pivot rear foot, hip & shoulder through
+    [11, { px: 9, py: 82, sp: 0.35, ch: 0.08, tw: 1.06, hw: 1.0, rh: [83, 9], lh: [9, 11], rp: 1, lp: 0.1, hn: 0.32 }, 'l'],
+    [18, { px: 3, py: 84, sp: 0.22, tw: 0.5, hw: 0.45, rh: [36, 5], lh: [20, 9], rp: 0.6 }, 'io'],
+    [25, null, 'io']
+  ]);
+  // lead hook: weight loads onto the lead side, elbow lifts to shoulder height (upper arm points at the camera, so it
+  // foreshortens), forearm horizontal at ~90 degrees, fist sweeps around in an arc; shoulder rolls, hips + lead heel pivot hard
+  def('HOOK', G, [
+    [0, null],
+    [5, { px: 2, py: 80, sp: 0.2, ch: 0.04, tw: 0.5, hw: 0.45, lh: [12, 12], le: 1, lu: 0.75, hn: 0.3, rh: [12, 6], lp: 0 }, 'io'],          // load: dip, pull the fist wide by the ear
+    [9, { px: 4, py: 80, sp: 0.22, ch: 0.04, tw: 0.1, hw: 0.1, lh: [22, 8], le: 1, lu: 0.7, hn: 0.32, rh: [11, 7], lp: 0.45 }, 'i'],          // elbow up, fist starts round
+    [12, { px: 8, py: 80, sp: 0.26, ch: 0.02, tw: -0.8, hw: -0.7, lh: [40, 2], le: 1, lu: 0.62, hn: 0.36, rh: [10, 8], lp: 1, rp: 0.25 }, 'o'], // impact: forearm flat, heel turned out
+    [14, { px: 9, py: 80, sp: 0.27, ch: 0.02, tw: -0.9, hw: -0.78, lh: [37, 0], le: 1, lu: 0.58, hn: 0.37, rh: [10, 8], lp: 1, rp: 0.25 }, 'l'], // follow-through across the centre
+    [21, { px: 5, py: 83, sp: 0.2, tw: -0.25, hw: -0.2, lh: [24, 4], le: 1, lu: 0.7, hn: 0.26, lp: 0.35 }, 'io'],
+    [28, null, 'io']
+  ]);
+  def('BODY', G, [
+    [0, null],
+    [5, { px: -2, py: 74, sp: 0.32, tw: 0.2, rh: [13, -4], lh: [25, 7], hn: 0.22, rp: 0.4 }, 'io'],             // level change
+    [10, { px: 9, py: 70, sp: 0.48, ch: 0.1, tw: 1.0, hw: 0.85, rh: [64, -20], lh: [11, 10], rp: 1, hn: 0.32 }, 'o'],
+    [12, { px: 10, py: 69, sp: 0.5, ch: 0.1, tw: 1.04, hw: 0.9, rh: [66, -21], lh: [11, 10], rp: 1, hn: 0.32 }, 'l'],
+    [19, { px: 3, py: 73, sp: 0.36, tw: 0.5, hw: 0.4, rh: [30, -12], lh: [22, 8], rp: 0.6 }, 'io'],
+    [27, null, 'io']
+  ]);
+  def('UPPER', G, [
+    [0, null],
+    [5, { px: -3, py: 68, sp: 0.42, ch: 0.06, tw: 0.45, hw: 0.2, rh: [20, -30], lh: [24, 8], hn: 0.28, rp: 0.3 }, 'io'],   // knees dip, rear hand drops, rear hip loads back
+    [9, { px: 7, py: 89, sp: 0.06, ch: -0.06, tw: 0.95, hw: 1.0, rh: [38, 6], lh: [10, 11], rp: 1, hn: 0.06 }, 'o'],        // legs + rear hip drive up through the fist
+    [11, { px: 8, py: 90, sp: 0.03, ch: -0.06, tw: 1.0, hw: 1.05, rh: [40, 10], lh: [10, 11], rp: 1, hn: 0.04 }, 'l'],
+    [19, { px: 3, py: 86, sp: 0.12, tw: 0.5, hw: 0.45, rh: [26, 10], rp: 0.6 }, 'io'],
+    [28, null, 'io']
+  ]);
+
+  /* ===== kicks (rear leg roundhouse, support foot pivots, torso counter-leans) ===== */
+  def('LKICK', G, [
+    [0, null],
+    [4, { px: 4, py: 84, sp: 0.1, tw: 0.32, hw: 0.35, rw: 1, rf: [-17, 20], rt: 0.3, lp: 0.35, rh: [6, -8], lh: [23, 9] }, 'io'],
+    [8, { px: 6, py: 86, sp: -0.04, tw: 0.8, hw: 1.0, rw: 1, rf: [30, 40], rt: 0.6, rh: [-22, -30], lh: [20, 11], lp: 0.65 }, 'o'],
+    [11, { px: 6, py: 87, sp: -0.22, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [75, 33], rt: 1, rh: [-26, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'o'],
+    [13, { px: 6, py: 87, sp: -0.25, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [77, 31], rt: 1, rh: [-27, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'l'],
+    [20, { px: 4, py: 85, sp: -0.04, tw: 0.5, hw: 0.6, rw: 1, rf: [16, 28], rt: 0.4, rh: [0, -14], lp: 0.45 }, 'io'],
+    [25, { px: 1, py: 85, sp: 0.1, tw: 0.25, hw: 0.3, rw: 0.6, rf: [-22, 9], rh: [10, 0], lp: 0.1 }, 'io'],
+    [30, null, 'io']
+  ]);
+  def('BKICK', G, [
+    [0, null],
+    [5, { px: 4, py: 84, sp: 0.06, tw: 0.32, hw: 0.35, rw: 1, rf: [-14, 22], rt: 0.3, lp: 0.35, rh: [4, -12] }, 'io'],
+    [11, { px: 5, py: 88, sp: -0.2, tw: 0.8, hw: 1.1, rw: 1, rf: [34, 66], rt: 0.6, rh: [-30, -40], lh: [18, 13], lp: 0.75 }, 'o'],
+    [14, { px: 5, py: 89, sp: -0.44, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [84, 84], rt: 1, rh: [-42, -42], lh: [16, 15], lp: 0.85, hn: 0.3 }, 'o'],
+    [16, { px: 5, py: 89, sp: -0.46, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [86, 86], rt: 1, rh: [-43, -42], lh: [16, 15], lp: 0.85, hn: 0.3 }, 'l'],
+    [24, { px: 4, py: 86, sp: -0.14, tw: 0.6, hw: 0.7, rw: 1, rf: [22, 40], rt: 0.4, rh: [-6, -20], lp: 0.45 }, 'io'],
+    [31, { px: 1, py: 85, sp: 0.08, tw: 0.3, hw: 0.3, rw: 0.6, rf: [-22, 10], rh: [10, 0], lp: 0.1 }, 'io'],
+    [37, null, 'io']
+  ]);
+  def('HKICK', G, [
+    [0, null],
+    [6, { px: 1, py: 81, sp: 0.1, tw: 0.3, hw: 0.2, rp: 0.85, rh: [9, -6], lh: [24, 9] }, 'io'],                         // load
+    [12, { px: 6, py: 86, sp: -0.12, tw: 0.75, hw: 0.95, rw: 1, rf: [12, 52], rt: 0.5, rh: [-24, -34], lh: [18, 13], lp: 0.7 }, 'o'],
+    [18, { px: 6, py: 91, sp: -0.62, ch: -0.1, tw: 1.0, hw: 1.5, rw: 1, rf: [72, 148], rt: 1, rh: [-46, -28], lh: [13, 17], lp: 1, hn: 0.32 }, 'o'],
+    [21, { px: 6, py: 91, sp: -0.66, ch: -0.1, tw: 1.0, hw: 1.5, rw: 1, rf: [74, 150], rt: 1, rh: [-47, -28], lh: [13, 17], lp: 1, hn: 0.32 }, 'l'],
+    [31, { px: 5, py: 87, sp: -0.3, tw: 0.7, hw: 0.8, rw: 1, rf: [30, 66], rt: 0.5, rh: [-16, -26], lp: 0.55 }, 'io'],
+    [39, { px: 1, py: 85, sp: 0.06, tw: 0.35, hw: 0.35, rw: 0.7, rf: [-18, 14], rh: [8, -2], lp: 0.15 }, 'io'],
+    [47, null, 'io']
+  ]);
+  def('KNEE', G, [
+    [0, null],
+    [4, { px: 3, py: 84, sp: 0.22, tw: 0.4, hw: 0.3, rw: 1, rf: [-20, 16], lh: [44, 6], rh: [40, 3], hn: 0.25 }, 'io'],     // reach for the head
+    [9, { px: 11, py: 90, sp: -0.14, ch: 0.04, tw: 0.7, hw: 0.8, rw: 1, rf: [22, 64], rt: 0.8, lh: [34, -8], rh: [31, -10], lp: 0.8, hn: 0.3 }, 'o'], // pull down, drive hips through
+    [13, { px: 12, py: 91, sp: -0.16, ch: 0.04, tw: 0.72, hw: 0.85, rw: 1, rf: [24, 66], rt: 0.8, lh: [33, -10], rh: [30, -12], lp: 0.8, hn: 0.3 }, 'l'],
+    [21, { px: 6, py: 86, sp: 0.06, tw: 0.4, hw: 0.4, rw: 1, rf: [-6, 26], rt: 0.3, lh: [28, 6], rh: [17, 3], lp: 0.3 }, 'io'],
+    [30, null, 'io']
+  ]);
+
+  /* ===== grappling ===== */
+  def('GRAB', G, [
+    [0, null],
+    [4, { px: 5, py: 83, sp: 0.26, tw: 0.4, lh: [50, 6], rh: [45, 3], hn: 0.25 }, 'o'],
+    [8, { px: 8, py: 82, sp: 0.3, tw: 0.45, lh: [56, 6], rh: [52, 4], hn: 0.25 }, 'l'],
+    [16, { px: 4, py: 84, sp: 0.2, tw: 0.3, lh: [36, 8], rh: [26, 6] }, 'io'],
+    [26, null, 'io']
+  ]);
+  var CL = P.CLINCH = ext(G, { px: 6, py: 84, sp: 0.3, ch: 0.1, tw: 0.5, hw: 0.3, hn: 0.3, lh: [41, -3], rh: [38, -5], rp: 0.4 });
+  var CLD = P.CLINCHED = ext(G, { px: -3, py: 78, sp: 0.62, ch: 0.16, tw: 0.4, hw: 0.3, hn: 0.42, lh: [30, -22], rh: [26, -21], rp: 0.5, lp: 0.1 });
+  def('CLINCH', CL, [[0, null]]);
+  def('CLINCHED', CLD, [[0, null]]);
+  function clinchMoves(pre, base) {
+    def(pre + 'CKNEE', base, [
+      [0, null],
+      [4, { px: base.px - 2, sp: base.sp + 0.06, rw: 1, rf: [-24, 18], rt: 0.3 }, 'io'],
+      [8, { px: base.px + 6, py: base.py + 5, sp: base.sp - 0.25, hw: 0.9, rw: 1, rf: [18, 54], rt: 0.8, lp: 0.7, lh: [base.lh[0] - 4, base.lh[1] - 12], rh: [base.rh[0] - 4, base.rh[1] - 12] }, 'o'],
+      [10, { px: base.px + 7, py: base.py + 5, sp: base.sp - 0.26, hw: 0.9, rw: 1, rf: [20, 56], rt: 0.8, lp: 0.7, lh: [base.lh[0] - 4, base.lh[1] - 13], rh: [base.rh[0] - 4, base.rh[1] - 13] }, 'l'],
+      [17, { rw: 1, rf: [-14, 20], rt: 0.3 }, 'io'],
+      [23, null, 'io']
+    ]);
+    def(pre + 'CELBOW', base, [
+      [0, null],
+      [3, { tw: 0.1, rh: [2, 14], re: 1, rr: 0.8, sp: base.sp - 0.05 }, 'io'],
+      [7, { tw: 1.15, hw: 0.7, rh: [24, 13], re: 1, rr: 0.62, sp: base.sp + 0.08, px: base.px + 4, rp: 1 }, 'o'],
+      [9, { tw: 1.2, hw: 0.7, rh: [25, 12], re: 1, rr: 0.62, sp: base.sp + 0.08, px: base.px + 4, rp: 1 }, 'l'],
+      [22, null, 'io']
+    ]);
+    def(pre + 'CHIT', base, [
+      [0, null],
+      [2, { sp: base.sp + 0.22, ch: base.ch + 0.1, hn: base.hn + 0.25, py: base.py - 5, px: base.px - 3 }, 'o'],
+      [14, null, 'io']
+    ]);
+  }
+  clinchMoves('A_', CL); clinchMoves('D_', CLD);
+  def('CTRIP', CL, [
+    [0, null],
+    [6, { px: 12, py: 80, sp: 0.36, tw: 1.0, hw: 0.9, rw: 1, rf: [36, 9], rt: 0.3, lh: [38, -10], rh: [44, -14] }, 'o'],
+    [12, { px: 14, py: 76, sp: 0.45, tw: 1.2, hw: 1.1, rw: 1, rf: [44, 8], lh: [36, -20], rh: [46, -24] }, 'io']
+  ]);
+  def('CBREAK', CL, [
+    [0, null],
+    [5, { px: -4, py: 84, sp: 0.1, tw: 0.3, lh: [46, -2], rh: [42, -4], hn: 0.2 }, 'o'],
+    [16, G, 'io']
+  ]);
+  def('SHOOT', G, [
+    [0, null],
+    [6, { px: 2, py: 62, sp: 0.46, ch: 0.04, tw: 0.4, lh: [27, -9], rh: [19, -11], hn: -0.1, rp: 0.6 }, 'io'],            // level change
+    [12, { px: 16, py: 42, sp: 0.88, ch: 0.04, tw: 0.4, lw: 1, lf: [40, 7], lp: 0, rw: 1, rf: [-48, 6], rp: 1, lh: [42, -42], rh: [36, -38], hn: -0.55 }, 'o'], // penetration step
+    [22, { px: 22, py: 40, sp: 1.0, ch: 0.04, tw: 0.4, lw: 1, lf: [42, 7], rw: 1, rf: [-58, 6], rp: 1, lh: [48, -46], rh: [43, -42], hn: -0.6 }, 'l'],
+    [34, { px: 8, py: 64, sp: 0.5, tw: 0.3, lw: 0.6, lf: [30, 7], rw: 0.6, rf: [-34, 7], lh: [30, -6], rh: [22, -6], hn: -0.1 }, 'io'],
+    [48, null, 'io']
+  ]);
+  var SPR = ext(G, { px: -26, py: 25, sp: 1.28, ch: 0.05, tw: 0.4, hn: -0.35, lw: 1, lf: [-62, 6], rw: 1, rf: [-92, 6], lp: 1, rp: 1, lh: [36, -40], rh: [30, -38], lk: 1, rk: 1 });
+  def('SPRAWL', G, [
+    [0, null],
+    [5, { px: -14, py: 42, sp: 1.0, tw: 0.4, hn: -0.2, lw: 1, lf: [-30, 7], rw: 1, rf: [-70, 7], lp: 0.8, rp: 1, lh: [40, -50], rh: [36, -46] }, 'o'],
+    [10, SPR, 'o'],
+    [24, SPR],
+    [36, null, 'io']
+  ]);
+  var SHOTP = K.SHOOT.keys[3].p;
+  def('STUFFED', SHOTP, [
+    [0, null],
+    [8, { px: 10, py: 18, sp: 1.38, lw: 1, lf: [-16, 6], rw: 1, rf: [-52, 6], lh: [50, -26], rh: [44, -24], hn: -0.5 }, 'o'],
+    [28, { px: 8, py: 18, sp: 1.35, lw: 1, lf: [-14, 6], rw: 1, rf: [-50, 6], lh: [46, -20], rh: [40, -18], hn: -0.4 }],
+    [38, { px: 2, py: 60, sp: 0.5, lw: 0.5, lf: [20, 7], rw: 0.5, rf: [-30, 7], lh: [28, -4], rh: [20, -4], hn: 0 }, 'io'],
+    [44, G, 'io']
+  ]);
+
+  /* ===== ground: top is mounted over the bottom fighter ===== */
+  var GT = P.GTOP = ext(G, { px: 18, py: 36, sp: 0.32, ch: 0.1, tw: 0.3, hw: 0.2, hn: 0.25, lh: [28, -6], rh: [18, -2],
+    lw: 1, lf: [-6, 8], rw: 1, rf: [-14, 8], lp: 0.9, rp: 0.9, lt: 0, rt: 0 });
+  def('GTOP', GT, [[0, null]]);
+  def('GNP', GT, [
+    [0, null],
+    [5, { py: 42, sp: 0.18, tw: 0.15, rh: [8, 32], re: -1, lh: [30, -14], hn: 0.1 }, 'io'],                         // posture up, cock
+    [9, { py: 36, sp: 0.78, ch: 0.12, tw: 1.0, hw: 0.5, rh: [40, -60], re: -1, lh: [26, -26], hn: 0.4 }, 'o'],     // drop the weight in
+    [11, { py: 35, sp: 0.8, ch: 0.12, tw: 1.02, hw: 0.5, rh: [41, -62], re: -1, lh: [26, -26], hn: 0.4 }, 'l'],
+    [24, null, 'io']
+  ]);
+  def('GUPT', GT, [
+    [0, null],
+    [10, { px: 6, py: 56, sp: 0.4, lw: 1, lf: [16, 7], rw: 1, rf: [-26, 7], lp: 0, rp: 0.5, lh: [30, 0], rh: [20, 0] }, 'io'],
+    [20, { px: 0, py: 80, sp: 0.2, lw: 0.4, lf: [22, 7], rw: 0.4, rf: [-26, 7], lh: [27, 6], rh: [14, 4] }, 'io'],
+    [28, G, 'io']
+  ]);
+  // bottom: lying on the back, head away from the top fighter (+x is toward the top fighter)
+  var GB = P.GBOT = ext(G, { px: 30, py: 11, sp: -1.5, ch: -0.02, tw: 0.3, hw: 0.5, hn: 0.15, lh: [10, 22], rh: [2, 18], le: 1, re: 1,
+    lw: 1, lf: [62, 32], rw: 1, rf: [70, 18], lp: 0, rp: 0, lt: 0.6, rt: 0.6, lk: -1, rk: -1 });
+  def('GBOT', GB, [[0, null]]);
+  def('GCOVER', GB, [[0, null], [3, { lh: [6, 18], rh: [-2, 16], hn: 0.35, le: 1, re: 1, lr: 0.8, rr: 0.8 }, 'o']]);
+  def('GHIT', GB, [[0, null], [2, { hn: -0.25, ch: -0.1, lh: [-6, 26], rh: [-16, 16], lf: [56, 40] }, 'o'], [14, null, 'io']]);
+  def('GSCRAM', GB, [[0, null], [6, { px: 26, py: 20, sp: -1.0, ch: 0.1, hn: 0.4, rh: [-30, -26], re: 1, lh: [24, 8], lf: [56, 10], rf: [44, 24] }, 'o'], [14, null, 'io']]);
+  def('GSHRIMP', GB, [[0, null], [7, { px: 18, py: 20, sp: -1.3, hw: 0.9, hn: 0.3, lf: [52, 8], rf: [66, 14], lh: [24, 4], rh: [16, 0] }, 'o'], [18, null, 'io']]);
+  def('GUPB', GB, [
+    [0, null],
+    [10, { px: 16, py: 22, sp: -0.45, ch: 0.06, hn: 0.3, rh: [-34, -46], re: 1, lh: [22, 4], le: -1, lf: [44, 8], rf: [30, 14], lk: 1, rk: 1 }, 'io'], // sit up, post
+    [22, { px: 4, py: 44, sp: 0.32, hn: 0.2, rh: [-6, -48], lh: [24, 4], le: -1, re: -1, lw: 1, lf: [26, 7], rf: [-26, 7], rw: 1, lk: 1, rk: 1, rp: 0.9 }, 'io'],
+    [30, { px: 0, py: 76, sp: 0.22, lw: 0.4, rw: 0.4, lf: [24, 7], rf: [-26, 7], lk: 1, rk: 1, le: -1, re: -1, lh: [24, 6], rh: [12, 4] }, 'io'],
+    [36, G, 'io']
+  ]);
+  // takedowns
+  def('TDA', G, [
+    [0, SHOTP],
+    [8, { px: 24, py: 54, sp: 0.85, tw: 0.4, lw: 1, lf: [36, 7], rw: 1, rf: [-30, 7], rp: 0.8, lh: [44, -48], rh: [40, -44], hn: -0.5 }, 'io'], // lift / drive
+    [20, { px: 26, py: 40, sp: 0.75, tw: 0.4, lw: 1, lf: [20, 7], rw: 1, rf: [-24, 7], rp: 1, lp: 0.8, lh: [44, -40], rh: [36, -36], hn: -0.2 }, 'io'],
+    [28, ext(GT, { py: 32, sp: 0.5 }), 'o'],
+    [34, GT, 'io']
+  ]);
+  def('TDA_TRIP', CL, [
+    [0, K.CTRIP.keys[2].p],
+    [10, { px: 20, py: 60, sp: 0.6, tw: 1.0, lw: 1, lf: [30, 7], rw: 1, rf: [-20, 7], lh: [40, -30], rh: [44, -34] }, 'io'],
+    [22, ext(GT, { py: 32, sp: 0.5 }), 'io'],
+    [34, GT, 'io']
+  ]);
+  var TDDLAND = ext(GB, { sp: -1.56, hn: 0.4, lh: [-20, 16], rh: [-30, 4], le: 1, re: 1, lf: [56, 44], rf: [64, 30] });
+  def('TDD', G, [
+    [0, null],
+    [6, { px: -4, py: 90, sp: -0.25, ch: -0.1, hn: -0.2, lw: 1, lf: [24, 24], rw: 1, rf: [4, 22], lh: [30, 20], rh: [10, 24], lk: 1, rk: 1 }, 'o'],
+    [14, { px: 2, py: 70, sp: -0.75, hn: 0.0, lw: 1, lf: [46, 50], rw: 1, rf: [36, 40], lh: [-4, 30], rh: [-18, 26], le: 1, re: 1 }, 'i'],
+    [22, TDDLAND, 'i'],
+    [26, ext(TDDLAND, { sp: -1.44, py: 14, hn: 0.55 }), 'o'],
+    [34, GB, 'io']
+  ]);
+  def('TDD_TRIP', CLD, [
+    [0, null],
+    [8, { px: -6, py: 70, sp: 0.1, hn: 0.0, lw: 1, lf: [10, 20], rw: 1, rf: [-10, 7], lh: [20, 20], rh: [0, 24] }, 'io'],
+    [16, { px: 6, py: 44, sp: -0.7, lw: 1, lf: [46, 40], rw: 1, rf: [30, 30], lh: [-4, 30], rh: [-18, 26], le: 1, re: 1 }, 'i'],
+    [22, TDDLAND, 'i'],
+    [26, ext(TDDLAND, { sp: -1.44, py: 14, hn: 0.55 }), 'o'],
+    [34, GB, 'io']
+  ]);
+
+  /* ===== hit reactions ===== */
+  def('HITH', G, [
+    [0, null],
+    [2, { px: -6, py: 85, sp: -0.08, ch: -0.16, hn: -0.6, tw: 0.32, lh: [20, 12], rh: [7, 8] }, 'o'],    // head snaps away from impact
+    [6, { px: -7, py: 84, sp: -0.02, ch: -0.06, hn: -0.28, tw: 0.25, lh: [22, 9], rh: [9, 6] }, 'io'],
+    [15, null, 'io']
+  ]);
+  def('HITH_UP', G, [
+    [0, null],
+    [2, { px: -5, py: 88, sp: -0.12, ch: -0.2, hn: -0.85, tw: 0.25, lh: [22, 14], rh: [9, 10] }, 'o'],   // chin driven up
+    [6, { px: -6, py: 86, sp: -0.04, hn: -0.4, lh: [22, 10], rh: [9, 6] }, 'io'],
+    [15, null, 'io']
+  ]);
+  def('HITHH', G, [
+    [0, null],
+    [2, { px: -9, py: 82, sp: -0.24, ch: -0.22, hn: -0.78, tw: 0.5, lh: [26, -4], rh: [-3, -2], rp: 0.7 }, 'o'],
+    [8, { px: -11, py: 76, sp: -0.1, ch: -0.06, hn: -0.36, tw: 0.35, lh: [22, 0], rh: [6, -2], rp: 0.4 }, 'io'],      // legs dip
+    [16, { px: -6, py: 82, sp: 0.06, hn: 0.05, lh: [24, 4], rh: [12, 2] }, 'io'],
+    [23, null, 'io']
+  ]);
+  def('STAG', G, [
+    [0, null],
+    [2, { px: -8, py: 80, sp: -0.3, ch: -0.22, hn: -0.85, tw: 0.5, lh: [30, -18], rh: [0, -28], rp: 0.6 }, 'o'],
+    [10, { px: -8, py: 70, sp: -0.08, ch: 0, hn: -0.3, tw: 0.4, lh: [24, -34], rh: [6, -38], lk: 1 }, 'io'],               // knees go
+    [18, { px: -4, py: 74, sp: 0.18, hn: 0.35, tw: 0.3, lh: [22, -26], rh: [8, -30] }, 'io'],                              // head drops
+    [28, { px: -2, py: 82, sp: 0.12, hn: 0.2, lh: [22, 0], rh: [10, 0] }, 'io'],
+    [36, null, 'io']
+  ]);
+  def('HITB', G, [
+    [0, null],
+    [2, { px: -4, py: 76, sp: 0.56, ch: 0.26, hn: 0.42, tw: 0.4, lh: [20, -30], rh: [15, -40], rp: 0.5 }, 'o'],          // fold over
+    [11, { px: -5, py: 70, sp: 0.62, ch: 0.28, hn: 0.48, tw: 0.4, lh: [18, -32], rh: [14, -42], rp: 0.5 }, 'io'],
+    [18, { px: -2, py: 80, sp: 0.36, ch: 0.12, hn: 0.3, lh: [24, -6], rh: [14, -14] }, 'io'],
+    [24, null, 'io']
+  ]);
+  def('HITL', G, [
+    [0, null],
+    [2, { px: -3, py: 77, sp: 0.2, hn: 0.2, lw: 0.75, lf: [14, 22], lk: 1, lh: [36, 0], rh: [-6, -12], lp: 0 }, 'o'],         // lead leg swept, buckles
+    [8, { px: -4, py: 74, sp: 0.22, hn: 0.24, lw: 0.35, lf: [20, 12], lh: [32, 2], rh: [2, -6] }, 'io'],
+    [20, null, 'io']
+  ]);
+
+  /* ===== knockdowns / KO ===== */
+  var LIE = ext(GB, { px: -30, py: 11, sp: -1.53, hn: 0.15, lh: [-18, 8], rh: [-34, -2], le: 1, re: 1, lf: [38, 20], rf: [30, 8], lk: 1, rk: 1, lt: 0.5, rt: 0.6 });
+  P.LIE = LIE;
+  def('KD', G, [
+    [0, null],
+    [2, { px: -6, sp: -0.32, ch: -0.2, hn: -0.75, lh: [30, 0], rh: [2, -12] }, 'o'],
+    [7, { px: -14, py: 60, sp: -0.38, ch: -0.1, hn: -0.4, lw: 1, lf: [22, 7], rw: 1, rf: [-12, 7], lh: [18, -30], rh: [-6, -34], lp: 0, rp: 0 }, 'i'], // knees buckle
+    [14, { px: -26, py: 22, sp: -0.9, hn: -0.15, lw: 1, lf: [22, 24], rw: 1, rf: [8, 13], lh: [-14, 12], rh: [-34, 2], le: 1, re: 1, lt: 0.5, rt: 0.5 }, 'i'], // butt hits
+    [22, ext(LIE, { lf: [32, 34], rf: [22, 22], hn: 0.3 }), 'i'],                                                          // back hits
+    [26, ext(LIE, { sp: -1.42, py: 13, lf: [34, 26], rf: [26, 16], hn: 0.45 }), 'o'],                                       // bounce
+    [34, LIE, 'io'],
+    [38, LIE]
+  ]);
+  def('KD_BODY', G, [
+    [0, null],
+    [3, { px: -4, py: 72, sp: 0.62, ch: 0.28, hn: 0.45, lh: [18, -32], rh: [12, -42] }, 'o'],
+    [12, { px: -6, py: 34, sp: 0.75, ch: 0.25, hn: 0.4, lw: 1, lf: [20, 6], rw: 1, rf: [-30, 6], lp: 1, rp: 1, lh: [22, -40], rh: [14, -44] }, 'i'],  // to the knees
+    [20, { px: -16, py: 22, sp: -0.4, hn: 0.2, lw: 1, lf: [26, 18], rw: 1, rf: [14, 10], lh: [6, -12], rh: [-18, -16], le: 1, re: 1 }, 'io'],
+    [30, LIE, 'io'], [38, LIE]
+  ]);
+  def('DOWN', LIE, [[0, null], [40, { sp: -1.5, hn: 0.25, lf: [40, 22] }, 'io'], [80, { px: -26, sp: -1.35, hn: 0.35, lf: [40, 18] }, 'io']]);
+  def('KDUP', LIE, [
+    [0, ext(LIE, { px: -26, sp: -1.35, hn: 0.35, lf: [40, 18] })],
+    [12, { px: -16, py: 22, sp: -0.42, ch: 0.08, hn: 0.3, rh: [-36, -46], re: 1, lh: [22, 2], le: -1, lf: [40, 8], rf: [24, 14] }, 'io'],
+    [24, { px: -6, py: 44, sp: 0.34, hn: 0.22, rh: [-8, -50], lh: [26, 2], le: -1, re: -1, lw: 1, lf: [24, 7], rw: 1, rf: [-26, 7], rp: 0.9, lt: 0, rt: 0 }, 'io'],
+    [34, { px: -2, py: 78, sp: 0.22, lw: 0.4, rw: 0.4, lf: [24, 7], rf: [-26, 7], le: -1, re: -1, lh: [24, 6], rh: [12, 4], lt: 0, rt: 0 }, 'io'],
+    [42, G, 'io']
+  ]);
+  var KOL = ext(LIE, { px: -36, py: 11, sp: -1.56, hn: 0.25, lh: [-44, 4], rh: [-26, -8], lf: [44, 8], rf: [36, 6], lt: 0.7, rt: 0.7 });
+  def('KO', G, [
+    [0, null],
+    [2, { px: -5, sp: -0.25, ch: -0.25, hn: -0.95, lh: [30, 4], rh: [4, -6] }, 'o'],                                       // lights out
+    [6, { px: -6, py: 80, sp: -0.2, hn: -0.6, lh: [16, -48], rh: [-4, -50], le: 1, re: 1, lr: 1, rr: 1 }, 'io'],           // arms go limp
+    [13, { px: -10, py: 52, sp: -0.32, hn: -0.25, lw: 1, lf: [28, 7], rw: 1, rf: [-4, 7], lp: 0, rp: 0, lh: [6, -50], rh: [-14, -48], le: 1, re: 1 }, 'i'],
+    [22, { px: -26, py: 20, sp: -1.0, hn: 0.1, lw: 1, lf: [30, 26], rw: 1, rf: [18, 14], lh: [-16, 22], rh: [-34, 10], le: 1, re: 1, lt: 0.5, rt: 0.5 }, 'i'],
+    [28, ext(KOL, { lf: [36, 22], rf: [30, 12], hn: 0.35 }), 'i'],
+    [32, ext(KOL, { sp: -1.47, py: 13, hn: 0.6, lf: [38, 16], lh: [-40, 12] }), 'o'],
+    [40, KOL, 'io']
+  ]);
+  def('KO_GROUND', GB, [[0, null], [2, { hn: -0.3 }, 'o'], [10, ext(GB, { hn: 0.5, lh: [-30, 10], rh: [-40, -4], lf: [56, 18], rf: [62, 8], lw: 1, rw: 1 }), 'io']]);
+  def('WIN', G, [
+    [0, null],
+    [10, { px: 0, py: 90, sp: -0.06, ch: -0.06, tw: 0.4, hn: -0.25, lh: [22, 62], rh: [-8, 64], le: -1, re: 1, rp: 0.2 }, 'o'],
+    [14, { px: 0, py: 91, sp: -0.08, ch: -0.06, tw: 0.4, hn: -0.3, lh: [24, 64], rh: [-10, 66], le: -1, re: 1, rp: 0.2 }, 'io']
+  ]);
+
+  /* ---------- move -> pose ---------- */
+  var NAME = {};
+  SIM.MOVES.forEach(function (m) { NAME[m.id] = m.n; });
+  var BL_FAST = { HITH: 2, HITHH: 2, STAG: 2, HITB: 2, HITL: 2, KD: 2, KO: 3, BSTUN: 2, BSTUNLO: 2, CHIT: 2, GHIT: 2, TDD: 3, STUFFED: 3, SPRAWL: 2 };
+  function keyName(id, f) {
+    var n = NAME[id];
+    if (n === 'CKNEE' || n === 'CELBOW' || n === 'CHIT') return (f.ctl ? 'A_' : 'D_') + n;
+    if (n === 'HITH' && f.vr === 1) return 'HITH_UP';
+    if (n === 'KD' && f.vr === 1) return 'KD_BODY';
+    if (n === 'TDA' && f.vr === 1) return 'TDA_TRIP';
+    if (n === 'TDD' && f.vr === 1) return 'TDD_TRIP';
+    if (n === 'KO' && f.vr === 1) return 'KO_GROUND';
+    if (n === 'WALK') return 'IDLE';
+    return n;
+  }
+
+  // idle guard: bouncing on the balls of the feet, hands pawing, breathing
+  function idlePose(f, t, moving) {
+    var ph = (t + f.i * 17) * (Math.PI * 2 / 40);
+    var b = Math.sin(ph), b2 = Math.sin(ph * 0.5 + 1.3);
+    var o = ext(G);
+    o.py = G.py + b * (moving ? 1.2 : 2.2) - (f.sta < 300 ? 3 : 0);
+    o.sp = G.sp + b2 * 0.025 + (f.sta < 300 ? 0.08 : 0);
+    o.lh = [G.lh[0] + b2 * 3, G.lh[1] - b * 1.5 - (f.sta < 300 ? 8 : 0)];
+    o.rh = [G.rh[0] + Math.sin(ph * 0.5) * 1.2, G.rh[1] - b * 1.2 - (f.sta < 300 ? 6 : 0)];
+    o.rp = G.rp + b * 0.12;
+    o.hn = G.hn + b * 0.02;
+    o.tw = G.tw + b2 * 0.04;
+    if (moving) o.sp += 0.03 * (moving > 0 ? 1 : -1);
+    return o;
+  }
+  function wobble(o, a, freq, t0, t) {
+    if (t <= t0) return;
+    var k = Math.exp(-(t - t0) / 6) * Math.sin((t - t0) * freq) * a;
+    o.hn += k; o.lh = [o.lh[0], o.lh[1] + k * 18]; o.rh = [o.rh[0] - k * 10, o.rh[1] + k * 12];
+  }
+
+  function rawPose(id, mqf, f, s) {
+    var n = keyName(id, f), mf = mqf / 4;
+    var t = s ? s.frame : 0;
+    if (n === 'IDLE') return idlePose(f, t, id === M.WALK ? (f.vx * f.face > 0 ? 1 : -1) : 0);
+    var k = K[n];
+    if (!k) return idlePose(f, t, 0);
+    var o = ext(sample(k, mf));
+    if (n === 'CLINCH' || n === 'CLINCHED') {
+      var sw = Math.sin((t + f.i * 11) * 0.09);
+      o.px += sw * 2; o.sp += sw * 0.03; o.py += Math.sin(t * 0.13) * 1;
+    } else if (n === 'GTOP' || n === 'GBOT' || n === 'GCOVER') {
+      var br = Math.sin((t + f.i * 9) * 0.1);
+      o.sp += br * 0.02; o.py += br * 0.6;
+    } else if (n === 'KO') wobble(o, 0.22, 1.25, 28, mf);
+    else if (n === 'KD') wobble(o, 0.14, 1.3, 22, mf);
+    else if (n === 'DOWN') o.sp += Math.sin(mf * 0.15) * 0.015;
+    else if (n === 'WIN' && mf > 14) {
+      var w = Math.sin((mf - 14) * 0.12);
+      o.lh = [o.lh[0], o.lh[1] + w * 3]; o.rh = [o.rh[0], o.rh[1] - w * 3]; o.py += w * 1;
+    }
+    return o;
+  }
+
+  /* pose params for fighter f in state s (blends from the previous move over a few frames) */
+  P.params = function (f, s) {
+    var cur = rawPose(f.move, f.mq, f, s);
+    var bl = BL_FAST[NAME[f.move]] || 4;
+    var bt = f.bq / (bl * 4);
+    if (bt < 1 && f.pm !== undefined) {
+      var prev = rawPose(f.pm, f.pq, f, s);
+      cur = lerpPose(prev, cur, EASE.io(bt));
+    }
+    return cur;
+  };
+
+  /* ---------- skeleton solve ---------- */
+  function ik(ax, ay, tx, ty, l1, l2, sgn, out) {
+    var dx = tx - ax, dy = ty - ay, d = Math.sqrt(dx * dx + dy * dy) || 0.001;
+    var dd = Math.max(Math.abs(l1 - l2) + 0.5, Math.min(l1 + l2 - 0.05, d));
+    var base = Math.atan2(dy, dx);
+    var c = (l1 * l1 + dd * dd - l2 * l2) / (2 * l1 * dd);
+    c = c > 1 ? 1 : c < -1 ? -1 : c;
+    var A = Math.acos(c), ang = base + sgn * A;
+    out.ex = ax + Math.cos(ang) * l1; out.ey = ay + Math.sin(ang) * l1;
+    out.hx = ax + Math.cos(base) * dd; out.hy = ay + Math.sin(base) * dd;
+    return out;
+  }
+  P.ik = ik;
+
+  // footwork: planted foot positions (local) from the sim's stepping state
+  function footLocal(f, which, s) {
+    var FXs = FX, face = f.face;
+    var planted = which === 1 ? f.fL : f.fR;
+    var x = (planted - f.x) / FXs * face, lift = 0;
+    if (f.stF === which) {
+      var dL = f.x + face * 24 * FXs, dR = f.x - face * 27 * FXs;
+      var tgt = (which === 1 ? dL : dR) + f.vx * 3;
+      var t = Math.min(1, (f.stT + 0.5) / 8);
+      var e = t * t * (3 - 2 * t);
+      var from = (f.stA - f.x) / FXs * face, to = (tgt - f.x) / FXs * face;
+      x = from + (to - from) * e;
+      lift = Math.sin(t * Math.PI) * 7;
+    }
+    return [x, lift];
+  }
+
+  P.solve = function (f, s, prm) {
+    var p = prm || P.params(f, s);
+    var J = { p: p };
+    var sin = Math.sin, cos = Math.cos;
+    // spine
+    var a1 = p.sp, a2 = p.sp + p.ch, a3 = a2 + p.hn;
+    J.P = [p.px, p.py];
+    J.W = [p.px + sin(a1) * L.waist, p.py + cos(a1) * L.waist];
+    J.N = [J.W[0] + sin(a2) * L.chest, J.W[1] + cos(a2) * L.chest];
+    J.H = [J.N[0] + sin(a3) * (L.neck + L.head), J.N[1] + cos(a3) * (L.neck + L.head)];
+    J.a1 = a1; J.a2 = a2; J.a3 = a3;
+    // torso frame at chest: forward normal (cos a, -sin a), up tangent (sin a, cos a)
+    var nx = cos(a2), ny = -sin(a2), tx = sin(a2), ty = cos(a2);
+    var tw = p.tw;
+    var sl = 4 - 13 * tw, sr = -5 + 15 * tw;
+    J.SL = [J.N[0] + nx * sl - tx * 6, J.N[1] + ny * sl - ty * 6];
+    J.SR = [J.N[0] + nx * sr - tx * 7, J.N[1] + ny * sr - ty * 7];
+    var pnx = cos(a1 * 0.6), pny = -sin(a1 * 0.6);
+    var hl = 4 - 6 * p.hw, hr = -4 + 6 * p.hw;
+    J.HL = [p.px + pnx * hl, p.py + pny * hl - 3];
+    J.HR = [p.px + pnx * hr, p.py + pny * hr - 3];
+    // arms
+    var o = {};
+    ik(J.SL[0], J.SL[1], J.N[0] + p.lh[0], J.N[1] + p.lh[1], L.ua * p.lr * p.lu, (L.fa + L.hand) * p.lr, p.le >= 0 ? 1 : -1, o);
+    J.EL = [o.ex, o.ey]; J.FL = [o.hx, o.hy];
+    ik(J.SR[0], J.SR[1], J.N[0] + p.rh[0], J.N[1] + p.rh[1], L.ua * p.rr * p.ru, (L.fa + L.hand) * p.rr, p.re >= 0 ? 1 : -1, o);
+    J.ER = [o.ex, o.ey]; J.FR = [o.hx, o.hy];
+    // legs: planted (sim) or authored target, blended by weight
+    var pl = footLocal(f, 1, s), pr = footLocal(f, 2, s);
+    function footT(which) {
+      var w = which === 1 ? p.lw : p.rw, tgt = which === 1 ? p.lf : p.rf, pf = which === 1 ? pl : pr, heel = which === 1 ? p.lp : p.rp;
+      var gy = L.ank + heel * 6 + pf[1];
+      var gx = pf[0] - heel * 3;
+      return [gx + (tgt[0] - gx) * w, gy + (tgt[1] - gy) * w, w];
+    }
+    var tl = footT(1), tr = footT(2);
+    ik(J.HL[0], J.HL[1], tl[0], tl[1], L.th, L.sh, p.lk >= 0 ? 1 : -1, o);
+    J.KL = [o.ex, o.ey]; J.AL = [o.hx, o.hy];
+    ik(J.HR[0], J.HR[1], tr[0], tr[1], L.th, L.sh, p.rk >= 0 ? 1 : -1, o);
+    J.KR = [o.ex, o.ey]; J.AR = [o.hx, o.hy];
+    // foot angle: flat/heel-lifted when grounded, follows the shin (pointed) when free
+    function footAng(K, A, w, heel, pt) {
+      var shin = Math.atan2(A[1] - K[1], A[0] - K[0]);         // knee -> ankle direction
+      var flat = -heel * 0.65;
+      var free = shin + Math.PI / 2 * (1 - pt) * (shin < -Math.PI / 2 ? -1 : 1);
+      if (A[1] > 16 || w > 0.5) {
+        var fa = shin + Math.PI / 2 - pt * Math.PI / 2;
+        // keep toes pointing forward-ish (local +x)
+        if (Math.cos(fa) < -0.2) fa = shin - Math.PI / 2 + pt * Math.PI / 2;
+        var k = Math.min(1, Math.max(0, (A[1] - 10) / 14));
+        return flat + (fa - flat) * Math.max(k, w > 0.5 && A[1] > 12 ? 1 : k);
+      }
+      return flat;
+    }
+    J.fal = footAng(J.KL, J.AL, p.lw, p.lp, p.lt);
+    J.far = footAng(J.KR, J.AR, p.rw, p.rp, p.rt);
+    return J;
+  };
+
+  P.keyName = keyName;
+})();
