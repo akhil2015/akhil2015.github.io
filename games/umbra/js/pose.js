@@ -87,7 +87,7 @@
   def('JAB', G, [
     [0, null],
     [3, { px: -2, py: 84, sp: 0.12, tw: 0.26, lh: [21, 3], hn: 0.2 }, 'io'],                                    // load: drop weight, cock
-    [6, { px: 6, py: 84, sp: 0.27, ch: 0.06, tw: -0.4, hw: -0.05, lh: [74, 11], rh: [11, 7], hn: 0.24, rp: 0.5 }, 'o'], // snap out, lead shoulder in
+    [6, { px: 6, py: 84, sp: 0.27, ch: 0.06, tw: -0.4, hw: -0.05, lh: [74, 11], rh: [11, 7], hn: 0.24, rp: 0.5 }, 'io'], // snap out, lead shoulder in
     [8, { px: 7, py: 84, sp: 0.28, ch: 0.06, tw: -0.44, hw: -0.05, lh: [77, 11], rh: [11, 7], hn: 0.24, rp: 0.5 }, 'l'],
     [13, { px: 3, py: 85, sp: 0.2, tw: 0.02, lh: [40, 8], rh: [12, 6], hn: 0.2 }, 'io'],                       // retract along the line
     [18, null, 'io']
@@ -122,30 +122,31 @@
   def('UPPER', G, [
     [0, null],
     [5, { px: -3, py: 68, sp: 0.42, ch: 0.06, tw: 0.45, hw: 0.2, rh: [20, -30], lh: [24, 8], hn: 0.28, rp: 0.3 }, 'io'],   // knees dip, rear hand drops, rear hip loads back
-    [9, { px: 7, py: 89, sp: 0.06, ch: -0.06, tw: 0.95, hw: 1.0, rh: [38, 6], lh: [10, 11], rp: 1, hn: 0.06 }, 'o'],        // legs + rear hip drive up through the fist
-    [11, { px: 8, py: 90, sp: 0.03, ch: -0.06, tw: 1.0, hw: 1.05, rh: [40, 10], lh: [10, 11], rp: 1, hn: 0.04 }, 'l'],
+    [9, { px: 10, py: 89, sp: 0.08, ch: -0.06, tw: 0.95, hw: 1.0, rh: [38, 6], lh: [10, 11], rp: 1, hn: 0.06 }, 'o'],        // legs + rear hip drive up through the fist
+    [11, { px: 11, py: 90, sp: 0.06, ch: -0.06, tw: 1.0, hw: 1.05, rh: [40, 10], lh: [10, 11], rp: 1, hn: 0.04 }, 'l'],
     [19, { px: 3, py: 86, sp: 0.12, tw: 0.5, hw: 0.45, rh: [26, 10], rp: 0.6 }, 'io'],
     [28, null, 'io']
   ]);
 
   /* ===== kicks (rear leg roundhouse, support foot pivots, torso counter-leans) ===== */
+  // kicks: the hips travel forward over the standing (lead) foot so the body balances on it at extension
   def('LKICK', G, [
     [0, null],
-    [4, { px: 4, py: 84, sp: 0.1, tw: 0.32, hw: 0.35, rw: 1, rf: [-17, 20], rt: 0.3, lp: 0.35, rh: [6, -8], lh: [23, 9] }, 'io'],
-    [8, { px: 6, py: 86, sp: -0.04, tw: 0.8, hw: 1.0, rw: 1, rf: [30, 40], rt: 0.6, rh: [-22, -30], lh: [20, 11], lp: 0.65 }, 'o'],
-    [11, { px: 6, py: 87, sp: -0.22, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [75, 33], rt: 1, rh: [-26, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'o'],
-    [13, { px: 6, py: 87, sp: -0.25, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [77, 31], rt: 1, rh: [-27, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'l'],
-    [20, { px: 4, py: 85, sp: -0.04, tw: 0.5, hw: 0.6, rw: 1, rf: [16, 28], rt: 0.4, rh: [0, -14], lp: 0.45 }, 'io'],
+    [4, { px: 4, py: 84, sp: 0.1, tw: 0.32, hw: 0.35, rw: 1, rf: [-26, 18], rt: 0.3, lp: 0.35, rh: [6, -8], lh: [23, 9] }, 'io'],
+    [8, { px: 16, py: 86, sp: -0.04, tw: 0.8, hw: 1.0, rw: 1, rf: [30, 40], rt: 0.6, rh: [-22, -30], lh: [20, 11], lp: 0.65 }, 'io'],
+    [11, { px: 26, py: 87, sp: -0.22, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [75, 33], rt: 1, rh: [-26, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'o'],
+    [13, { px: 26, py: 87, sp: -0.25, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [77, 31], rt: 1, rh: [-27, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'l'],
+    [20, { px: 10, py: 85, sp: -0.04, tw: 0.5, hw: 0.6, rw: 1, rf: [16, 28], rt: 0.4, rh: [0, -14], lp: 0.45 }, 'io'],
     [25, { px: 1, py: 85, sp: 0.1, tw: 0.25, hw: 0.3, rw: 0.6, rf: [-22, 9], rh: [10, 0], lp: 0.1 }, 'io'],
     [30, null, 'io']
   ]);
   def('BKICK', G, [
     [0, null],
-    [5, { px: 4, py: 84, sp: 0.06, tw: 0.32, hw: 0.35, rw: 1, rf: [-14, 22], rt: 0.3, lp: 0.35, rh: [4, -12] }, 'io'],
-    [11, { px: 5, py: 88, sp: -0.2, tw: 0.8, hw: 1.1, rw: 1, rf: [34, 66], rt: 0.6, rh: [-30, -40], lh: [18, 13], lp: 0.75 }, 'o'],
-    [14, { px: 5, py: 89, sp: -0.44, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [84, 84], rt: 1, rh: [-42, -42], lh: [16, 15], lp: 0.85, hn: 0.3 }, 'o'],
-    [16, { px: 5, py: 89, sp: -0.46, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [86, 86], rt: 1, rh: [-43, -42], lh: [16, 15], lp: 0.85, hn: 0.3 }, 'l'],
-    [24, { px: 4, py: 86, sp: -0.14, tw: 0.6, hw: 0.7, rw: 1, rf: [22, 40], rt: 0.4, rh: [-6, -20], lp: 0.45 }, 'io'],
+    [5, { px: 4, py: 84, sp: 0.06, tw: 0.32, hw: 0.35, rw: 1, rf: [-26, 20], rt: 0.3, lp: 0.35, rh: [4, -12] }, 'io'],
+    [11, { px: 18, py: 88, sp: -0.2, tw: 0.8, hw: 1.1, rw: 1, rf: [34, 66], rt: 0.6, rh: [-30, -40], lh: [18, 13], lp: 0.75 }, 'o'],
+    [14, { px: 30, py: 89, sp: -0.32, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [84, 84], rt: 1, rh: [-42, -42], lh: [16, 15], lp: 0.85, hn: 0.3 }, 'o'],
+    [16, { px: 30, py: 89, sp: -0.34, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [86, 86], rt: 1, rh: [-43, -42], lh: [16, 15], lp: 0.85, hn: 0.3 }, 'l'],
+    [24, { px: 10, py: 86, sp: -0.14, tw: 0.6, hw: 0.7, rw: 1, rf: [22, 40], rt: 0.4, rh: [-6, -20], lp: 0.45 }, 'io'],
     [31, { px: 1, py: 85, sp: 0.08, tw: 0.3, hw: 0.3, rw: 0.6, rf: [-22, 10], rh: [10, 0], lp: 0.1 }, 'io'],
     [37, null, 'io']
   ]);
@@ -213,12 +214,14 @@
     [5, { px: -4, py: 84, sp: 0.1, tw: 0.3, lh: [46, -2], rh: [42, -4], hn: 0.2 }, 'o'],
     [16, G, 'io']
   ]);
+  // the shoot: level change, a penetration step (the lead foot lifts and lands deep), the rear knee drops and the trailing foot is dragged behind
   def('SHOOT', G, [
     [0, null],
     [6, { px: 2, py: 62, sp: 0.46, ch: 0.04, tw: 0.4, lh: [27, -9], rh: [19, -11], hn: -0.1, rp: 0.6 }, 'io'],            // level change
-    [12, { px: 16, py: 42, sp: 0.88, ch: 0.04, tw: 0.4, lw: 1, lf: [40, 7], lp: 0, rw: 1, rf: [-48, 6], rp: 1, lh: [42, -42], rh: [36, -38], hn: -0.55 }, 'o'], // penetration step
-    [22, { px: 22, py: 40, sp: 1.0, ch: 0.04, tw: 0.4, lw: 1, lf: [42, 7], rw: 1, rf: [-58, 6], rp: 1, lh: [48, -46], rh: [43, -42], hn: -0.6 }, 'l'],
-    [34, { px: 8, py: 64, sp: 0.5, tw: 0.3, lw: 0.6, lf: [30, 7], rw: 0.6, rf: [-34, 7], lh: [30, -6], rh: [22, -6], hn: -0.1 }, 'io'],
+    [9, { px: 8, py: 54, sp: 0.66, ch: 0.04, tw: 0.4, lw: 1, lf: [30, 22], rw: 1, rf: [-40, 8], lh: [34, -26], rh: [28, -24], hn: -0.3, rp: 0.9 }, 'io'],  // lead knee drives, foot in the air
+    [12, { px: 16, py: 42, sp: 0.88, ch: 0.04, tw: 0.4, lw: 0, lp: 0, rw: 1, rf: [-48, 6], rp: 1, lh: [42, -42], rh: [36, -38], hn: -0.55 }, 'o'], // penetration step lands
+    [22, { px: 22, py: 40, sp: 1.0, ch: 0.04, tw: 0.4, lw: 0, rw: 1, rf: [-58, 6], rp: 1, lh: [48, -46], rh: [43, -42], hn: -0.6 }, 'l'],
+    [34, { px: 8, py: 64, sp: 0.5, tw: 0.3, lw: 0, rw: 0.6, rf: [-34, 7], lh: [30, -6], rh: [22, -6], hn: -0.1 }, 'io'],
     [48, null, 'io']
   ]);
   var SPR = ext(G, { px: -26, py: 25, sp: 1.28, ch: 0.05, tw: 0.4, hn: -0.35, lw: 1, lf: [-62, 6], rw: 1, rf: [-92, 6], lp: 1, rp: 1, lh: [36, -40], rh: [30, -38], lk: 1, rk: 1 });
@@ -247,6 +250,21 @@
     [5, { py: 42, sp: 0.18, tw: 0.15, rh: [8, 32], re: -1, lh: [30, -14], hn: 0.1 }, 'io'],                         // posture up, cock
     [9, { py: 36, sp: 0.78, ch: 0.12, tw: 1.0, hw: 0.5, rh: [40, -60], re: -1, lh: [26, -26], hn: 0.4 }, 'o'],     // drop the weight in
     [11, { py: 35, sp: 0.8, ch: 0.12, tw: 1.02, hw: 0.5, rh: [41, -62], re: -1, lh: [26, -26], hn: 0.4 }, 'l'],
+    [24, null, 'io']
+  ]);
+  // weapon ground strikes: the weapon hand chambers high behind the head and chops down (bottle, pommel, haft)
+  def('GNP_WR', GT, [
+    [0, null],
+    [5, { py: 44, sp: 0.05, tw: -0.2, rh: [-10, 44], re: 1, ru: 0.8, w1: 1.2, lh: [30, -14], hn: 0.1 }, 'io'],
+    [9, { py: 36, sp: 0.75, ch: 0.12, tw: 0.9, hw: 0.5, rh: [44, -52], re: -1, w1: 0.2, lh: [26, -26], hn: 0.4 }, 'o'],
+    [11, { py: 35, sp: 0.78, ch: 0.12, tw: 0.95, hw: 0.5, rh: [45, -55], re: -1, w1: 0.1, lh: [26, -26], hn: 0.4 }, 'l'],
+    [24, null, 'io']
+  ]);
+  def('GNP_WL', GT, [
+    [0, null],
+    [5, { py: 44, sp: 0.05, tw: 0.3, lh: [-6, 46], le: 1, lu: 0.8, w1: 1.2, rh: [20, -10], hn: 0.1 }, 'io'],
+    [9, { py: 36, sp: 0.75, ch: 0.12, tw: -0.5, hw: -0.3, lh: [46, -52], le: -1, w1: 0.2, rh: [22, -22], hn: 0.4 }, 'o'],
+    [11, { py: 35, sp: 0.78, ch: 0.12, tw: -0.55, hw: -0.3, lh: [47, -55], le: -1, w1: 0.1, rh: [22, -22], hn: 0.4 }, 'l'],
     [24, null, 'io']
   ]);
   def('GUPT', GT, [
@@ -345,13 +363,13 @@
   ]);
 
   /* ===== knockdowns / KO ===== */
-  var LIE = ext(GB, { px: -30, py: 11, sp: -1.53, hn: 0.15, lh: [-18, 8], rh: [-34, -2], le: 1, re: 1, lf: [38, 20], rf: [30, 8], lk: 1, rk: 1, lt: 0.5, rt: 0.6 });
+  var LIE = ext(GB, { px: -30, py: 11, sp: -1.53, hn: 0.15, lh: [-18, 8], rh: [-34, -2], le: -1, re: -1, lf: [38, 20], rf: [30, 8], lk: 1, rk: 1, lt: 0.5, rt: 0.6 });
   P.LIE = LIE;
   def('KD', G, [
     [0, null],
-    [2, { px: -6, sp: -0.32, ch: -0.2, hn: -0.75, lh: [30, 0], rh: [2, -12] }, 'o'],
+    [2, { px: -6, sp: -0.32, ch: -0.2, hn: -0.75, lh: [30, 0], rh: [16, -2] }, 'o'],
     [7, { px: -14, py: 60, sp: -0.38, ch: -0.1, hn: -0.4, lw: 1, lf: [22, 7], rw: 1, rf: [-12, 7], lh: [18, -30], rh: [-6, -34], lp: 0, rp: 0 }, 'i'], // knees buckle
-    [14, { px: -26, py: 22, sp: -0.9, hn: -0.15, lw: 1, lf: [22, 24], rw: 1, rf: [8, 13], lh: [-14, 12], rh: [-34, 2], le: 1, re: 1, lt: 0.5, rt: 0.5 }, 'i'], // butt hits
+    [14, { px: -26, py: 22, sp: -0.9, hn: -0.15, lw: 1, lf: [22, 24], rw: 1, rf: [8, 13], lh: [-14, 12], rh: [-34, 2], le: -1, re: -1, lt: 0.5, rt: 0.5 }, 'i'], // butt hits
     [22, ext(LIE, { lf: [32, 34], rf: [22, 22], hn: 0.3 }), 'i'],                                                          // back hits
     [26, ext(LIE, { sp: -1.42, py: 13, lf: [34, 26], rf: [26, 16], hn: 0.45 }), 'o'],                                       // bounce
     [34, LIE, 'io'],
@@ -376,9 +394,9 @@
   def('KO', G, [
     [0, null],
     [2, { px: -5, sp: -0.25, ch: -0.25, hn: -0.95, lh: [30, 4], rh: [4, -6] }, 'o'],                                       // lights out
-    [6, { px: -6, py: 80, sp: -0.2, hn: -0.6, lh: [16, -48], rh: [-4, -50], le: 1, re: 1, lr: 1, rr: 1 }, 'io'],           // arms go limp
-    [13, { px: -10, py: 52, sp: -0.32, hn: -0.25, lw: 1, lf: [28, 7], rw: 1, rf: [-4, 7], lp: 0, rp: 0, lh: [6, -50], rh: [-14, -48], le: 1, re: 1 }, 'i'],
-    [22, { px: -26, py: 20, sp: -1.0, hn: 0.1, lw: 1, lf: [30, 26], rw: 1, rf: [18, 14], lh: [-16, 22], rh: [-34, 10], le: 1, re: 1, lt: 0.5, rt: 0.5 }, 'i'],
+    [6, { px: -6, py: 80, sp: -0.2, hn: -0.6, lh: [16, -48], rh: [-4, -50], le: -1, re: -1, lr: 1, rr: 1 }, 'io'],           // arms go limp
+    [13, { px: -10, py: 52, sp: -0.32, hn: -0.25, lw: 1, lf: [28, 7], rw: 1, rf: [-4, 7], lp: 0, rp: 0, lh: [6, -50], rh: [-14, -48], le: -1, re: -1 }, 'i'],
+    [22, { px: -26, py: 20, sp: -1.0, hn: 0.1, lw: 1, lf: [30, 26], rw: 1, rf: [18, 14], lh: [-16, 22], rh: [-34, 10], le: -1, re: -1, lt: 0.5, rt: 0.5 }, 'i'],
     [28, ext(KOL, { lf: [36, 22], rf: [30, 12], hn: 0.35 }), 'i'],
     [32, ext(KOL, { sp: -1.47, py: 13, hn: 0.6, lf: [38, 16], lh: [-40, 12] }), 'o'],
     [40, KOL, 'io']
@@ -391,19 +409,30 @@
   ]);
 
   /* ===== engine movement / physics poses ===== */
-  def('DASH', G, [[0, null], [3, { px: 6, py: 82, sp: 0.36, tw: 0.3, lh: [30, 6], rh: [18, 2], lw: 1, lf: [40, 16], rp: 0.8 }, 'o'], [9, { px: 4, py: 84, sp: 0.3, lw: 0.4, lf: [30, 9], rw: 1, rf: [-6, 16] }, 'io'], [16, null, 'io']]);
-  def('BDASH', G, [[0, null], [3, { px: -6, py: 84, sp: -0.12, hn: 0.3, lh: [20, 10], rh: [10, 8], lw: 1, lf: [12, 18], rp: 0.5 }, 'o'], [10, { px: -3, py: 85, sp: 0.02, lw: 0.4, lf: [20, 9] }, 'io'], [18, null, 'io']]);
+  // dashes are a low skip: both feet leave the floor while the body travels (no planted foot dragging), then land
+  def('DASH', G, [[0, null], [2, { px: 4, py: 86, sp: 0.3, tw: 0.3, lh: [30, 6], rh: [18, 2], lw: 1, lf: [34, 20], rw: 1, rf: [-22, 22], rp: 0.8 }, 'o'], [8, { px: 4, py: 87, sp: 0.32, lw: 1, lf: [30, 20], rw: 1, rf: [-14, 22] }, 'io'], [11, { px: 3, py: 86, sp: 0.3, lw: 1, lf: [25, 20], rw: 1, rf: [-24, 21] }, 'io'], [14, { px: 2, py: 83, sp: 0.25, lw: 0, rw: 0 }, 'o'], [17, null, 'io']]);
+  def('BDASH', G, [[0, null], [2, { px: -4, py: 87, sp: -0.1, hn: 0.3, lh: [20, 10], rh: [10, 8], lw: 1, lf: [16, 21], rw: 1, rf: [-28, 22], rp: 0.5 }, 'o'], [9, { px: -3, py: 87, sp: -0.02, lw: 1, lf: [20, 20], rw: 1, rf: [-24, 21] }, 'io'], [12, { px: -3, py: 86, sp: 0, lw: 1, lf: [25, 20], rw: 1, rf: [-24, 21] }, 'io'], [15, { px: -2, py: 84, sp: 0.05, lw: 0, rw: 0 }, 'o'], [18, null, 'io']]);
   var AIRP = { px: -6, py: 90, sp: -0.75, ch: -0.15, hn: -0.4, tw: 0.4, lh: [-6, 36], rh: [-30, 24], le: -1, re: 1, lw: 1, rw: 1, lf: [44, 40], rf: [24, 16], lk: 1, rk: 1, lt: 0.5, rt: 0.5 };
   def('AIRHIT', G, [[0, null], [4, AIRP, 'o'], [30, ext(AIRP, { sp: -1.1, lf: [50, 54], rf: [36, 30] }), 'io']]);
   var DZ = { px: -4, py: 80, sp: 0.25, ch: 0.1, hn: 0.45, tw: 0.4, lh: [16, -30], rh: [4, -34], le: -1, re: -1, lr: 0.95, rr: 0.95, lp: 0.2, rp: 0.1 };
   def('DAZED', G, [[0, null], [12, DZ, 'o'], [40, ext(DZ, { px: 3, sp: 0.18, hn: 0.3, tw: 0.1 }), 'io'], [70, ext(DZ, { px: -6, sp: 0.3, hn: 0.5, tw: 0.55 }), 'io'], [100, ext(DZ, { px: 2, sp: 0.2, hn: 0.35 }), 'io'], [130, DZ, 'io']], { loop: [12, 130] });
+  // Mercy Bow: hands to the sides, a deep bow held for a beat, rise; the sim flips facing at frame 62 so the last keys are seen from behind-turned
+  var BOW = { px: 2, py: 82, sp: 0.85, ch: 0.25, hn: 0.35, tw: 0, lh: [4, -44], rh: [-2, -46], le: 1, re: 1, lf: [10, 0], rf: [-8, 0], lw: 0, rw: 0, lp: 0, rp: 0 };
+  var TALL = { px: 0, py: 91, sp: -0.04, ch: -0.04, hn: -0.08, tw: 0.15, lh: [8, -46], rh: [-6, -47], le: 1, re: 1, lf: [12, 0], rf: [-10, 0], lw: 0, rw: 0, lp: 0, rp: 0 };
+  def('MERCY', G, [[0, null], [10, TALL, 'io'], [26, BOW, 'io'], [46, BOW], [58, TALL, 'io'], [62, TALL], [80, ext(TALL, { hn: 0.1, tw: 0.3, lh: [14, -40] }), 'io'], [140, ext(TALL, { hn: 0.12, tw: 0.3, lh: [14, -40] }), 'io']]);
   def('FINV', G, [[0, DZ], [20, ext(DZ, { px: -10, sp: -0.4, hn: -0.4, lh: [-10, 30], rh: [-26, 20] }), 'o'], [60, ext(AIRP, { py: 60 }), 'io'], [150, ext(AIRP, { py: 30, sp: -1.4 }), 'io']]);
 
   /* ---------- move -> pose ---------- */
   function nm(id) { var m = SIM.MOVES[id]; return m ? m.n : ''; }
-  var BL_FAST = { HITH: 2, HITHH: 2, STAG: 2, HITB: 2, HITL: 2, KD: 2, KO: 3, BSTUN: 2, BSTUNLO: 2, CHIT: 2, GHIT: 2, TDD: 3, STUFFED: 3, SPRAWL: 2 };
+  var BL_FAST = { HITH: 3, HITHH: 4, STAG: 5, HITB: 4, HITL: 6, DAZED: 8, KD: 4, KO: 4, BSTUN: 2, BSTUNLO: 2, CHIT: 2, GHIT: 2, TDD: 3, STUFFED: 3, SPRAWL: 2 };
   function keyName(id, f) {
     var n = nm(id);
+    // character overrides of engine strikes: def.gnp / def.clinch {P, K}; weapon users swing their weapon in GNP by default
+    if ((n === 'GNP' || n === 'CKNEE' || n === 'CELBOW') && f && f.ch != null) {
+      var D = defOfF(f), ov = D && (n === 'GNP' ? D.gnp : D.clinch && (n === 'CELBOW' ? D.clinch.P : D.clinch.K));
+      if (ov && K[D.id + '.' + ov]) return D.id + '.' + ov;
+      if (n === 'GNP' && D && D.weapon) return D.weapon.hand === 'R' || D.weapon.kind === 'staff' ? 'GNP_WR' : 'GNP_WL';
+    }
     if (n === 'CKNEE' || n === 'CELBOW' || n === 'CHIT') return (f.ctl ? 'A_' : 'D_') + n;
     if (n === 'HITH' && f.vr === 1) return 'HITH_UP';
     if (n === 'KD' && f.vr === 1) return 'KD_BODY';
@@ -441,7 +470,7 @@
       if (f.stF) {
         var u = Math.min(1, (f.stT + 0.5) / 8), arc = Math.sin(u * Math.PI);
         o.py += arc * (gt.bob != null ? gt.bob : 2.2) - (1 - arc) * 0.8;
-        o.px += (f.stF === 1 ? -1 : 1) * (gt.sway != null ? gt.sway : 2.5) * arc * (moving > 0 ? 1 : -1);
+        o.px += (f.stF === 1 ? -1 : 1) * ((gt.sway != null ? gt.sway : 2.5) + 6) * arc;   // over the planted foot (rear when the lead steps), whichever way they walk
         o.tw += (f.stF === 1 ? 0.08 : -0.08) * arc; o.hw += (f.stF === 1 ? -0.1 : 0.1) * arc;
         o.lh = [o.lh[0] + (f.stF === 1 ? 2 : -1) * arc, o.lh[1]]; o.rh = [o.rh[0] + (f.stF === 1 ? -1 : 2) * arc, o.rh[1]];
       } else o.py -= 0.8;
@@ -454,6 +483,14 @@
     o.hn += k; o.lh = [o.lh[0], o.lh[1] + k * 18]; o.rh = [o.rh[0] - k * 10, o.rh[1] + k * 12];
   }
 
+  var RET = { BLOCK: 1, BLOCKLO: 1, DUCK: 1, HITH: 1, HITHH: 1, HITB: 1, HITL: 1, STAG: 1, DASH: 1, BDASH: 1, SLIP: 1, WALK: 1 };
+  var SIGNK = { le: 1, re: 1, lk: 1, rk: 1, lw: 1, rw: 1 };
+  function retarget(o, st) {
+    var G0 = P.GUARD, i, k;
+    for (i = 0; i < NUM.length; i++) { k = NUM[i]; if (st[k] !== G0[k] && typeof st[k] === 'number') o[k] = SIGNK[k] ? st[k] : (o[k] || 0) + st[k] - (G0[k] || 0); }
+    for (i = 0; i < VEC.length; i++) { k = VEC[i]; if (st[k] && G0[k] && o[k] && (st[k][0] !== G0[k][0] || st[k][1] !== G0[k][1])) o[k] = [o[k][0] + st[k][0] - G0[k][0], o[k][1] + st[k][1] - G0[k][1]]; }
+    if (o.hn != null) o.hn = Math.max(-1.0, Math.min(0.95, o.hn));   // stance offset + reaction must stay within a human neck range
+  }
   function rawPose(id, mqf, f, s) {
     var n = keyName(id, f), mf = mqf / 4;
     var t = s ? s.frame : 0;
@@ -462,6 +499,8 @@
     if (!k) return idlePose(f, t, 0);
     if (k.opt.loop && mf > k.opt.loop[1]) mf = k.opt.loop[0] + (mf - k.opt.loop[0]) % (k.opt.loop[1] - k.opt.loop[0]);
     var o = ext(sample(k, mf));
+    // engine guard-family poses (block, hit reactions, dash...) are authored over GUARD: shift them onto the character's own stance
+    if (RET[n] && f && f.ch != null) { var Dd = defOfF(f), st = Dd && Dd._stance; if (st) retarget(o, st); }
     if (n === 'CLINCH' || n === 'CLINCHED') {
       var sw = Math.sin((t + f.i * 11) * 0.09);
       o.px += sw * 2; o.sp += sw * 0.03; o.py += Math.sin(t * 0.13) * 1;
@@ -500,23 +539,32 @@
     var c = (l1 * l1 + dd * dd - l2 * l2) / (2 * l1 * dd);
     c = c > 1 ? 1 : c < -1 ? -1 : c;
     var A = Math.acos(c), ang = base + sgn * A;
+    if (sgn > -1 && sgn < 1) {   // continuous bend side (le/re/lk/rk between keys): the limb straightens as it switches sides, lengths kept
+      ang = base + sgn * A;
+      out.ex = ax + Math.cos(ang) * l1; out.ey = ay + Math.sin(ang) * l1;
+      var hx = tx - out.ex, hy = ty - out.ey, hl = Math.sqrt(hx * hx + hy * hy) || 1;
+      out.hx = out.ex + hx / hl * l2; out.hy = out.ey + hy / hl * l2;
+      return out;
+    }
     out.ex = ax + Math.cos(ang) * l1; out.ey = ay + Math.sin(ang) * l1;
     out.hx = ax + Math.cos(base) * dd; out.hy = ay + Math.sin(base) * dd;
     return out;
   }
+  function bend(v) { return !v ? 1 : v > 1 ? 1 : v < -1 ? -1 : v; }   // unset (0) keeps the default +1 side
   P.ik = ik;
 
   // footwork: planted foot positions (local) from the sim's stepping state
   function footLocal(f, which, s) {
     var FXs = FX, face = f.face;
     var planted = which === 1 ? f.fL : f.fR;
-    var x = (planted - f.x) / FXs * face, lift = 0;
+    var Db = defOfF(f), sc = (Db && Db.body && Db.body.sc) || 1;   // the skeleton is drawn scaled by sc: world offsets must be unscaled to stay planted
+    var x = (planted - f.x) / FXs * face / sc, lift = 0;
     if (f.stF === which) {
-      var sw = f.sw || 24, dL = f.x + face * sw * FXs, dR = f.x - face * (sw + 3) * FXs;
-      var tgt = (which === 1 ? dL : dR) + f.vx * 8;
+      var sw = f.sw || 24, dL = f.x + face * sw * FXs, dR = f.x - face * (sw + 3) * FXs, ld = f.vx * 8, lm = sw * FXs / 2;
+      var tgt = (which === 1 ? dL : dR) + (ld > lm ? lm : ld < -lm ? -lm : ld);
       var t = Math.min(1, (f.stT + 0.5) / 8);
       var e = t * t * (3 - 2 * t);
-      var from = (f.stA - f.x) / FXs * face, to = (tgt - f.x) / FXs * face;
+      var from = (f.stA - f.x) / FXs * face / sc, to = (tgt - f.x) / FXs * face / sc;
       x = from + (to - from) * e;
       lift = Math.sin(t * Math.PI) * 7;
     }
@@ -546,22 +594,27 @@
     J.HR = [p.px + pnx * hr, p.py + pny * hr - 3];
     // arms
     var o = {};
-    ik(J.SL[0], J.SL[1], J.N[0] + p.lh[0], J.N[1] + p.lh[1], L.ua * p.lr * p.lu, (L.fa + L.hand) * p.lr, p.le >= 0 ? 1 : -1, o);
+    ik(J.SL[0], J.SL[1], J.N[0] + p.lh[0], J.N[1] + p.lh[1], L.ua * p.lr * p.lu, (L.fa + L.hand) * p.lr, bend(p.le), o);
     J.EL = [o.ex, o.ey]; J.FL = [o.hx, o.hy];
-    ik(J.SR[0], J.SR[1], J.N[0] + p.rh[0], J.N[1] + p.rh[1], L.ua * p.rr * p.ru, (L.fa + L.hand) * p.rr, p.re >= 0 ? 1 : -1, o);
+    ik(J.SR[0], J.SR[1], J.N[0] + p.rh[0], J.N[1] + p.rh[1], L.ua * p.rr * p.ru, (L.fa + L.hand) * p.rr, bend(p.re), o);
     J.ER = [o.ex, o.ey]; J.FR = [o.hx, o.hy];
     // legs: planted (sim) or authored target, blended by weight
     var pl = footLocal(f, 1, s), pr = footLocal(f, 2, s);
     function footT(which) {
       var w = which === 1 ? p.lw : p.rw, tgt = which === 1 ? p.lf : p.rf, pf = which === 1 ? pl : pr, heel = which === 1 ? p.lp : p.rp;
-      var gy = L.ank + heel * 6 + pf[1];
-      var gx = pf[0] - heel * 3;
-      return [gx + (tgt[0] - gx) * w, gy + (tgt[1] - gy) * w, w];
+      // the heel lifts by pivoting about the ball of the foot (the ball stays planted; ankle rises and moves forward)
+      var th = -heel * 0.65, cth = Math.cos(th), sth = Math.sin(th);
+      var gx = pf[0] + 12.5 - (12.5 * cth + 6.6 * sth);
+      var gy = pf[1] + L.ank - 6.6 - 12.5 * sth + 6.6 * cth;
+      // a foot leaving (or reaching) the floor goes up before it travels (and travels before it comes down): no skating at contact
+      var wy = w >= 0.5 ? 1 : w * 2, wx = w * w * w;
+      if (tgt[1] < gy) wy = w;   // authored target below the planted height (kneel, crouch): plain blend
+      return [gx + (tgt[0] - gx) * wx, gy + (tgt[1] - gy) * wy, w];
     }
     var tl = footT(1), tr = footT(2);
-    ik(J.HL[0], J.HL[1], tl[0], tl[1], L.th, L.sh, p.lk >= 0 ? 1 : -1, o);
+    ik(J.HL[0], J.HL[1], tl[0], tl[1], L.th, L.sh, bend(p.lk), o);
     J.KL = [o.ex, o.ey]; J.AL = [o.hx, o.hy];
-    ik(J.HR[0], J.HR[1], tr[0], tr[1], L.th, L.sh, p.rk >= 0 ? 1 : -1, o);
+    ik(J.HR[0], J.HR[1], tr[0], tr[1], L.th, L.sh, bend(p.rk), o);
     J.KR = [o.ex, o.ey]; J.AR = [o.hx, o.hy];
     // foot angle: flat/heel-lifted when grounded, follows the shin (pointed) when free
     function footAng(K, A, w, heel, pt) {
@@ -572,8 +625,8 @@
         var fa = shin + Math.PI / 2 - pt * Math.PI / 2;
         // keep toes pointing forward-ish (local +x)
         if (Math.cos(fa) < -0.2) fa = shin - Math.PI / 2 + pt * Math.PI / 2;
-        var k = Math.min(1, Math.max(0, (A[1] - 10) / 14));
-        return flat + (fa - flat) * Math.max(k, w > 0.5 && A[1] > 12 ? 1 : k);
+        var k = Math.min(1, Math.max(0, (A[1] - L.ank - 6) / 14));   // the toe only points once the foot has cleared the floor (no ball swing at lift-off)
+        return flat + (fa - flat) * k;
       }
       return flat;
     }
@@ -586,8 +639,34 @@
       });
       J.a1 -= p.rot; J.a2 -= p.rot; J.a3 -= p.rot; J.fal += p.rot; J.far += p.rot;
     }
+    if (!(f && f.y > 0)) floorClamp(J, L, p);   // grounded bodies only (airborne poses are relative to a raised root)
     return J;
   };
+  // the floor is solid: limbs re-solve (same bone lengths) so no hand, elbow, knee or ankle goes below it
+  function floorClamp(J, L, p) {
+    var o = {}, an = (L.ank || 8) * 0.8;
+    function chain(R, M, E, l1, l2, sgn, minE) {
+      var r = J[R], e = J[E], m = J[M];
+      if (e[1] >= minE && m[1] >= -0.5) return;   // a knee or elbow resting on the floor is fine
+      var ty = Math.max(e[1], minE), tx = e[0];
+      ik(r[0], r[1], tx, ty, l1, l2, sgn, o);
+      for (var it = 0; it < 10 && o.ey < -0.5 && r[1] >= l1 * 0.5; it++) { ty += 3; ik(r[0], r[1], tx, ty, l1, l2, sgn, o); }   // lift the end until the middle joint clears the floor
+      if (o.ey < -0.5 && r[1] < l1 * 0.5) {   // the root itself is down at the floor (lying): lay the limb along the floor
+        var ln = l1 + l2 - 0.1, dx = tx - r[0] >= 0 ? 1 : -1, ry = Math.max(r[1], 2);
+        o.ex = r[0] + dx * l1; o.ey = ry; o.hx = r[0] + dx * ln; o.hy = ry;
+      }
+      J[M] = [o.ex, o.ey]; J[E] = [o.hx, o.hy];
+    }
+    // lowest point of the foot outline (heel / ball, as render.js draws it) for an ankle at A with foot angle fa
+    function soleDrop(fa) { var c = Math.cos(fa), sn = Math.sin(fa); return Math.min(-6 * sn + -6.8 * c, 12.5 * sn + -6.6 * c); }
+    chain('SL', 'EL', 'FL', L.ua * p.lr * p.lu, (L.fa + L.hand) * p.lr, bend(p.le), 3);
+    chain('SR', 'ER', 'FR', L.ua * p.rr * p.ru, (L.fa + L.hand) * p.rr, bend(p.re), 3);
+    chain('HL', 'KL', 'AL', L.th, L.sh, bend(p.lk), an);
+    chain('HR', 'KR', 'AR', L.th, L.sh, bend(p.rk), an);
+    var nL = -soleDrop(J.fal) + 0.3, nR = -soleDrop(J.far) + 0.3;
+    if (J.AL[1] < nL) chain('HL', 'KL', 'AL', L.th, L.sh, bend(p.lk), nL);
+    if (J.AR[1] < nR) chain('HR', 'KR', 'AR', L.th, L.sh, bend(p.rk), nR);
+  }
 
   P.keyName = keyName;
 })();

@@ -1,4 +1,5 @@
-/* Umbra UI: screens, HUD, round cards, touch controls, online flows, results. */
+/* Umbra UI: screens (home, versus select, arena select, move list, settings, how to play, pause, results),
+   HUD, round cards, touch controls, online flows. The Eclipse setup card, letterbox and stamp are drawn by the renderer. */
 (function () {
   'use strict';
   var MMA = window.MMA = window.MMA || {};
@@ -6,64 +7,143 @@
   var SIM = MMA.sim, PH = SIM.PHASE;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var SWATCH = ['#ff5a2c', '#ffb020', '#ff3d7f', '#9dff4a', '#b77bff', '#f2f2f2'];
   var CPU_NAMES = [['Rook', 'Pip', 'Moth'], ['Vesper', 'Kade', 'Halloran'], ['Saint Ivo', 'Mamba', 'Draven']];
+  var LEVELS = ['Easy', 'Normal', 'Hard'];
+  var P1COL = { rim: '#ff7a45', glove: '#ff5a2c', band: '#ff6a3a' };
+  // backlight wash per home arena (rgb)
+  var WASH = { peak: '110,160,255', monastery: '255,168,82', alley: '255,70,170', crossing: '255,122,56', pub: '255,178,104', cellar: '255,214,150' };
 
-  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
-  U.name = function () { var n = (store('arcade.name') || '').trim(); return n || 'Fighter'; };
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  U.name = function () { var n = (store('arcade.name') || '').trim(); return n || 'Player'; };
   U.level = function () { var l = +(store('mma.level') || 1); return l >= 0 && l <= 2 ? l : 1; };
   U.cpuName = function (lv) { var a = CPU_NAMES[lv] || CPU_NAMES[1]; return a[(Math.random() * a.length) | 0]; };
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function click() { if (MMA.audio) { MMA.audio.unlock(); MMA.audio.sfx('click'); } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function sfx(n, o) { if (MMA.audio) { MMA.audio.unlock(); MMA.audio.sfx(n, o); } }
+  function click() { sfx('click'); }
+  function icon(id) { return '<svg><use href="#i-' + id + '"/></svg>'; }
+  function hexRgb(h) { var n = parseInt(String(h || '#ffffff').slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
+  function lighten(hex, a) {
+    var n = parseInt(String(hex || '#ffffff').slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return 'rgb(' + Math.round(r + (255 - r) * a) + ',' + Math.round(g + (255 - g) * a) + ',' + Math.round(b + (255 - b) * a) + ')';
+  }
+  function roster() { return MMA.chars ? MMA.chars.list() : []; }
+  function defAt(i) { return MMA.chars && i != null && i >= 0 ? MMA.chars.get(i) : null; }
+  function arenaList() { return MMA.arenas || []; }
+  function arenaName(id) { var A = arenaList(); for (var i = 0; i < A.length; i++) if (A[i].id === id) return A[i].name; return id || ''; }
+  function charCol(D) { return D && D.color || '#e8e0d8'; }
+  function colrOf(D) { var c = charCol(D); return { rim: lighten(c, 0.25), glove: c, band: c }; }
+  function reduceMotion() { return store('mma.reduceMotion') === '1'; }
 
-  var cur = null, stack = [];
+  /* ================= screens =================
+     Non-modal screens (home, select) are the base; modals stack on top of the base (or of the fight). */
+  var stack = [], cur = null, base = null;
+  function isModal(id) { var e = document.getElementById(id); return !!(e && e.classList.contains('modal')); }
+  function paint() {
+    cur = stack.length ? stack[stack.length - 1] : null;
+    base = null; for (var i = stack.length - 1; i >= 0; i--) if (!isModal(stack[i])) { base = stack[i]; break; }
+    $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === cur || s.id === base); s.classList.toggle('under', s.id === base && s.id !== cur); });
+    var b = document.body.classList;
+    b.toggle('home-bg', base === 'home');
+    b.toggle('own-bg', base === 'select');
+    layoutHome();
+  }
   U.show = function (id) {
-    $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === id); });
-    if (id === 'home' || !id) stack = [];
-    if (id) stack.push(id);
-    cur = id;
+    if (!id) stack = [];
+    else if (isModal(id)) { if (stack[stack.length - 1] !== id) stack.push(id); }
+    else stack = [id];
+    paint();
     if (id === 'home') refreshHome();
+    if (id === 'settings') refreshSettings();
+    if (id === 'pause') U.syncPause();
+    if (id) setTimeout(function () { focusFirst(id); }, 30);
   };
   U.current = function () { return cur; };
   U.back = function () {
     stack.pop();
-    var prev = stack[stack.length - 1];
-    if (prev) { $$('.screen').forEach(function (s) { s.classList.toggle('on', s.id === prev); }); cur = prev; }
-    else U.show(MMA.game && MMA.game.inFight() ? null : 'home');
+    if (stack.length) { paint(); focusFirst(cur); return; }
+    var G = MMA.game;
+    if (G && G.inFight()) { if (G.paused) G.resume(); else U.show(null); }
+    else U.show('home');
   };
+  function focusFirst(id) {
+    var s = document.getElementById(id); if (!s || !U._kbd) return;
+    var f = s.querySelector('[data-focus]') || s.querySelector('.btn.primary:not([hidden]):not([disabled]), button:not([hidden]):not([disabled])');
+    if (f && f.offsetParent) f.focus({ preventScroll: true });
+  }
   U.toast = function (msg, ms) {
     var t = $('#toast'); t.textContent = msg; t.classList.add('on');
     clearTimeout(U._tt); U._tt = setTimeout(function () { t.classList.remove('on'); }, ms || 2600);
   };
   var flashT = null;
   U.flash = function (txt) {
-    var f = $('#flash'); f.textContent = txt; f.classList.add('on');
+    if (txt === 'ECLIPSE') return;   // the renderer stamps the Eclipse itself
+    var f = $('#flash'); f.textContent = txt; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     clearTimeout(flashT); flashT = setTimeout(function () { f.classList.remove('on'); }, 900);
   };
 
-  /* ---------- home ---------- */
+  /* ================= home ================= */
   function refreshHome() {
-    $('#nameLbl').textContent = U.name();
+    var inp = $('#homeName'); if (document.activeElement !== inp) inp.value = (store('arcade.name') || '').trim();
     var lv = U.level();
-    $$('#lvl button').forEach(function (b) { b.classList.toggle('on', +b.dataset.lv === lv); });
-    var col = store('mma.color') || SWATCH[0];
-    $$('#swatches button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === col); });
-    document.body.classList.toggle('muted', MMA.audio && MMA.audio.isMuted());
+    $$('#lvl button').forEach(function (b) { var on = +b.dataset.lv === lv; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    document.body.classList.toggle('muted', !!(MMA.audio && MMA.audio.isMuted()));
+    homeCaption(true);
   }
-  U.applyColor = function () {
-    var col = store('mma.color') || SWATCH[0];
-    MMA.renderer.colors[0] = { rim: shade(col, 0.15), glove: col, band: col };
-  };
-  function shade(hex, a) {
-    var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-    r = Math.round(r + (255 - r) * a); g = Math.round(g + (255 - g) * a); b = Math.round(b + (255 - b) * a);
-    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  function saveName(v) {
+    v = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 14);
+    store('arcade.name', v || null);
+    $('#homeName').value = v; var sn = $('#setName'); if (sn) sn.value = v;
+  }
+  // P1 keeps the warm rim, P2 the cool one, so overlapping bodies stay readable in a fight
+  U.applyColor = function () { if (MMA.renderer) MMA.renderer.colors[0] = { rim: P1COL.rim, glove: P1COL.glove, band: P1COL.band }; };
+  function tall() { return innerHeight > innerWidth * 1.1; }   // same rule the fight camera uses for its portrait framing
+  // slide the attract-mode canvas so the two fighters stand clear of the menu
+  function layoutHome() {
+    var cv = $('#cv');
+    document.body.classList.toggle('tall', tall());
+    if (base !== 'home') { cv.style.transform = ''; return; }
+    var col = $('.home-col'), W = innerWidth, H = innerHeight;
+    if (!col || !col.offsetWidth) return;
+    if (tall()) {
+      var br = $('.brand').getBoundingClientRect(), mn = $('.menu').getBoundingClientRect();
+      var target = (br.bottom + mn.top) / 2, fighters = H * 0.46;
+      var dy = Math.max(-H * 0.2, Math.min(H * 0.1, target - fighters));
+      cv.style.transform = 'translate3d(0,' + Math.round(dy) + 'px,0)';
+    } else {
+      var r = col.getBoundingClientRect(), dx = Math.round(Math.min(W * 0.3, r.right / 2));
+      cv.style.transform = 'translate3d(' + dx + 'px,0,0)';
+      $('#home').style.setProperty('--bgx', dx + 'px');
+    }
+  }
+  var rot = { t: 0, fade: -1, key: '' };
+  function homeCaption(force) {
+    var G = MMA.game, s = G && G.state; if (!s || G.mode !== 'demo') return;
+    var A = arenaList(), n = A.length || 1, ai = ((s.arena | 0) % n + n) % n;
+    var a = defAt(s.p[0].ch), b = defAt(s.p[1].ch);
+    var key = ai + '|' + s.p[0].ch + '|' + s.p[1].ch;
+    if (!force && key === rot.key) return; rot.key = key;
+    $('#nowArena').textContent = A[ai] ? A[ai].name : '';
+    $('#nowFight').textContent = a && b ? a.name + '  vs  ' + b.name : '';
+  }
+  function homeTick(dt) {
+    var G = MMA.game; if (!G || G.mode !== 'demo' || !G.state) return;
+    rot.t += dt;
+    if (rot.fade < 0 && rot.t > 14) { rot.fade = 0; $('#veil').classList.add('on'); }
+    if (rot.fade >= 0) {
+      rot.fade += dt;
+      if (rot.fade > 0.5 && rot.fade - dt <= 0.5) {   // UI_REQUESTS.md #2
+        var n = arenaList().length || 1; G.state.arena = ((G.state.arena | 0) + 1) % n;
+        $('#veil').classList.remove('on');
+      }
+      if (rot.fade > 1) { rot.fade = -1; rot.t = 0; }
+    }
+    homeCaption(false);
   }
 
-  /* ---------- online ---------- */
+  /* ================= online ================= */
   function net() { return MMA.net && typeof MMA.net.quick === 'function' ? MMA.net : null; }
   var netInit = false;
-  function ensureNet() {
+  function ensureNet(arena) {
     var N = net(); if (!N) return null;
     if (!netInit) {
       netInit = true;
@@ -77,40 +157,43 @@
       N.on('desync', function (d) { console.warn('desync', d); });
       N.on('rematchRequest', function () { var b = $('#results [data-act=rematch] span'); if (b) b.textContent = 'Accept rematch'; U.toast('Opponent wants a rematch'); });
     }
-    try { N.simOpts = { rounds: 3, arena: MMA.arenas && MMA.arenas.length ? (Math.random() * MMA.arenas.length) | 0 : (Math.random() * 3) | 0 }; } catch (e) {}
+    var o = { rounds: 3 };
+    if (typeof arena === 'number') o.arena = arena;   // otherwise the host's arenaPick chooses one of the two home arenas
+    try { N.simOpts = o; } catch (e) {}
     return N;
   }
-  function onlineBody(html, title) { $('#onTitle').textContent = title || 'Online'; $('#onBody').innerHTML = html; U.show('online'); }
+  function onlineBody(html, title) { $('#onTitle').textContent = title || 'Online'; $('#onBody').innerHTML = html; if (cur !== 'online') U.show('online'); }
   function searching(msg) { onlineBody('<div class="spinner"></div><p class="on-msg" id="onStatus">' + esc(msg) + '</p><div class="actions"><button class="btn" data-act="cancelOnline">Cancel</button></div>'); }
   function onlineFail(err) {
     var m = (err && (err.message || err)) || 'Something went wrong';
     onlineBody('<p class="on-msg">' + esc(m) + '</p><div class="actions"><button class="btn" data-act="cancelOnline">Back</button></div>');
   }
-  function comingSoon() { U.toast('Online coming soon'); }
-  U.quick = function () {
-    var N = ensureNet(); if (!N) return comingSoon();
+  function comingSoon() { U.toast('Online play is not available right now'); }
+  U.quick = function (arena) {
+    var N = ensureNet(arena); if (!N) return comingSoon();
     searching('Searching for an opponent…');
     N.quick().then(function (m) { MMA.game.startOnline(m); }, function (e) { if (cur === 'online') onlineFail(e); });
   };
-  U.create = function () {
-    var N = ensureNet(); if (!N) return comingSoon();
+  U.create = function (arena) {
+    var N = ensureNet(arena); if (!N) return comingSoon();
     searching('Creating room…');
     N.create().then(function (r) {
       var url = N.roomUrl ? N.roomUrl(r.code) : location.origin + location.pathname + '?room=' + r.code;
       onlineBody('<p class="on-msg">Share this code with your opponent</p><div class="code">' + esc(r.code) + '</div>' +
-        '<div class="share"><input readonly value="' + esc(url) + '" id="shareUrl"><button class="btn" data-act="copyLink"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><span>Copy</span></button></div>' +
+        '<div class="share"><input readonly value="' + esc(url) + '" id="shareUrl" aria-label="Room link"><button class="btn" data-act="copyLink">' + icon('copy') + '<span>Copy</span></button></div>' +
         '<div class="spinner"></div><p class="on-msg" id="onStatus">Waiting for opponent…</p>', 'Room ' + r.code);
       r.match.then(function (m) { MMA.game.startOnline(m); }, function (e) { if (cur === 'online') onlineFail(e); });
     }, function (e) { if (cur === 'online') onlineFail(e); });
   };
-  U.joinPrompt = function () {
+  U.joinPrompt = function (arena) {
     if (!net()) return comingSoon();
-    onlineBody('<p class="on-msg">Enter the 4-6 letter room code</p><input class="codein" id="codeIn" maxlength="6" autocomplete="off" spellcheck="false">' +
+    U._joinArena = arena;
+    onlineBody('<p class="on-msg">Enter the room code</p><input class="codein" id="codeIn" maxlength="6" autocomplete="off" spellcheck="false" aria-label="Room code">' +
       '<div class="actions"><button class="btn" data-act="cancelOnline">Cancel</button><button class="btn primary" data-act="joinGo">Join</button></div>', 'Join room');
     setTimeout(function () { var i = $('#codeIn'); if (i) i.focus(); }, 50);
   };
-  U.join = function (code) {
-    var N = ensureNet(); if (!N) return comingSoon();
+  U.join = function (code, arena) {
+    var N = ensureNet(arena != null ? arena : U._joinArena); if (!N) return comingSoon();
     code = String(code || '').trim().toUpperCase();
     if (!code) return;
     searching('Joining room ' + code + '…');
@@ -118,34 +201,41 @@
   };
   U.cancelOnline = function () { var N = net(); if (N) try { N.leave(); } catch (e) {} U.show('home'); };
 
-  /* ---------- touch controls ---------- */
-  var ICON = {
+  /* ================= touch controls ================= */
+  var TICON = {
     p: '<svg viewBox="0 0 24 24"><path d="M7 11V7a2 2 0 0 1 4 0v3M11 10V6a2 2 0 0 1 4 0v4M15 10V7a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a6 6 0 0 1-6-6v-2a2 2 0 0 1 4 0"/></svg>',
     k: '<svg viewBox="0 0 24 24"><path d="M9 3l1 8-4 6h8l6 2v-3l-5-3-2-10"/></svg>',
     g: '<svg viewBox="0 0 24 24"><path d="M6 12V8a2 2 0 0 1 4 0v3M10 11V6a2 2 0 0 1 4 0v5M14 11V7a2 2 0 0 1 4 0v7a6 6 0 0 1-6 6h-1c-3 0-4-2-6-5l-1-2a1.6 1.6 0 0 1 2.6-1.8L8 13"/></svg>',
-    b: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>'
+    b: '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
+    s: '<svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.6L21 9.3l-5 4.4 1.5 6.8L12 17l-5.5 3.5L8 13.7 3 9.3l6.4-.7z"/></svg>'
   };
   function cluster(pl) {
-    return '<div class="cluster c' + pl + '"><div class="pad" data-pad data-player="' + pl + '"><div class="base"><div class="knob"></div></div></div>' +
+    return '<div class="cluster c' + pl + '"><div class="pad" data-pad data-player="' + pl + '"><div class="base"><i class="ch u"></i><i class="ch d"></i><i class="ch l"></i><i class="ch r"></i><div class="knob"></div></div></div>' +
       '<div class="btns">' +
-      '<div class="tb p" data-btn="16" data-player="' + pl + '">' + ICON.p + '<small>Punch</small></div>' +
-      '<div class="tb k" data-btn="32" data-player="' + pl + '">' + ICON.k + '<small>Kick</small></div>' +
-      '<div class="tb g" data-btn="64" data-player="' + pl + '">' + ICON.g + '<small>Grab</small></div>' +
-      '<div class="tb b" data-btn="128" data-player="' + pl + '">' + ICON.b + '<small>Block</small></div>' +
-      '<div class="tb s" data-sp="1" data-player="' + pl + '"><b>SP</b></div></div></div>';
+      '<div class="tb p" data-btn="16" data-player="' + pl + '">' + TICON.p + '<small>P</small></div>' +
+      '<div class="tb k" data-btn="32" data-player="' + pl + '">' + TICON.k + '<small>K</small></div>' +
+      '<div class="tb g" data-btn="64" data-player="' + pl + '">' + TICON.g + '<small>G</small></div>' +
+      '<div class="tb b" data-btn="128" data-player="' + pl + '">' + TICON.b + '<small>B</small></div>' +
+      '<div class="tb s" data-sp="1" data-player="' + pl + '" aria-label="Special">' + TICON.s + '<small>SP</small></div></div></div>';
   }
   U.isTouch = function () { return U._touch || (window.matchMedia && matchMedia('(pointer: coarse)').matches); };
   U.touchControls = function (mode) {
     var t = $('#touch');
     var show = U.isTouch() && (mode === 'cpu' || mode === 'local' || mode === 'online' || mode === 'train');
     t.hidden = !show;
+    applyTouchPrefs();
     if (!show) return;
     var two = mode === 'local';
     t.classList.toggle('two', two);
     t.innerHTML = cluster(0) + (two ? cluster(1) : '');
   };
+  function applyTouchPrefs() {
+    var t = $('#touch');
+    t.style.setProperty('--tsz', store('mma.touchSize') || '1');
+    t.style.setProperty('--topa', ((+(store('mma.touchOpacity') || 80)) / 100).toFixed(2));
+  }
 
-  /* ---------- HUD ---------- */
+  /* ================= HUD ================= */
   var hudCache = {};
   function setW(el, key, v) { if (hudCache[key] === v) return; hudCache[key] = v; el.style.transform = 'scaleX(' + v + ')'; }
   function setT(el, key, v) { if (hudCache[key] === v) return; hudCache[key] = v; el.textContent = v; }
@@ -153,25 +243,31 @@
     hudCache = {};
     var h = $('#hud');
     h.hidden = false;
+    var s = MMA.game && MMA.game.state;
     $$('.side', h).forEach(function (sd, i) {
       $('.name', sd).textContent = info.names[i];
       sd.classList.toggle('isyou', info.you === i);
+      sd.style.setProperty('--acc', charCol(s ? defAt(s.p[i].ch) : null));
     });
     h.classList.toggle('online', !!info.online);
     $('#pauseBtn').hidden = false;
+    $('#trainMoves').hidden = !(MMA.game && MMA.game.mode === 'train');
+    $('#trainEcl').hidden = !(MMA.game && MMA.game.mode === 'train' && typeof MMA.game.practiceEclipse === 'function');
     var rd = $('.rdots', h); rd.innerHTML = '';
     for (var i = 0; i < (info.rounds || 3); i++) rd.appendChild(document.createElement('span'));
   };
-  U.hideHud = function () { $('#meters').hidden = true; $('#inputs').hidden = true; $('#hud').hidden = true; $('#card').classList.remove('on'); $('#tape').hidden = true; $('#touch').hidden = true; $('#rotate').hidden = true; };
+  U.syncPause = function () { var G = MMA.game, b = $('#pEcl'); if (b) b.hidden = !(G && G.mode === 'train' && typeof G.practiceEclipse === 'function'); var r = $('#pause [data-act=restart]'); if (r) r.hidden = G && G.mode === 'online'; };
+  U.hideHud = function () { $('#meters').hidden = true; $('#inputs').hidden = true; $('#hud').hidden = true; $('#card').className = ''; card.k = ''; $('#tape').hidden = true; $('#touch').hidden = true; $('#rotate').hidden = true; };
   function fmt(frames) { var s = Math.ceil(frames / 60); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   U.fmt = fmt;
 
   var card = { k: '' };
-  function setCard(txt, sub, cls) {
-    var key = txt + '|' + sub + '|' + cls;
+  function setCard(txt, sub, cls, acc) {
+    var key = txt + '|' + sub + '|' + cls + '|' + acc;
     if (card.k === key) return; card.k = key;
     var c = $('#card');
     c.className = txt ? 'on ' + (cls || '') : '';
+    if (acc) c.style.setProperty('--acc', acc); else c.style.removeProperty('--acc');
     $('span', c).textContent = txt; $('small', c).textContent = sub || '';
   }
   U.hud = function (s, info) {
@@ -188,8 +284,8 @@
       if (hudCache['kd' + i] !== f.kd) { hudCache['kd' + i] = f.kd; $('.kds', sd).innerHTML = new Array(f.kd + 1).join('<span></span>'); }
     }
     var tm = s.ph === PH.INTRO ? s.roundTime : s.tm;
-    setT($('.timer', h), 'tm', fmt(tm));
-    var lowT = s.ph === PH.FIGHT && s.tm < 600;
+    setT($('.timer', h), 'tm', s.train ? '∞' : fmt(tm));
+    var lowT = s.ph === PH.FIGHT && s.tm < 600 && !s.train;
     if (hudCache.lowT !== lowT) { hudCache.lowT = lowT; $('.timer', h).classList.toggle('low', lowT); }
     var dk = s.round + ':' + s.cards.length;
     if (hudCache.dots !== dk) {
@@ -204,53 +300,72 @@
       var w = !!info.waiting;
       if (hudCache.wait !== w) { hudCache.wait = w; $('.net', h).classList.toggle('wait', w); }
     }
-    // cards
-    var il = SIM.introLen(s), names = (info && info.names) || s.names;
+    // cards (the winner's accent colour on the stoppage cards)
+    var names = (info && info.names) || s.names;
     var tape = s.ph === PH.INTRO && s.round === 1 && s.phT < 135;
     if (hudCache.tape !== tape) { hudCache.tape = tape; $('#tape').hidden = !tape; }
+    var wAcc = s.winner >= 0 ? charCol(defAt(s.p[s.winner].ch)) : '';
     if (s.ph === PH.INTRO) {
       if (tape) setCard('', '');
-      else setCard(s.round === s.rounds ? 'FINAL ROUND' : 'ROUND ' + s.round, s.round === s.rounds ? '' : 'of ' + s.rounds);
+      else setCard(s.round === s.rounds ? 'FINAL ROUND' : 'ROUND ' + s.round, s.round === s.rounds ? '' : 'of ' + s.rounds, 'round');
     } else if (s.ph === PH.FIGHT) {
-      if (s.roundTime - s.tm < 45) setCard('FIGHT', '', 'go'); else setCard('', '');
+      if (s.roundTime - s.tm < 45 && !s.train) setCard('FIGHT', '', 'go'); else setCard('', '');
     } else if (s.ph === PH.ROUNDEND) {
-      setCard(s.phT < 70 ? 'TIME' : 'END OF ROUND ' + s.round, '');
+      setCard(s.phT < 70 ? 'TIME' : 'END OF ROUND ' + s.round, '', 'round');
+    } else if ((s.ph === PH.KO || s.ph === PH.END) && s.ecl && s.ecl !== 3) {
+      setCard('', '');   // Eclipse / Mercy: the renderer draws the setup card, cinematic and stamp
     } else if (s.ph === PH.KO) {
-      setCard(s.method === 2 ? 'TKO' : 'KO', s.phT > 40 ? names[s.winner] + ' wins' : '', 'big');
+      setCard(s.method === 2 ? 'TKO' : 'KO', s.phT > 40 && s.winner >= 0 ? names[s.winner] + ' wins' : '', 'big', wAcc);
     } else if (s.ph === PH.END) {
-      if (s.method === 3) setCard('DECISION', names[s.winner] + ' wins');
-      else if (s.method === 5) setCard('DRAW', '');
-      else if (s.method === 4) setCard('WIN', 'by forfeit');
-      else setCard(s.method === 2 ? 'TKO' : 'KO', names[s.winner] + ' wins', 'big');
+      if (s.method === 3) setCard('DECISION', names[s.winner] + ' wins', 'dec', wAcc);
+      else if (s.method === 5) setCard('DRAW', '', 'dec');
+      else if (s.method === 4) setCard('WIN', 'by forfeit', 'dec', wAcc);
+      else setCard(s.method === 2 ? 'TKO' : 'KO', s.winner >= 0 ? names[s.winner] + ' wins' : '', 'big', wAcc);
     }
   };
   U.tape = function (names, lv) {
-    var s = MMA.game && MMA.game.state, d = s ? [MMA.chars.get(s.p[0].ch), MMA.chars.get(s.p[1].ch)] : [null, null];
+    var s = MMA.game && MMA.game.state, d = s ? [defAt(s.p[0].ch), defAt(s.p[1].ch)] : [null, null];
     function v(i, fn, fb) { return d[i] ? esc(fn(d[i])) : fb; }
-    var rows = [['Fighter', v(0, function (x) { return x.name; }, '-'), v(1, function (x) { return x.name; }, '-')],
-      ['Style', v(0, function (x) { return x.style || ''; }, ''), v(1, function (x) { return x.style || ''; }, '')],
-      ['Weapon', v(0, function (x) { return x.weapon ? x.weapon.name || x.weapon.kind : 'Unarmed'; }, ''), v(1, function (x) { return x.weapon ? x.weapon.name || x.weapon.kind : 'Unarmed'; }, '')],
-      ['Weight', v(0, function (x) { return ((x.physics && x.physics.mass) || 85) + ' kg'; }, ''), v(1, function (x) { return ((x.physics && x.physics.mass) || 85) + ' kg'; }, '')],
-      ['Trait', v(0, function (x) { return x.trait ? x.trait.name : ''; }, ''), v(1, function (x) { return x.trait ? x.trait.name : ''; }, '')]];
-    var html = '<div class="tt">Tale of the tape</div><table><tr class="names"><td>' + esc(names[0]) + '</td><td class="k">vs</td><td>' + esc(names[1]) + '</td></tr>';
+    function wpn(x) { return x.weapon ? x.weapon.name || x.weapon.kind : 'Unarmed'; }
+    function kg(x) { return ((x.physics && x.physics.mass) || 85) + ' kg'; }
+    function tr(x) { return x.trait ? x.trait.name : ''; }
+    function sty(x) { return x.style || ''; }
+    var rows = [['Style', v(0, sty, ''), v(1, sty, '')], ['Weapon', v(0, wpn, ''), v(1, wpn, '')], ['Weight', v(0, kg, ''), v(1, kg, '')], ['Trait', v(0, tr, ''), v(1, tr, '')]];
+    var html = '<div class="tt">Tale of the tape</div><table><tr class="names"><td style="color:' + charCol(d[0]) + '">' + esc(names[0]) + '</td><td class="k">vs</td><td style="color:' + charCol(d[1]) + '">' + esc(names[1]) + '</td></tr>';
     rows.forEach(function (r) { html += '<tr><td>' + r[1] + '</td><td class="k">' + r[0] + '</td><td>' + r[2] + '</td></tr>'; });
     $('#tape').innerHTML = html + '</table>';
   };
 
-  /* ---------- results ---------- */
+  /* ================= results ================= */
+  var res = { w: -1, ch: [0, 0], t: 0 };
+  function playerLabels(info) {
+    var m = MMA.game.mode;
+    if (m === 'cpu') return [U.name(), 'CPU · ' + (LEVELS[info.lv] || 'Normal')];
+    if (m === 'local') return ['Player 1', 'Player 2'];
+    if (m === 'online') return info.you === 0 ? [U.name(), 'Opponent'] : ['Opponent', U.name()];
+    if (m === 'train') return [U.name(), 'Dummy'];
+    return ['CPU', 'CPU'];
+  }
   U.results = function (s, info) {
-    var names = info.names, w = s.winner, SI = SIM.STAT;
+    var names = info.names, w = s.winner, SI = SIM.STAT, lab = playerLabels(info);
     var who = s.method === 5 || w < 0 ? 'Draw' : (info.you === w ? 'You win' : info.you === 1 - w && info.you >= 0 ? 'You lose' : names[w] + ' wins');
+    var Dw = w >= 0 ? defAt(s.p[w].ch) : null;
     $('.res-who').textContent = who;
-    $('.res-who').style.color = w < 0 ? '#fff' : w === 0 ? '#ff8a5c' : '#6fe2ff';
-    var how = (w >= 0 ? names[w] + ' by ' : '') + (['', 'KO', 'TKO', 'decision', 'forfeit', 'draw'][s.method] || '') + ' · Round ' + s.endRound + ' · ' + fmt(s.endTime);
-    $('.res-how').textContent = how;
-    var a = s.p[0].st, b = s.p[1].st;
+    $('#results .panel').style.setProperty('--acc', w >= 0 ? charCol(Dw) : '#ffffff');
+    $('.res-sub').textContent = w >= 0 ? lab[w] + ' as ' + names[w] : '';
+    var how = ['', 'KO', 'TKO', 'Decision', 'Forfeit', 'Draw'][s.method] || '';
+    if (s.ecl === 4) how = 'Eclipse: ' + (Dw && Dw.finisher ? Dw.finisher.name : '');
+    else if (s.ecl === 6) how = 'Mercy';
+    $('.res-how').textContent = (s.method === 5 ? '' : 'by ' + how + ' · ') + 'Round ' + s.endRound + ' · ' + fmt(s.endTime);
+    var a = s.p[0].st, b = s.p[1].st, D0 = defAt(s.p[0].ch), D1 = defAt(s.p[1].ch);
     function acc(x) { return x[SI.thrown] ? Math.round(100 * x[SI.landed] / x[SI.thrown]) + '%' : '-'; }
     function ctl(x) { return fmt(x[SI.ctrl]); }
-    var rows = [[esc(names[0]), '', esc(names[1])], [a[SI.landed] + '/' + a[SI.thrown], 'Strikes landed', b[SI.landed] + '/' + b[SI.thrown]], [acc(a), 'Accuracy', acc(b)],
+    var rows = [[a[SI.landed] + '/' + a[SI.thrown], 'Strikes landed', b[SI.landed] + '/' + b[SI.thrown]], [acc(a), 'Accuracy', acc(b)],
       [a[SI.sig], 'Significant', b[SI.sig]], [a[SI.td] + '/' + a[SI.tdAtt], 'Takedowns', b[SI.td] + '/' + b[SI.tdAtt]], [a[SI.kd], 'Knockdowns', b[SI.kd]], [ctl(a), 'Control', ctl(b)]];
-    $('.stats').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="k">' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('');
+    if (SI.eclipse != null) rows.push([a[SI.eclipse] | 0, 'Eclipses', b[SI.eclipse] | 0]);
+    if (SI.mercy != null && ((a[SI.mercy] | 0) + (b[SI.mercy] | 0)) > 0) rows.push([a[SI.mercy] | 0, 'Mercy bows', b[SI.mercy] | 0]);
+    var head = '<tr class="hd"><th style="color:' + charCol(D0) + '">' + esc(names[0]) + '<small>' + esc(lab[0]) + '</small></th><th></th><th style="color:' + charCol(D1) + '">' + esc(names[1]) + '<small>' + esc(lab[1]) + '</small></th></tr>';
+    $('.stats').innerHTML = head + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="k">' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('');
     var cards = '';
     if (s.method === 3 || s.method === 5) {
       var t = [0, 0]; s.cards.forEach(function (c) { t[0] += c[0]; t[1] += c[1]; });
@@ -258,193 +373,578 @@
     }
     $('.res-cards').textContent = cards;
     var rb = $('#results [data-act=rematch] span'); if (rb) rb.textContent = 'Rematch';
+    res.w = w; res.ch = [s.p[0].ch, s.p[1].ch]; res.t = 0;
+    $('#resCv').hidden = !Dw;
     U.show('results');
   };
+  function drawResults(dt) {
+    res.t += dt * 60;
+    var cv = $('#resCv'); if (cv.hidden) return;
+    var c = fitCanvas(cv); if (!c) return;
+    var w = c.w, h = c.h, x = c.x;
+    x.clearRect(0, 0, w, h);
+    var D = defAt(res.ch[res.w]); if (!D) return;
+    var rgb = hexRgb(charCol(D));
+    var g = x.createRadialGradient(w / 2, h * 0.55, 4, w / 2, h * 0.55, h * 0.7);
+    g.addColorStop(0, 'rgba(' + rgb + ',0.55)'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+    var M = SIM.M, len = (SIM.MOVES[M.WIN] && SIM.MOVES[M.WIN].len) || 90;
+    drawF(x, fakeF(res.ch[res.w], 1, M.WIN, Math.min(res.t, len - 1), 0), res.t, w / 2, h * 0.96, h * 0.84 / 200, colrOf(D), -1);
+  }
 
-  /* ---------- notation + move lists ---------- */
+  /* ================= notation + move lists ================= */
   var ARW = { F: '&rarr;', B: '&larr;', U: '&uarr;', D: '&darr;', DF: '&#8600;', FD: '&#8600;', DB: '&#8601;', BD: '&#8601;', UF: '&#8599;', FU: '&#8599;', UB: '&#8598;', BU: '&#8598;' };
+  var ARLBL = { F: 'forward', B: 'back', U: 'up', D: 'down', DF: 'down-forward', FD: 'down-forward', DB: 'down-back', BD: 'down-back', UF: 'up-forward', FU: 'up-forward', UB: 'up-back', BU: 'up-back' };
+  var BTNLBL = { P: 'punch', K: 'kick', G: 'grab', B: 'block' };
   U.notation = function (str) {
-    var t = String(str || '').replace(/\s/g, '').toUpperCase(), out = [];
-    if (t === 'G+K') return '<span class="nt"><span class="bt G">G</span><span class="pl">+</span><span class="bt K">K</span></span>';
+    var t = String(str || '').replace(/\s/g, '').toUpperCase(), out = [], lbl = [];
+    if (/^[PKGB](\+[PKGB])+$/.test(t)) {
+      t.split('+').forEach(function (b, i) { if (i) out.push('<span class="pl">+</span>'); out.push('<span class="bt ' + b + '">' + b + '</span>'); lbl.push(BTNLBL[b]); });
+      return '<span class="nt" role="img" aria-label="' + lbl.join(' and ') + ' together">' + out.join('') + '</span>';
+    }
     var plus = t.lastIndexOf('+'), head = plus >= 0 ? t.slice(0, plus) : '', btn = plus >= 0 ? t.slice(plus + 1) : t;
-    if (head) head.split(',').forEach(function (k) { out.push('<span class="ar">' + (ARW[k] || esc(k)) + '</span>'); });
-    if (/^[PKGB]$/.test(btn)) { if (out.length) out.push('<span class="pl">+</span>'); out.push('<span class="bt ' + btn + '">' + btn + '</span>'); }
-    return '<span class="nt">' + out.join('') + '</span>';
+    if (!/^[PKGB]$/.test(btn)) { head = t; btn = ''; }
+    if (head) head.split(',').forEach(function (k, i) { if (i) out.push('<span class="pl">,</span>'); out.push('<span class="ar">' + (ARW[k] || esc(k)) + '</span>'); lbl.push(ARLBL[k] || k); });
+    if (btn) { if (out.length) out.push('<span class="pl">+</span>'); out.push('<span class="bt ' + btn + '">' + btn + '</span>'); lbl.push(BTNLBL[btn]); }
+    return '<span class="nt" role="img" aria-label="' + esc(lbl.join(', ')) + '">' + out.join('') + '</span>';
   };
-  function combNotation(inp) { return String(inp).split(',').map(function (x) { return U.notation(x); }).join('<span class="pl"> , </span>'); }
+  function combNotation(inp) { return String(inp).split(',').map(function (x) { return U.notation(x); }).join('<span class="pl sep">›</span>'); }
+  function eclRangeLabel(D) {
+    var r = D && D.finisher && D.finisher.range;
+    if (r === 'far') return 'Any range'; if (r === 'mid') return 'Mid range'; if (r === 'close') return 'Close range';
+    var px = SIM.eclRange ? SIM.eclRange(D) : 110;
+    return px > 600 ? 'Any range' : px > 140 ? 'Mid range' : 'Close range';
+  }
+  U.eclRangeLabel = eclRangeLabel;
   U.moveListHTML = function (D) {
     if (!D) return '<p>No fighter selected.</p>';
     var h = '<div class="ml">';
+    if (D.finisher) h += '<section class="ml-hero ecl">' + icon('eclipse') + '<div><small>Eclipse finisher · ' + esc(eclRangeLabel(D)) + '</small><b>' + esc(D.finisher.name) + '</b><p>' + esc(D.finisher.tip || 'After a standing KO, while the loser is dazed.') + '</p></div><div class="in">' + U.notation(D.finisher.input) + '</div></section>' +
+      '<section class="ml-hero mercy"><svg viewBox="0 0 24 24"><path d="M12 4a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7 21l2-7-3-3 6-1 6 1-3 3 2 7"/></svg><div><small>Mercy · same window</small><b>Mercy Bow</b><p>Spare them instead: hold back and press Block while ECLIPSE THEM is up.</p></div><div class="in">' + U.notation('B+B') + '</div></section>';
+    if (D.super) h += '<section class="ml-hero sup"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><div><small>Super · full meter</small><b>' + esc(D.super.name) + '</b><p>' + esc(D.super.tip || '') + '</p></div><div class="in">' + U.notation('G+K') + '</div></section>';
     h += '<h4>Specials</h4><table>';
-    (D.specials || []).forEach(function (sp) { h += '<tr><td class="n">' + esc(sp.name) + (sp.meter ? ' <small>(' + Math.round(sp.meter / 10) + '% meter)</small>' : '') + '</td><td>' + U.notation(sp.input) + '</td><td class="t">' + esc(sp.tip || '') + '</td></tr>'; });
-    if (D.super) h += '<tr><td class="n">' + esc(D.super.name) + ' <small>(super)</small></td><td>' + U.notation('G+K') + '</td><td class="t">' + esc(D.super.tip || 'Full meter.') + '</td></tr>';
+    (D.specials || []).forEach(function (sp) { h += '<tr><td class="n">' + esc(sp.name) + (sp.meter ? ' <small class="cost">' + Math.round(sp.meter / 10) + '% meter</small>' : '') + '</td><td class="i">' + U.notation(sp.input) + '</td><td class="t">' + esc(sp.tip || '') + '</td></tr>'; });
     h += '</table>';
-    if (D.finisher) h += '<h4>Eclipse finisher</h4><table><tr><td class="n">' + esc(D.finisher.name) + '</td><td>' + U.notation(D.finisher.input) + '</td><td class="t">' + esc(D.finisher.tip || 'After a standing KO, while the loser is dazed.') + '</td></tr></table>';
     if (D.combos && D.combos.length) {
       h += '<h4>Combos</h4><table>';
-      D.combos.forEach(function (c) { h += '<tr><td class="n">' + esc(c.name) + '</td><td>' + combNotation(c.input) + '</td><td class="t">' + esc(c.tip || '') + '</td></tr>'; });
+      D.combos.forEach(function (c) { h += '<tr><td class="n">' + esc(c.name) + '</td><td class="i">' + combNotation(c.input) + '</td><td class="t">' + esc(c.tip || '') + '</td></tr>'; });
       h += '</table>';
     }
     var NL = { P: 'P', FP: 'F+P', BP: 'B+P', DP: 'D+P', UP: 'U+P', K: 'K', FK: 'F+K', BK: 'B+K', DK: 'D+K', UK: 'U+K', G: 'G', DG: 'D+G' };
     h += '<h4>Normals</h4><table>';
     for (var k in NL) {
       var id = D._nm && D._nm[k]; if (id == null || id < 0) continue;
-      var nm = MMA.sim.moveName(id).replace(D.id + '.', '').replace(/_/g, ' ').toLowerCase();
-      h += '<tr><td class="n">' + esc(nm) + '</td><td>' + U.notation(NL[k]) + '</td><td class="t"></td></tr>';
+      var full = SIM.moveName(id), gen = full.indexOf(D.id + '.') !== 0;
+      var nm = full.replace(D.id + '.', '').replace(/_/g, ' ').toLowerCase();
+      h += '<tr' + (gen ? ' class="gen"' : '') + '><td class="n cap">' + esc(nm) + (gen ? ' <small class="gen">(engine default)</small>' : '') + '</td><td class="i">' + U.notation(NL[k]) + '</td><td class="t"></td></tr>';
     }
-    h += '</table><p class="t" style="margin-top:8px;color:var(--dim)">Practice tip: enter sequences as quick rolls (each direction within a third of a second), then press the button. ' +
-      'Dash: ' + U.notation('F,F') + ' &middot; backdash: ' + U.notation('B,B') + '. Training mode shows your inputs on screen.</p></div>';
+    var ex = [['Ground strike', D.gnp, 'P', 'on top'], ['Clinch strike', D.clinch && D.clinch.P, 'P', 'in clinch'], ['Clinch knee', D.clinch && D.clinch.K, 'K', 'in clinch']];
+    ex.forEach(function (e) { h += '<tr' + (e[1] ? '' : ' class="gen"') + '><td class="n cap">' + esc(e[1] ? e[1].replace(/_/g, ' ').toLowerCase() : e[0].toLowerCase()) + (e[1] ? '' : ' <small class="gen">(engine default' + (D.weapon && e[0] === 'Ground strike' ? ', weapon swing' : '') + ')</small>') + '</td><td class="i">' + U.notation(e[2]) + ' <small class="ctx">' + e[3] + '</small></td><td class="t"></td></tr>'; });
+    h += '</table>';
+    h += '<h4>Trait and passive</h4><div class="ml-tp">';
+    if (D.trait) h += '<div><small>Trait</small><b>' + esc(D.trait.name) + '</b><p>' + esc(D.trait.desc || '') + '</p></div>';
+    if (D.passive) h += '<div><small>Passive</small><b>' + esc(D.passive.name) + '</b><p>' + esc(D.passive.desc || '') + '</p></div>';
+    h += '</div><p class="ml-tip">Enter sequences as quick rolls, each direction within about a third of a second, then press the button. Dash ' + U.notation('F,F') + ' · backdash ' + U.notation('B,B') + '.</p></div>';
     return h;
   };
   U.moveList = function (D) {
-    D = D || (MMA.game && MMA.game.state ? MMA.chars.get(MMA.game.state.p[Math.max(0, MMA.game.info && MMA.game.info.you >= 0 ? MMA.game.info.you : 0)].ch) : MMA.chars.get(store('mma.char') || 0));
-    $('#mlTitle').textContent = D ? D.name + ' · move list' : 'Move list';
+    if (!D) {
+      var G = MMA.game, s = G && G.state;
+      if (s && G.inFight()) D = defAt(s.p[Math.max(0, G.info && G.info.you >= 0 ? G.info.you : 0)].ch);
+      else D = MMA.chars.get(store('mma.char') || 0) || roster()[0];
+    }
+    $('#mlTitle').textContent = D ? D.name : 'Move list';
+    $('#mlSub').textContent = D ? 'Move list · ' + (D.style || '') : '';
+    $('#movelist .panel').style.setProperty('--acc', charCol(D));
     $('#mlBody').innerHTML = U.moveListHTML(D);
+    $('#mlBody').scrollTop = 0;
     U.show('movelist');
   };
-
-  /* ---------- settings ---------- */
-  U.gore = function () { return store('mma.gore') !== '0'; };
-  function refreshToggles() {
-    $$('.tog[data-act=gore] span').forEach(function (e) { e.textContent = 'Blood & cuts: ' + (U.gore() ? 'On' : 'Off'); });
-    $$('.tog[data-act=mute2] span').forEach(function (e) { e.textContent = 'Sound: ' + (MMA.audio && MMA.audio.isMuted() ? 'Off' : 'On'); });
-    if (MMA.renderer) MMA.renderer.gore = U.gore();
+  function showStory(D) {
+    if (!D) return;
+    $('#stTitle').textContent = D.name;
+    $('#story .panel').style.setProperty('--acc', charCol(D));
+    $('#stBody').innerHTML = '<p class="st-style">' + esc(D.style || '') + ' · ' + esc(arenaName(D.homeArena)) + '</p><p class="st-text">' + esc(D.backstory || '') + '</p>' +
+      (D.trait ? '<p class="st-k"><b>' + esc(D.trait.name) + '.</b> ' + esc(D.trait.desc || '') + '</p>' : '') +
+      (D.passive ? '<p class="st-k"><b>' + esc(D.passive.name) + '.</b> ' + esc(D.passive.desc || '') + '</p>' : '');
+    U.show('story');
   }
-  U.refreshToggles = refreshToggles;
 
-  /* ---------- character select ---------- */
-  var sel = { mode: null, step: 0, idx: 0, picks: [], tab: 'info', act: null, t: 0, raf: 0, rand: false };
-  function roster() { return MMA.chars ? MMA.chars.list() : []; }
+  /* ================= settings ================= */
+  function vols() { try { var v = JSON.parse(store('mma.vol') || ''); if (v && v.sfx != null) return v; } catch (e) {} return { sfx: 1, music: 0.7 }; }
+  function swSet(name, on) { var b = $('.sw[data-set=' + name + ']'); if (b) { b.classList.toggle('on', !!on); b.setAttribute('aria-checked', on ? 'true' : 'false'); } }
+  function applyPrefs() {
+    var R = MMA.renderer, rm = reduceMotion();
+    document.body.classList.toggle('reduce-motion', rm);
+    if (R) { R.reduceMotion = rm; if ('shakeScale' in R) R.shakeScale = store('mma.shake') === '0' ? 0 : 1; }
+    var A = MMA.audio;
+    if (A && A.setVolume) try { A.setVolume(vols()); } catch (e) {}
+    applyTouchPrefs();
+  }
+  function refreshSettings() {
+    var A = MMA.audio, R = MMA.renderer;
+    $('#setName').value = (store('arcade.name') || '').trim();
+    swSet('sound', !(A && A.isMuted()));
+    swSet('shake', store('mma.shake') !== '0');
+    swSet('motion', reduceMotion());
+    swSet('inputs', store('mma.inputs') !== '0');
+    $('#rowShake').hidden = !(R && 'shakeScale' in R);
+    var hasVol = !!(A && A.setVolume);
+    $$('.srow.vol').forEach(function (r) { r.hidden = !hasVol; });
+    if (hasVol) { var v = vols(); $('#volSfx').value = Math.round(v.sfx * 100); $('#volMus').value = Math.round(v.music * 100); }
+    var Mu = MMA.music; $('#rowMusic').hidden = !(Mu && 'volume' in Mu) || hasVol;
+    if (Mu && 'volume' in Mu) $('#volMusic').value = Math.round((+Mu.volume || 0) * 100);
+    var ts = store('mma.touchSize') || '1';
+    $$('#tSize button').forEach(function (b) { var on = b.dataset.v === ts; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    $('#tOpa').value = store('mma.touchOpacity') || 80;
+  }
+  function bindSettings() {
+    $('#setBody').addEventListener('click', function (e) {
+      var b = e.target.closest('.sw');
+      if (b) {
+        click();
+        var k = b.dataset.set, A = MMA.audio;
+        if (k === 'sound' && A) { A.setMuted(!A.isMuted()); document.body.classList.toggle('muted', A.isMuted()); }
+        if (k === 'shake') store('mma.shake', store('mma.shake') === '0' ? '1' : '0');
+        if (k === 'motion') store('mma.reduceMotion', reduceMotion() ? '0' : '1');
+        if (k === 'inputs') store('mma.inputs', store('mma.inputs') === '0' ? '1' : '0');
+        applyPrefs(); refreshSettings(); return;
+      }
+      var t = e.target.closest('#tSize button'); if (t) { click(); store('mma.touchSize', t.dataset.v); applyPrefs(); refreshSettings(); }
+    });
+    $('#tOpa').addEventListener('input', function () { store('mma.touchOpacity', this.value); applyPrefs(); });
+    function vol() { store('mma.vol', JSON.stringify({ sfx: $('#volSfx').value / 100, music: $('#volMus').value / 100 })); applyPrefs(); }
+    $('#volMusic').addEventListener('input', function () { if (MMA.music) MMA.music.volume = this.value / 100; });
+    $('#volSfx').addEventListener('input', vol); $('#volMus').addEventListener('input', vol);
+    $('#setName').addEventListener('change', function () { saveName(this.value); });
+    $('#setName').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') this.blur(); });
+  }
+
+  /* ================= how to play ================= */
+  var how = { i: 0 };
+  function howGo(i) {
+    var pages = $$('#howPages article'); how.i = Math.max(0, Math.min(pages.length - 1, i));
+    pages.forEach(function (p, j) { p.hidden = j !== how.i; });
+    $$('#howTabs button').forEach(function (b, j) { b.classList.toggle('on', j === how.i); b.setAttribute('aria-selected', j === how.i); });
+    $$('#howDots i').forEach(function (d, j) { d.classList.toggle('on', j === how.i); });
+    $('[data-act=howPrev]').disabled = how.i === 0;
+    $('[data-act=howNext] span').textContent = how.i === pages.length - 1 ? 'Done' : 'Next';
+    $('#howPages').scrollTop = 0;
+  }
+  function bindHow() {
+    var pages = $$('#howPages article');
+    $('#howTabs').innerHTML = pages.map(function (p, j) { return '<button role="tab" data-pg="' + j + '">' + esc(p.dataset.pg) + '</button>'; }).join('');
+    $('#howDots').innerHTML = pages.map(function () { return '<i></i>'; }).join('');
+    $('#howTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { click(); howGo(+b.dataset.pg); } });
+    howGo(0);
+  }
+
+  /* ================= silhouettes on menu canvases ================= */
+  function fakeF(ch, face, move, frame, i) {
+    var M = SIM.M, FX = SIM.FX;
+    return { i: i | 0, ch: ch, x: 0, y: 0, vx: 0, face: face, move: move, mq: Math.max(0, Math.round(frame * 4)), pm: move, pq: 0, bq: move === M.IDLE ? 64 : Math.min(64, Math.round(frame * 4)),
+      vr: 0, ctl: 0, sta: 1000, hp: 1000, mt: 0, fL: 24 * FX * face, fR: -27 * FX * face, sw: 0, stF: 0, stT: 0, stA: 0 };
+  }
+  function drawF(c, f, frame, X, Y, k, colr, rimDir) {
+    try { MMA.renderer.drawFighter(c, f, { frame: frame | 0, ts: 4 }, X, Y, k, colr, rimDir); } catch (e) { if (!U._dfErr) { U._dfErr = 1; console.warn('menu silhouette', e); } }
+  }
+  function fitCanvas(cv, maxDpr) {
+    var w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return null;
+    var dpr = Math.min(maxDpr || 2, devicePixelRatio || 1);
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    var x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { x: x, w: w, h: h, dpr: dpr };
+  }
+  function specialMoves(D) {
+    if (!D || !D._res) return [];
+    var out = [];
+    (D.specials || []).forEach(function (sp) { var m = D._res(sp.move); if (m >= 0 && SIM.MOVES[m]) out.push(m); });
+    if (D.super) { var m = D._res(D.super.move); if (m >= 0 && SIM.MOVES[m]) out.push(m); }
+    return out;
+  }
+  // idle -> signature flourish -> idle 150 -> next special ...
+  function showcase(D, t) {
+    var M = SIM.M, sp = specialMoves(D); if (!sp.length) return { move: M.IDLE, fr: t };
+    var tt = t - 10; if (tt < 0) return { move: M.IDLE, fr: t };
+    for (var n = 0; n < 64; n++) {
+      var m = sp[n % sp.length], len = SIM.MOVES[m].len || 40;
+      if (tt < len) return { move: m, fr: tt };
+      tt -= len;
+      if (tt < 150) return { move: M.IDLE, fr: tt + t };
+      tt -= 150;
+    }
+    return { move: M.IDLE, fr: t };
+  }
+
+  /* ================= character select (versus layout) ================= */
+  var COLS = 6;   // honeycomb: 6 on top, 5 below (the last tile is Random)
+  var sel = { mode: null, act: null, need: 1, p: [], phase: 'off', vsT: 0, arena: 'home', timer: 0, frame: 0, built: false };
+  function nTiles() { return roster().length + 1; }
+  function RND() { return roster().length; }
+  function tileRC(i) { return i < COLS ? [0, i] : [1, i - COLS]; }
+  function charOfTile(i) { var L = roster(); return i < L.length ? L[i].index : -1; }
+  function tileOfChar(ci) { var L = roster(); for (var i = 0; i < L.length; i++) if (L[i].index === ci) return i; return 0; }
+  function shown(p) {   // roster index shown for player p, or -1 (random / unknown)
+    var P = sel.p[p]; if (!P) return -1;
+    if (sel.mode === 'train' && p === 1) return shown(0);
+    if (sel.mode === 'online' && p === 1) return -1;
+    if (P.locked) return P.pick;
+    return charOfTile(P.i);
+  }
+  function activeP() {   // who a tap, the Lock button and the shared keys drive
+    if (sel.need === 1) return sel.p[0] && sel.p[0].locked ? -1 : 0;
+    if (!sel.p[0].locked) return 0;
+    return sel.p[1].locked ? -1 : 1;
+  }
   U.select = function (mode, act) {
     var L = roster();
-    if (!L.length) { launch(mode, act, [0, 0]); return; }
-    sel.mode = mode; sel.act = act; sel.step = 0; sel.picks = []; sel.rand = false; sel.t = 0;
-    var saved = store('mma.char'), i = 0;
-    for (var k = 0; k < L.length; k++) if (L[k].id === saved) i = k;
-    sel.idx = i;
-    U.show('select'); renderSel(); selLoop();
+    if (mode === 'cvc') mode = 'cpu';
+    if (!L.length) { launch(mode, act, [0, 0], null); return; }
+    sel.mode = mode; sel.act = act; sel.need = mode === 'cpu' || mode === 'local' ? 2 : 1; sel.phase = 'pick'; sel.vsT = 0;
+    sel.timer = mode === 'online' ? 20 : 0;
+    var saved = MMA.chars.index(store('mma.char') || ''), t0 = saved >= 0 && MMA.chars.get(saved) ? tileOfChar(saved) : 0;
+    var t1 = mode === 'local' ? (t0 + 1) % L.length : mode === 'cpu' ? RND() : t0;
+    sel.p = [{ i: t0, t: 0, locked: false, pick: -1, lockT: 0, last: -2 }, { i: t1, t: 0, locked: false, pick: -1, lockT: 0, last: -2 }];
+    U.hideHud();
+    buildSel();
+    var scr = document.getElementById('select'); scr.dataset.mode = mode;
+    U.show('select');
+    $('#selTitle').textContent = mode === 'local' ? 'Choose your fighters' : 'Choose your fighter';
+    $('#selMode').textContent = { cpu: 'vs CPU · ' + LEVELS[U.level()], local: 'Local 2P', train: 'Training', online: act === 'create' ? 'Online · Create room' : act === 'join' || (act && act.join) ? 'Online · Join room' : 'Online · Quick match' }[mode] || '';
+    $('#selVs').classList.toggle('timed', mode === 'online');
+    $('#selTimer').textContent = mode === 'online' ? '20' : '';
+    $('#vsSplash').classList.remove('on'); scr.classList.remove('vsing');
+    arenaChip();
+    renderSel(true);
   };
-  function steps() { return sel.mode === 'cpu' || sel.mode === 'local' ? 2 : 1; }
-  function curDef() { var L = roster(); return L[((sel.idx % L.length) + L.length) % L.length]; }
-  function bar(lbl, v) { var w = Math.max(6, Math.min(100, (v - 80) * 100 / 45)); return '<div class="statbar">' + lbl + '<span><i style="width:' + w.toFixed(0) + '%"></i></span></div>'; }
-  function arenaName(id) { var A = MMA.arenas || []; for (var i = 0; i < A.length; i++) if (A[i].id === id) return A[i].name; return id || ''; }
-  function renderSel() {
-    var D = curDef(), L = roster(); if (!D) return;
-    var st = D.stats || {}, ph = D.physics || {};
-    $('#selName').textContent = sel.rand ? '?' : D.name;
-    $('#selStyle').textContent = sel.rand ? 'Random opponent' : (D.style || '');
-    var title = sel.mode === 'local' ? (sel.step ? 'Player 2: choose' : 'Player 1: choose') : sel.step ? 'Choose your opponent' : 'Choose your fighter';
-    $('#selTitle').textContent = title;
-    $('#selStep').textContent = steps() > 1 ? (sel.step + 1) + ' / ' + steps() : sel.mode === 'train' ? 'Training' : sel.mode === 'online' ? 'Online' : '';
-    $('#selGoLbl').textContent = sel.step + 1 < steps() ? 'Next' : sel.mode === 'online' ? 'Find match' : sel.mode === 'train' ? 'Train' : 'Fight';
-    $('#selSwatches').style.visibility = sel.step === 0 ? 'visible' : 'hidden';
-    $$('.sel-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === sel.tab); });
-    var h = '';
-    if (sel.tab === 'info') {
-      h += '<h4>Weapon</h4><p>' + (D.weapon ? esc(D.weapon.name || D.weapon.kind) : 'Unarmed') + '</p>';
-      if (D.trait) h += '<h4>Trait: ' + esc(D.trait.name) + '</h4><p>' + esc(D.trait.desc || '') + '</p>';
-      if (D.passive) h += '<h4>Passive: ' + esc(D.passive.name) + '</h4><p>' + esc(D.passive.desc || '') + '</p>';
-      h += '<h4>Stats</h4>' + bar('Power', st.power || 100) + bar('Speed', st.speed || 100) + bar('Reach', st.reach || 100) + bar('Stamina', st.stamina || 100) + bar('Grapple', st.grapple || 100);
-      h += '<p style="color:var(--dim);font-size:12px;margin-top:6px">Weight ' + (ph.mass || 85) + ' kg &middot; Home: ' + esc(arenaName(D.homeArena)) + '</p>';
-    } else if (sel.tab === 'story') {
-      h += '<h4>' + esc(D.name) + '</h4><p>' + esc(D.backstory || '') + '</p><p style="color:var(--dim);font-size:12px">Home arena: ' + esc(arenaName(D.homeArena)) + '</p>';
-    } else h += U.moveListHTML(D);
-    $('#selBody').innerHTML = h;
-    var r = '';
-    L.forEach(function (d, i) { r += '<button data-ci="' + i + '" class="' + (i === ((sel.idx % L.length) + L.length) % L.length && !sel.rand ? 'on' : '') + (sel.picks[0] === d.index && sel.step ? ' p2' : '') + '" style="color:' + (d.color || '#ddd') + '">' + esc(d.name) + '</button>'; });
-    $('#selRoster').innerHTML = r;
+  function buildSel() {
+    if (sel.built) return; sel.built = true;
+    var L = roster(), h = '';
+    L.forEach(function (D, i) {
+      var rc = tileRC(i);
+      h += '<button class="tile r' + rc[0] + '" data-ti="' + i + '" role="option" style="--c:' + charCol(D) + ';--rgb:' + hexRgb(charCol(D)) + '" aria-label="' + esc(D.name + ', ' + (D.style || '')) + '"><canvas></canvas><span class="tn">' + esc(D.name) + '</span><span class="tg t0"></span><span class="tg t1"></span></button>';
+    });
+    h += '<button class="tile rnd r1" data-ti="' + L.length + '" role="option" aria-label="Random fighter"><b>?</b><span class="tn">Random</span><span class="tg t0"></span><span class="tg t1"></span></button>';
+    $('#selGrid').innerHTML = h;
   }
-  function selMove(d) { sel.rand = false; sel.idx += d; sel.t = 0; click(); renderSel(); }
-  function selGo() {
-    var D = curDef(), L = roster();
-    var pick = sel.rand ? L[(Math.random() * L.length) | 0].index : D.index;
-    sel.picks.push(pick);
-    if (sel.step === 0) store('mma.char', MMA.chars.get(pick).id);
-    if (sel.picks.length < steps()) {
-      sel.step++; sel.t = 0;
-      if (sel.mode === 'cpu') { sel.rand = true; sel.idx = (Math.random() * L.length) | 0; }
-      renderSel(); return;
+  function radar(st) {
+    var keys = ['power', 'speed', 'reach', 'stamina', 'grapple'], lbl = ['PWR', 'SPD', 'RCH', 'STA', 'GRP'], cx = 50, cy = 53, R = 33, pts = [], axes = '', rings = '', labels = '';
+    function P(j, r) { var a = -Math.PI / 2 + j * Math.PI * 2 / 5; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; }
+    [0.34, 0.67, 1].forEach(function (q) { rings += '<polygon points="' + [0, 1, 2, 3, 4].map(function (j) { return P(j, R * q).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ') + '"/>'; });
+    keys.forEach(function (k, j) {
+      var v = Math.max(0.12, Math.min(1, ((st[k] || 100) - 80) / 42));
+      pts.push(P(j, R * v).map(function (q) { return q.toFixed(1); }).join(','));
+      var e = P(j, R); axes += '<line x1="' + cx + '" y1="' + cy + '" x2="' + e[0].toFixed(1) + '" y2="' + e[1].toFixed(1) + '"/>';
+      var l = P(j, R + 10); labels += '<text x="' + l[0].toFixed(1) + '" y="' + (l[1] + 3).toFixed(1) + '">' + lbl[j] + '</text>';
+    });
+    return '<svg class="radar" viewBox="0 0 100 100" role="img" aria-label="Power ' + (st.power || 100) + ', speed ' + (st.speed || 100) + ', reach ' + (st.reach || 100) + ', stamina ' + (st.stamina || 100) + ', grapple ' + (st.grapple || 100) + '"><g class="rg">' + rings + axes + '</g><polygon class="rv" points="' + pts.join(' ') + '"/>' + labels + '</svg>';
+  }
+  function ptag(p) { return p === 0 ? (sel.mode === 'local' ? '1P' : 'YOU') : sel.mode === 'cpu' ? 'CPU' : sel.mode === 'local' ? '2P' : sel.mode === 'train' ? 'DUMMY' : 'RIVAL'; }
+  function cardHTML(p) {
+    var ci = shown(p), D = ci >= 0 ? defAt(ci) : null, P = sel.p[p], a = activeP();
+    var state = P.locked ? 'Locked in' : (a === p || (sel.mode === 'local' && !P.locked)) ? 'Choosing' : sel.mode === 'cpu' && p === 1 ? 'Up next' : '';
+    if (sel.mode === 'online' && p === 1) state = 'Matched online';
+    if (sel.mode === 'train' && p === 1) state = 'Mirror match';
+    var h = '<div class="ptag-row"><span class="ptag">' + ptag(p) + '</span><span class="pstate">' + state + '</span></div>';
+    if (!D) {
+      var unk = sel.mode === 'online' && p === 1;
+      h += '<h3 class="pname">' + (unk ? 'Opponent' : 'Random') + '</h3><div class="pstyle">' + (unk ? 'Revealed at the bell' : sel.mode === 'cpu' && p === 1 ? 'Lock in for a random opponent' : 'Any of the ten') + '</div>';
+      return h;
     }
-    cancelAnimationFrame(sel.raf); sel.raf = 0;
-    launch(sel.mode, sel.act, sel.picks);
+    var st = D.stats || {}, w = D.weapon ? (D.weapon.name || D.weapon.kind) : 'Unarmed';
+    h += '<h3 class="pname">' + esc(D.name) + '</h3><div class="pstyle"><span>' + esc(D.style || '') + '</span><span class="home">' + icon('home') + esc(arenaName(D.homeArena)) + '</span></div>';
+    h += '<div class="pbody">' + radar(st) + '<dl class="kit">' +
+      '<div><dt>Weapon</dt><dd>' + esc(w) + '</dd></div>' +
+      (D.trait ? '<div><dt>Trait</dt><dd><b>' + esc(D.trait.name) + '</b><span class="d"> ' + esc(D.trait.desc || '') + '</span></dd></div>' : '') +
+      (D.passive ? '<div><dt>Passive</dt><dd><b>' + esc(D.passive.name) + '</b><span class="d"> ' + esc(D.passive.desc || '') + '</span></dd></div>' : '') +
+      (D.finisher ? '<div class="ecl"><dt>Eclipse</dt><dd><b>' + esc(D.finisher.name) + '</b> ' + U.notation(D.finisher.input) + ' <span class="rng">' + esc(eclRangeLabel(D)) + '</span></dd></div>' : '') +
+      '</dl></div>';
+    var story = String(D.backstory || ''), cut = story.indexOf('. ');
+    h += '<p class="pstory">' + esc(cut > 0 ? story.slice(0, cut + 1) : story) + ' <button class="more" data-act="selStory" data-p="' + p + '">Read more</button></p>';
+    h += '<div class="pbtns"><button class="chip sm" data-act="selMoves" data-p="' + p + '">' + icon('list') + '<span>Move list</span></button><button class="chip sm" data-act="selStory" data-p="' + p + '">' + icon('book') + '<span>Story</span></button></div>';
+    return h;
   }
-  function launch(mode, act, picks) {
-    var G = MMA.game;
-    if (mode === 'cpu') G.startCPU(U.level(), { p1: picks[0], p2: picks[1] });
-    else if (mode === 'local') G.startLocal({ p1: picks[0], p2: picks[1] });
-    else if (mode === 'train') G.startTraining(picks[0]);
+  var cardKey = ['', ''];
+  function renderSel(force) {
+    if (!sel.p.length) return;
+    var a = activeP();
+    for (var p = 0; p < 2; p++) {
+      var ci = shown(p), P = sel.p[p], D = ci >= 0 ? defAt(ci) : null;
+      var key = ci + '|' + P.locked + '|' + a + '|' + sel.mode;
+      var el = $('#pc' + p);
+      if (force || key !== cardKey[p]) {
+        cardKey[p] = key; el.innerHTML = cardHTML(p);
+        el.style.setProperty('--c', charCol(D)); el.classList.toggle('locked', P.locked); el.classList.toggle('unknown', !D);
+        el.classList.toggle('active', a === p || (sel.mode === 'local' && !P.locked));
+      }
+      if (P.last !== ci) { P.last = ci; P.t = 0; }
+    }
+    fitCards();
+    var showP2 = sel.need === 2;
+    $$('#selGrid .tile').forEach(function (b) {
+      var i = +b.dataset.ti;
+      var on0 = sel.p[0].i === i, on1 = showP2 && sel.p[1].i === i;
+      b.classList.toggle('c0', on0); b.classList.toggle('c1', on1); b.classList.toggle('both', on0 && on1);
+      b.classList.toggle('lk0', on0 && sel.p[0].locked); b.classList.toggle('lk1', on1 && sel.p[1].locked);
+      $('.t0', b).textContent = on0 ? ptag(0) : ''; $('.t1', b).textContent = on1 ? ptag(1) : '';
+      b.setAttribute('aria-selected', on0 || on1);
+    });
+    var lk = $('#selLock');
+    lk.disabled = a < 0 || sel.phase !== 'pick';
+    $('#selLock span').textContent = sel.mode === 'local' ? (a === 1 ? 'Lock in 2P' : 'Lock in 1P') : sel.mode === 'cpu' && a === 1 ? 'Lock CPU fighter' : sel.mode === 'online' ? 'Lock in' : 'Lock in';
+    lk.classList.toggle('p2', a === 1);
+    $('#selHint').textContent = U.isTouch() ? 'Tap a fighter, then tap again or Lock in' : sel.mode === 'local' ? '1P: WASD, J lock, K back   ·   2P: arrows, Enter lock, Backspace back' : 'Arrows or WASD to move  ·  Enter or J to lock in  ·  Esc or K to go back';
+  }
+  // keep each info card clear of the grid: drop the story, then descriptions, then the radar labels, until it fits
+  function fitCards() {
+    var g = $('#selGrid').getBoundingClientRect(), c1 = $('#pc1').getBoundingClientRect();
+    [0, 1].forEach(function (p) {
+      var el = $('#pc' + p), r = el.getBoundingClientRect();
+      var lim = tall() ? (p === 0 ? c1.top - 60 : g.top - 8) : g.top - 14;
+      el.style.maxHeight = Math.max(80, lim - r.top) + 'px';
+      el.classList.remove('t1', 't2', 't3');
+      ['t1', 't2', 't3'].some(function (cl) { if (el.scrollHeight <= el.clientHeight + 1) return true; el.classList.add(cl); return false; });
+    });
+  }
+  function moveCur(p, dr, dc) {
+    var P = sel.p[p]; if (!P || P.locked || sel.phase !== 'pick') return;
+    var rc = tileRC(P.i), n = nTiles(), ni;
+    if (dr) {
+      var r = rc[0] + dr; if (r < 0 || r > 1) return;
+      ni = r === 0 ? Math.min(COLS - 1, rc[1]) : COLS + Math.min(n - COLS - 1, rc[1]);
+    } else {
+      var rowLen = rc[0] === 0 ? Math.min(COLS, n) : n - COLS;
+      ni = (rc[0] === 0 ? 0 : COLS) + ((rc[1] + dc) % rowLen + rowLen) % rowLen;
+    }
+    if (ni === P.i) return;
+    P.i = ni; click(); renderSel();
+  }
+  function setCur(p, i) { var P = sel.p[p]; if (!P || P.locked || sel.phase !== 'pick' || P.i === i) return; P.i = i; renderSel(); }
+  function lock(p) {
+    var P = sel.p[p]; if (!P || P.locked || sel.phase !== 'pick') return;
+    var ci = charOfTile(P.i);
+    if (ci < 0) { var other = p === 0 ? (sel.p[1].locked ? sel.p[1].pick : -1) : sel.p[0].pick; ci = MMA.game.randomChar(other); }
+    P.pick = ci; P.locked = true; P.lockT = 0;
+    if (p === 0) store('mma.char', defAt(ci).id);
+    sfx('block'); sfx('slam');
+    if (MMA.music && MMA.music.event) try { MMA.music.event('lockin'); } catch (e) {}
+    var tile = $('#selGrid .tile[data-ti="' + P.i + '"]');
+    if (tile) { tile.classList.remove('flash'); void tile.offsetWidth; tile.classList.add('flash'); }
+    renderSel();
+    var cd = $('#pc' + p); cd.classList.remove('stamp'); void cd.offsetWidth; cd.classList.add('stamp');
+    if (sel.mode === 'train') { var c1 = $('#pc1'); c1.classList.remove('stamp'); void c1.offsetWidth; c1.classList.add('stamp'); }
+    var done = sel.p[0].locked && (sel.need === 1 || sel.p[1].locked);
+    if (done) {
+      if (sel.mode === 'online') { sel.phase = 'go'; setTimeout(goLaunch, 450); }
+      else { sel.phase = 'vs'; sel.vsT = 0; vsSplash(); }
+    }
+  }
+  U._lock = lock;
+  function unlock(p) { var P = sel.p[p]; if (!P || !P.locked || sel.phase !== 'pick') return false; P.locked = false; click(); renderSel(); return true; }
+  function selBack(p) {
+    if (sel.phase !== 'pick') return;
+    if (p == null) p = sel.need === 2 && sel.p[1].locked ? 1 : 0;
+    if (unlock(p)) return;
+    if (sel.mode === 'local' && p === 1) return;
+    leaveSelect();
+  }
+  function leaveSelect() { sel.phase = 'off'; var G = MMA.game; if (G && G.inFight()) G.home(); else U.show('home'); }
+  function resolvedArena() {
+    var A = arenaList();
+    if (sel.arena === 'random') return A.length ? (Math.random() * A.length) | 0 : null;
+    if (typeof sel.arena === 'number') return sel.arena;
+    return null;
+  }
+  function vsSplash() {
+    var picks = [sel.p[0].pick, sel.mode === 'train' ? sel.p[0].pick : sel.p[1].pick];
+    sel.arenaIdx = resolvedArena();
+    var ai = sel.arenaIdx != null ? sel.arenaIdx : MMA.game.arenaFor(picks[1]), A = arenaList();
+    var sp = $('#vsSplash');
+    [0, 1].forEach(function (p) {
+      var D = defAt(picks[p]);
+      $('.v' + p, sp).innerHTML = '<small class="who">' + esc(ptag(p)) + '</small><b style="color:' + charCol(D) + '">' + esc(D ? D.name : '') + '</b><small>' + esc(D ? D.style || '' : '') + '</small>';
+    });
+    $('#vsArena').textContent = A[ai] ? A[ai].name : '';
+    sp.classList.add('on'); $('#select').classList.add('vsing');
+    sfx('roar', { v: 0.5, d: 1 });
+  }
+  function goLaunch() {
+    if (sel.phase === 'off') return;
+    var mode = sel.mode, picks = [sel.p[0].pick, mode === 'train' ? sel.p[0].pick : sel.p[1].pick];
+    var arena = mode === 'online' ? resolvedArena() : sel.arenaIdx;
+    sel.phase = 'off';
+    $('#vsSplash').classList.remove('on'); $('#select').classList.remove('vsing');
+    launch(mode, sel.act, picks, arena);
+  }
+  function launch(mode, act, picks, arena) {
+    var G = MMA.game, o = { p1: picks[0], p2: picks[1] };
+    if (arena != null) o.arena = arena;
+    if (mode === 'cpu') G.startCPU(U.level(), o);
+    else if (mode === 'local') G.startLocal(o);
+    else if (mode === 'train') G.startTraining(picks[0], arena != null ? { arena: arena } : {});
     else if (mode === 'online') {
       if (MMA.net) MMA.net.char = picks[0] | 0;
-      if (act && act.join) U.join(act.join);
-      else if (act === 'create') U.create();
-      else if (act === 'join') U.joinPrompt();
-      else U.quick();
+      U.show('home');
+      if (act && act.join) U.join(act.join, arena);
+      else if (act === 'create') U.create(arena);
+      else if (act === 'join') U.joinPrompt(arena);
+      else U.quick(arena);
     }
   }
-  // stage: the fighter large against a backlight, idling, with a signature move every few seconds
-  function selLoop() {
-    cancelAnimationFrame(sel.raf);
-    var cv = $('#selCv'), last = 0;
-    function fr(t) {
-      if (cur !== 'select') { sel.raf = 0; return; }
-      sel.raf = requestAnimationFrame(fr);
-      var dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016; last = t;
-      sel.t += dt * 60;
-      var w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-      if (!w || !h) return;
-      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var D = curDef(); if (!D) return;
-      var fy = h * 0.84;
-      var g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#1b0c22'); g.addColorStop(0.6, '#6a2440'); g.addColorStop(1, '#ffb070');
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-      var rg = c.createRadialGradient(w / 2, fy - h * 0.3, 10, w / 2, fy - h * 0.3, Math.max(w, h) * 0.7);
-      rg.addColorStop(0, 'rgba(255,236,200,0.95)'); rg.addColorStop(0.25, 'rgba(255,170,110,0.5)'); rg.addColorStop(1, 'rgba(255,120,80,0)');
-      c.fillStyle = rg; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#1a0a12'; c.fillRect(0, fy, w, h - fy);
-      var k = Math.min(h * 0.6 / 200, w / 300);
-      var SIM = MMA.sim, FX = SIM.FX, col = sel.step === 0 ? (store('mma.color') || D.color || '#ff6a2c') : (D.color || '#3fd8ff');
-      // previous pick (opponent step): small, dimmed, on the left
-      if (sel.step && sel.picks.length) {
-        var P0 = { i: 0, ch: sel.picks[0], x: 0, y: 0, vx: 0, face: 1, move: SIM.M.IDLE, mq: 0, pm: SIM.M.IDLE, pq: 0, bq: 64, vr: 0, ctl: 0, sta: 1000, fL: 24 * FX, fR: -27 * FX, stF: 0, stT: 0, stA: 0 };
-        c.save(); c.globalAlpha = 0.55; MMA.renderer.drawFighter(c, P0, { frame: sel.t | 0 }, w * 0.16, fy, k * 0.6, { rim: '#ffd0a0', glove: store('mma.color') || '#ff6a2c', band: store('mma.color') || '#ff6a2c' }, 1); c.restore();
-      }
-      if (sel.rand) {
-        c.fillStyle = 'rgba(0,0,0,0.85)'; c.font = '800 ' + (h * 0.5 | 0) + 'px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.fillText('?', w / 2, fy - h * 0.08); c.textAlign = 'left';
-        return;
-      }
-      // idle 150 frames, then the first special
-      var cyc = 150, sp = D.specials && D.specials[0] ? D._res(D.specials[0].move) : -1, spl = sp >= 0 ? SIM.MOVES[sp].len || 40 : 0;
-      var tt = sel.t % (cyc + spl), mv = SIM.M.IDLE, mq = 0;
-      if (tt > cyc && sp >= 0) { mv = sp; mq = Math.round((tt - cyc) * 4); }
-      var f = { i: 0, ch: D.index, x: 0, y: 0, vx: 0, face: sel.step ? -1 : 1, move: mv, mq: mq, pm: SIM.M.IDLE, pq: 0, bq: mv === SIM.M.IDLE ? 64 : Math.min(64, mq), vr: 0, ctl: 0, sta: 1000,
-        fL: 24 * FX * (sel.step ? -1 : 1), fR: -27 * FX * (sel.step ? -1 : 1), stF: 0, stT: 0, stA: 0 };
-      MMA.renderer.drawFighter(c, f, { frame: sel.t | 0 }, w / 2 - (sel.step ? -1 : 1) * 20 * k, fy, k, { rim: '#fff0d8', glove: col, band: col }, sel.step ? -1 : 1);
+  function arenaChip() {
+    var A = arenaList();
+    $('#selArena').textContent = sel.arena === 'random' ? 'Random arena' : typeof sel.arena === 'number' && A[sel.arena] ? A[sel.arena].name : 'Home arena';
+  }
+  // where the two big fighters stand, in css px of the select canvas
+  function selLayout(W, H) {
+    if (tall()) {
+      var grid = $('#selGrid').getBoundingClientRect(), pc1 = $('#pc1').getBoundingClientRect();
+      var y0 = pc1.top - 10, y1 = grid.top - 8;
+      return [{ x: W * 0.26, y: y0, h: Math.min((y0 - 80) * 0.92, W * 0.74) }, { x: W * 0.74, y: y1, h: Math.min(y1 - pc1.top + 30, W * 0.62) }];
     }
-    sel.raf = requestAnimationFrame(fr);
+    var hh = Math.min(H * 0.8, W * 0.34), y = H - Math.max(6, H * 0.03);
+    return [{ x: W * 0.135, y: y, h: hh }, { x: W * 0.865, y: y, h: hh }];
+  }
+  function drawSel() {
+    var cv = $('#selCv'), c = fitCanvas(cv, 1.5); if (!c) return;
+    var x = c.x, W = c.w, H = c.h, L = selLayout(W, H), t = sel.frame;
+    x.fillStyle = '#09060d'; x.fillRect(0, 0, W, H);
+    var vsE = sel.phase === 'vs' && !reduceMotion() ? Math.min(1, sel.vsT / 0.3) : 1, ease = 1 - Math.pow(1 - vsE, 3);
+    for (var p = 0; p < 2; p++) {
+      var ci = shown(p), D = ci >= 0 ? defAt(ci) : null, lay = L[p], P = sel.p[p];
+      var rgb = D ? (WASH[D.homeArena] || hexRgb(charCol(D))) : '120,120,150';
+      var cx = lay.x, top = lay.y - lay.h;
+      // home arena colour wash, light shaft and floor pool
+      var g = x.createRadialGradient(cx, top + lay.h * 0.45, 4, cx, top + lay.h * 0.45, lay.h * 1.05);
+      g.addColorStop(0, 'rgba(' + rgb + ',0.5)'); g.addColorStop(0.5, 'rgba(' + rgb + ',0.15)'); g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      var sh = x.createLinearGradient(0, Math.max(0, top - lay.h * 0.4), 0, lay.y);
+      sh.addColorStop(0, 'rgba(' + rgb + ',0)'); sh.addColorStop(0.3, 'rgba(' + rgb + ',0.28)'); sh.addColorStop(1, 'rgba(' + rgb + ',0.03)');
+      var st0 = Math.max(0, top - lay.h * 0.4);
+      x.fillStyle = sh; x.beginPath(); x.moveTo(cx - lay.h * 0.1, st0); x.lineTo(cx + lay.h * 0.1, st0); x.lineTo(cx + lay.h * 0.4, lay.y); x.lineTo(cx - lay.h * 0.4, lay.y); x.closePath(); x.fill();
+      var fl = x.createRadialGradient(cx, lay.y, 2, cx, lay.y, lay.h * 0.5);
+      fl.addColorStop(0, 'rgba(' + rgb + ',0.5)'); fl.addColorStop(1, 'rgba(' + rgb + ',0)');
+      x.save(); x.translate(cx, lay.y); x.scale(1, 0.12); x.translate(-cx, -lay.y); x.fillStyle = fl; x.beginPath(); x.arc(cx, lay.y, lay.h * 0.5, 0, Math.PI * 2); x.fill(); x.restore();
+      var slide = (1 - ease) * W * 0.5 * (p === 0 ? -1 : 1);
+      if (!D) {
+        x.fillStyle = 'rgba(0,0,0,0.7)'; x.font = '800 ' + Math.round(lay.h * 0.55) + 'px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.fillText('?', cx + slide, lay.y - lay.h * 0.22); x.textAlign = 'left';
+        continue;
+      }
+      var face = p === 0 ? 1 : -1, M = SIM.M, mv, fr;
+      var lockedNow = P.locked || (sel.mode === 'train' && p === 1 && sel.p[0].locked);
+      if (lockedNow) {
+        var lt = sel.mode === 'train' && p === 1 ? sel.p[0].lockT : P.lockT, wl = (SIM.MOVES[M.WIN] && SIM.MOVES[M.WIN].len) || 90;
+        mv = M.WIN; fr = Math.min(lt, wl - 1);
+      } else if (sel.mode === 'train' && p === 1) { mv = M.IDLE; fr = t; }
+      else { var sc = showcase(D, P.t); mv = sc.move; fr = sc.fr; }
+      x.save();
+      if (sel.mode === 'train' && p === 1) x.globalAlpha = 0.6;
+      drawF(x, fakeF(ci, face, mv, fr, p), t, cx + slide, lay.y, lay.h / 200, colrOf(D), p === 0 ? 1 : -1);
+      x.restore();
+    }
+    if (!tall()) {
+      var dv = x.createLinearGradient(0, 0, 0, H);
+      dv.addColorStop(0, 'rgba(255,240,220,0)'); dv.addColorStop(0.45, 'rgba(255,240,220,0.14)'); dv.addColorStop(1, 'rgba(255,240,220,0)');
+      x.fillStyle = dv; x.fillRect(W / 2 - 0.5, 0, 1, H);
+    }
+    var vg = x.createRadialGradient(W / 2, H * 0.5, Math.min(W, H) * 0.25, W / 2, H * 0.5, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+  }
+  var tileT = 0;
+  function drawTiles() {
+    var L = roster();
+    $$('#selGrid .tile canvas').forEach(function (cv, i) {
+      var c = fitCanvas(cv, 2); if (!c) return;
+      var x = c.x, T = c.w, Hh = c.h, D = L[i]; if (!D) return;
+      x.clearRect(0, 0, T, Hh);
+      var fr = sel.frame + i * 17, f = fakeF(D.index, 1, SIM.M.IDLE, fr, 2), sc = (MMA.renderer.bodyOf(f).sc) || 1;
+      var k = Hh / 74 / sc, hx = 0, hy = 165;
+      try { var J = MMA.pose.solve(f, { frame: fr | 0, ts: 4 }); if (J && J.H) { hx = J.H[0]; hy = J.H[1]; } } catch (e) {}
+      // centre the head a little above the middle: head-and-shoulders crop
+      drawF(x, f, fr, T * 0.5 - hx * k * sc, Hh * 0.36 + hy * k * sc, k, colrOf(D), -1);
+    });
+  }
+  function selTick(dt) {
+    sel.frame += dt * 60;
+    sel.p.forEach(function (P) { P.t += dt * 60; if (P.locked) P.lockT += dt * 60; });
+    if (sel.phase === 'pick' && sel.timer > 0) {
+      sel.timer -= dt;
+      var r = Math.max(0, sel.timer / 20);
+      $('#selVs .ring .t').style.strokeDashoffset = (289 * (1 - r)).toFixed(1);
+      $('#selTimer').textContent = Math.ceil(Math.max(0, sel.timer));
+      $('#selVs').classList.toggle('hurry', sel.timer < 5);
+      if (sel.timer <= 0) lock(0);
+    }
+    if (sel.phase === 'vs') { sel.vsT += dt; if (sel.vsT > (reduceMotion() ? 0.9 : 1.3)) goLaunch(); }
+    if (cur !== 'select') return;
+    drawSel();
+    tileT += dt; if (tileT > 1 / 24) { tileT = 0; drawTiles(); }
   }
   function bindSelect() {
-    $('.sel-tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; click(); sel.tab = b.dataset.tab; renderSel(); });
-    $('#selRoster').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; click(); sel.rand = false; sel.idx = +b.dataset.ci; sel.t = 0; renderSel(); });
-    var sw = $('#selSwatches');
-    SWATCH.forEach(function (c) { var b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.setAttribute('aria-label', 'Accent colour'); sw.appendChild(b); });
-    sw.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; click(); store('mma.color', b.dataset.c); U.applyColor(); $$('#selSwatches button').forEach(function (x) { x.classList.toggle('on', x === b); }); });
-    var cv = $('#selCv'), sx = null;
-    cv.addEventListener('pointerdown', function (e) { sx = e.clientX; });
-    cv.addEventListener('pointerup', function (e) { if (sx == null) return; var d = e.clientX - sx; sx = null; if (Math.abs(d) > 40) selMove(d < 0 ? 1 : -1); });
+    var grid = $('#selGrid');
+    grid.addEventListener('click', function (e) {
+      var b = e.target.closest('.tile'); if (!b) return;
+      var i = +b.dataset.ti, a = activeP(); if (a < 0) return;
+      if (sel.p[a].i === i) lock(a); else { click(); setCur(a, i); }
+    });
+    grid.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var b = e.target.closest('.tile'); if (!b) return;
+      var a = activeP(); if (a >= 0) setCur(a, +b.dataset.ti);
+    });
     document.addEventListener('keydown', function (e) {
       if (cur !== 'select' || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
-      var k = e.key;
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); selMove(-1); }
-      else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); selMove(1); }
-      else if (k === 'Enter' || k === 'j' || k === 'J' || k === ' ') { e.preventDefault(); click(); selGo(); }
-      else if (k === 'Tab') { e.preventDefault(); sel.tab = sel.tab === 'info' ? 'story' : sel.tab === 'story' ? 'moves' : 'info'; renderSel(); }
+      U._kbd = true;
+      var k = e.key, c = e.code, two = sel.mode === 'local', a = activeP(), hit = true;
+      var p1 = two ? 0 : Math.max(0, a);
+      var onBtn = e.target && e.target.closest && e.target.closest('button:not(.tile)');
+      if (c === 'KeyA') moveCur(p1, 0, -1); else if (c === 'KeyD') moveCur(p1, 0, 1); else if (c === 'KeyW') moveCur(p1, -1, 0); else if (c === 'KeyS') moveCur(p1, 1, 0);
+      else if (c === 'KeyJ') lock(p1);
+      else if (!two && (k === 'Enter' || k === ' ')) { if (onBtn) return; lock(p1); }
+      else if (c === 'KeyK') selBack(two ? 0 : null);
+      else if (k === 'Escape' || (!two && k === 'Backspace')) selBack(null);
+      else if (k === 'ArrowLeft') moveCur(two ? 1 : p1, 0, -1); else if (k === 'ArrowRight') moveCur(two ? 1 : p1, 0, 1);
+      else if (k === 'ArrowUp') moveCur(two ? 1 : p1, -1, 0); else if (k === 'ArrowDown') moveCur(two ? 1 : p1, 1, 0);
+      else if (two && (k === 'Enter' || c === 'Numpad1' || c === 'Comma')) { if (onBtn && k === 'Enter') return; lock(1); }
+      else if (two && (k === 'Backspace' || c === 'Numpad2' || c === 'Period')) selBack(1);
+      else hit = false;
+      if (hit) { e.preventDefault(); e.stopPropagation(); }
     });
+    var cv = $('#selCv'), sx = null;
+    cv.addEventListener('pointerdown', function (e) { sx = e.clientX; });
+    cv.addEventListener('pointerup', function (e) { if (sx == null) return; var d = e.clientX - sx; sx = null; var a = activeP(); if (a >= 0 && Math.abs(d) > 40) moveCur(a, 0, d < 0 ? 1 : -1); });
   }
   U._sel = sel;
 
-  /* ---------- in-fight extras: meters, training input display ---------- */
+  /* ================= arena select ================= */
+  var arT = 0, arTime = 0;
+  function openArenas() {
+    var A = arenaList(), h = '';
+    h += '<button class="atile opt' + (sel.arena === 'home' ? ' on' : '') + '" data-ar="home"><div class="ath home">' + icon('home') + '</div><b>Home arena</b><small>Opponent\'s home ground</small></button>';
+    h += '<button class="atile opt' + (sel.arena === 'random' ? ' on' : '') + '" data-ar="random"><div class="ath rnd">' + icon('dice') + '</div><b>Random</b><small>Any of the six</small></button>';
+    A.forEach(function (a, i) { h += '<button class="atile' + (sel.arena === i ? ' on' : '') + '" data-ar="' + i + '"><canvas class="ath"></canvas><b>' + esc(a.name) + '</b><small>' + esc(a.kind || '') + '</small></button>'; });
+    $('#arenaGrid').innerHTML = h;
+    U.show('arenas');
+    arT = 1;
+  }
+  function drawArenas(dt) {
+    arTime += dt; arT += dt; if (arT < 1 / 30) return; arT = 0;
+    var A = arenaList();
+    $$('#arenaGrid canvas.ath').forEach(function (cv, j) {
+      var c = fitCanvas(cv, 1.5); if (!c || !A[j]) return;
+      try { A[j].draw(c.x, { x: 0, k: c.h / 300, fy: c.h * 0.86 }, arTime, c.w, c.h, {}); } catch (e) { if (!U._arErr) { U._arErr = 1; console.warn('arena thumb', e); } }
+    });
+  }
+  function bindArenas() {
+    $('#arenaGrid').addEventListener('click', function (e) {
+      var b = e.target.closest('.atile'); if (!b) return;
+      click(); var v = b.dataset.ar; sel.arena = v === 'home' || v === 'random' ? v : +v;
+      arenaChip(); U.back();
+    });
+  }
+
+  /* ================= in-fight extras: meters, training input display ================= */
   var ARU = { 6: '&rarr;', 4: '&larr;', 8: '&uarr;', 2: '&darr;', 3: '&#8600;', 1: '&#8601;', 9: '&#8599;', 7: '&#8598;' };
   var inpCache = '', spLog = [];
   U.logSpecial = function (name) { spLog.unshift(name); if (spLog.length > 3) spLog.pop(); inpCache = ''; };
@@ -455,10 +955,11 @@
     if (show) for (var i = 0; i < 2; i++) {
       var v = Math.max(0, Math.min(1, s.p[i].mt / 1000)), el = $('.m' + i, m);
       setW($('i', el), 'mt' + i, v.toFixed(3));
-      var full = v >= 1; if (hudCache['mf' + i] !== full) { hudCache['mf' + i] = full; el.classList.toggle('full', full); }
+      var full = v >= 1;
+      if (hudCache['mf' + i] !== full) { hudCache['mf' + i] = full; el.classList.toggle('full', full); var sp = $('#touch .c' + i + ' .tb.s'); if (sp) sp.classList.toggle('full', full); }
     }
-    var ip = $('#inputs'), tr = MMA.game.mode === 'train' && s;
-    if (ip.hidden === !!tr) ip.hidden = !tr;
+    var ip = $('#inputs'), tr = MMA.game.mode === 'train' && !!s && store('mma.inputs') !== '0';
+    if (ip.hidden === tr) ip.hidden = !tr;
     if (!tr) return;
     var f = s.p[0], key = f.hq.join(',') + '|' + f.ht[0] + '|' + f.pin + '|' + spLog.join(',');
     if (key === inpCache) return; inpCache = key;
@@ -471,73 +972,138 @@
   // touch Special button: plays the character's first special (or the super with a full meter) as an input macro
   U.fireSpecial = function (pl) {
     var G = MMA.game, s = G.state; if (!s) return;
-    var f = s.p[pl], D = MMA.sim.defOf(f); if (!D) return;
+    var f = s.p[pl], D = SIM.defOf(f); if (!D) return;
     var str = D.super && f.mt >= (D.super.meter || 1000) ? 'G+K' : D.specials && D.specials[0] ? D.specials[0].input : null;
-    if (str) MMA.input.macro(pl, MMA.sim.macro(str, f.face));
+    if (str) MMA.input.macro(pl, SIM.macro(str, f.face));
   };
 
-  /* ---------- wiring ---------- */
+  /* ================= menu loop (rAF; U.menuTick(dt) steps it in headless tests) ================= */
+  function tick(dt) {
+    dt = Math.min(0.1, Math.max(0, dt));
+    if (base === 'home' && MMA.game && !MMA.game.inFight()) homeTick(dt);
+    if (base === 'select' || sel.phase === 'vs') selTick(dt);
+    if (cur === 'arenas') drawArenas(dt);
+    if (cur === 'results') drawResults(dt);
+    pollPads();
+  }
+  U.menuTick = function (dt) { U._manual = true; tick(dt == null ? 1 / 60 : dt); };
+  var lastT = 0;
+  function loop(t) {
+    var dt = lastT ? (t - lastT) / 1000 : 1 / 60; lastT = t;
+    if (!U._manual) tick(dt);
+    requestAnimationFrame(loop);
+  }
+
+  /* ================= gamepads in menus ================= */
+  var pads = [{}, {}];
+  function pollPads() {
+    if (!cur || !navigator.getGamepads) return;
+    var gp; try { gp = navigator.getGamepads(); } catch (e) { return; }
+    if (!gp) return;
+    for (var n = 0; n < 2; n++) {
+      var g = gp[n]; if (!g) continue;
+      var st = pads[n], ax = g.axes || [], bt = g.buttons || [];
+      var pr = function (i) { return !!(bt[i] && bt[i].pressed); };
+      var dir = pr(14) || ax[0] < -0.5 ? 'l' : pr(15) || ax[0] > 0.5 ? 'r' : pr(12) || ax[1] < -0.5 ? 'u' : pr(13) || ax[1] > 0.5 ? 'd' : '';
+      var now = performance.now(), A = pr(0), B = pr(1);
+      if (dir && (dir !== st.dir || now - st.t > 200)) { st.t = now + (dir !== st.dir ? 180 : 0); padDir(n, dir); }
+      st.dir = dir;
+      if (A && !st.A) padA(n);
+      if (B && !st.B) padB(n);
+      st.A = A; st.B = B;
+    }
+  }
+  function padDir(n, d) {
+    U._kbd = true;
+    if (cur === 'select') { var p = sel.mode === 'local' ? n : Math.max(0, activeP()); moveCur(p, d === 'u' ? -1 : d === 'd' ? 1 : 0, d === 'l' ? -1 : d === 'r' ? 1 : 0); return; }
+    var scr = document.getElementById(cur); if (!scr) return;
+    var list = $$('button:not([disabled]):not([hidden]), input', scr).filter(function (b) { return b.offsetParent; });
+    if (!list.length) return;
+    var i = list.indexOf(document.activeElement), step = d === 'u' || d === 'l' ? -1 : 1;
+    list[i < 0 ? 0 : (i + step + list.length) % list.length].focus();
+  }
+  function padA(n) {
+    if (cur === 'select') { lock(sel.mode === 'local' ? n : Math.max(0, activeP())); return; }
+    var a = document.activeElement; if (a && a.click && a !== document.body) a.click(); else { U._kbd = true; focusFirst(cur); }
+  }
+  function padB(n) {
+    if (cur === 'select') { selBack(sel.mode === 'local' ? n : null); return; }
+    if (cur === 'pause') { MMA.game.resume(); return; }
+    if (cur && cur !== 'home' && cur !== 'results') U.back();
+  }
+
+  /* ================= wiring ================= */
   U.init = function () {
-    var sw = $('#swatches');
-    SWATCH.forEach(function (c) { var b = document.createElement('button'); b.style.background = c; b.dataset.c = c; b.setAttribute('aria-label', 'Glove colour'); sw.appendChild(b); });
-    sw.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      click(); store('mma.color', b.dataset.c); U.applyColor(); refreshHome();
-    });
+    try { localStorage.removeItem('mma.gore'); localStorage.removeItem('mma.color'); } catch (e) {}
+    // menus that cover the whole screen own the backdrop: skip the fight renderer underneath (UI_REQUESTS.md #1)
+    var rf = MMA.renderFrame;
+    if (rf && !rf._ui) { MMA.renderFrame = function () { if (document.body.classList.contains('own-bg')) return; return rf.apply(this, arguments); }; MMA.renderFrame._ui = 1; }
     $('#lvl').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       click(); store('mma.level', b.dataset.lv); refreshHome();
     });
+    var hn = $('#homeName');
+    hn.addEventListener('change', function () { saveName(hn.value); });
+    hn.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); saveName(hn.value); hn.blur(); } });
     document.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-act]'); if (!b) return;
-      var a = b.dataset.act, G = MMA.game;
+      var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+      var a = b.dataset.act, G = MMA.game, p = +b.dataset.p || 0;
       click();
       switch (a) {
         case 'cpu': U.select('cpu'); break;
         case 'local': U.select('local'); break;
         case 'train': U.select('train'); break;
-        case 'quick': if (!net()) { U.toast('Online coming soon'); break; } U.select('online', 'quick'); break;
-        case 'create': if (!net()) { U.toast('Online coming soon'); break; } U.select('online', 'create'); break;
-        case 'join': if (!net()) { U.toast('Online coming soon'); break; } U.select('online', 'join'); break;
-        case 'selPrev': selMove(-1); break;
-        case 'selNext': selMove(1); break;
-        case 'selRandom': sel.rand = true; sel.idx = (Math.random() * roster().length) | 0; renderSel(); break;
-        case 'selGo': selGo(); break;
-        case 'settings': refreshToggles(); U.show('settings'); break;
-        case 'gore': store('mma.gore', U.gore() ? '0' : '1'); refreshToggles(); break;
-        case 'mute2': MMA.audio.setMuted(!MMA.audio.isMuted()); refreshToggles(); refreshHome(); break;
-        case 'moves': U.moveList(); break;
+        case 'quick': if (!net()) { comingSoon(); break; } U.select('online', 'quick'); break;
+        case 'create': if (!net()) { comingSoon(); break; } U.select('online', 'create'); break;
+        case 'join': if (!net()) { comingSoon(); break; } U.select('online', 'join'); break;
+        case 'selLock': lock(activeP()); break;
+        case 'selBack': selBack(null); break;
+        case 'selMoves': var c1 = shown(p); U.moveList(c1 >= 0 ? defAt(c1) : null); break;
+        case 'selStory': var c2 = shown(p); showStory(c2 >= 0 ? defAt(c2) : null); break;
+        case 'arenaPick': openArenas(); break;
+        case 'settings': U.show('settings'); break;
+        case 'moves': if (G.inFight() && !G.paused && G.mode !== 'online') G.pause(); U.moveList(); break;
         case 'joinGo': U.join(($('#codeIn') || {}).value); break;
         case 'cancelOnline': U.cancelOnline(); break;
         case 'copyLink':
           var inp = $('#shareUrl'), url = inp ? inp.value : '';
           if (navigator.share && U.isTouch()) navigator.share({ title: 'Umbra', text: 'Fight me in Umbra', url: url }).catch(function () {});
           else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { U.toast('Link copied'); }, function () { inp.select(); });
-          else { inp.select(); document.execCommand && document.execCommand('copy'); U.toast('Link copied'); }
+          else { inp.select(); U.toast('Select the link and copy it'); }
           break;
-        case 'howto': U.show('howto'); break;
+        case 'howto': howGo(0); U.show('howto'); break;
+        case 'howPrev': howGo(how.i - 1); break;
+        case 'howNext': if (how.i >= $$('#howPages article').length - 1) U.back(); else howGo(how.i + 1); break;
         case 'back': U.back(); break;
-        case 'name': $('#nameIn').value = U.name(); U.show('namebox'); setTimeout(function () { $('#nameIn').focus(); $('#nameIn').select(); }, 50); break;
-        case 'saveName':
-          var v = $('#nameIn').value.replace(/\s+/g, ' ').trim().slice(0, 14);
-          if (v) store('arcade.name', v);
-          U.show('home'); break;
         case 'mute': MMA.audio.setMuted(!MMA.audio.isMuted()); refreshHome(); break;
         case 'resume': G.resume(); break;
+        case 'restart': G.rematch(); break;
+        case 'practiceEcl': if (G.practiceEclipse) { if (G.paused) G.resume(); G.practiceEclipse(); } break;
+        case 'change': var m = G.mode; G.home(); U.select(m === 'cvc' || m === 'demo' || m === 'none' ? 'cpu' : m, m === 'online' ? 'quick' : undefined); break;
         case 'quit': G.home(); break;
         case 'rematch': G.rematch(); break;
       }
     });
     $('#pauseBtn').addEventListener('click', function () { click(); MMA.game.pause(); });
-    $('#nameIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('[data-act=saveName]').click(); } });
+    // Escape closes the top modal (the pause menu itself is handled by the game)
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab' || /^Arrow/.test(e.key)) U._kbd = true;
+      if (e.key !== 'Escape' || !cur || cur === 'select') return;
+      if (isModal(cur) && cur !== 'pause' && cur !== 'results') { e.stopPropagation(); e.preventDefault(); if (cur === 'online') U.cancelOnline(); else U.back(); }
+    });
+    addEventListener('pointerdown', function () { U._kbd = false; }, { passive: true, capture: true });
     document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'codeIn') U.join(e.target.value); });
     $('#rotate button').addEventListener('click', function () { $('#rotate').hidden = true; U._rotDismissed = true; });
     addEventListener('touchstart', function () { U._touch = true; }, { passive: true, capture: true });
     MMA.input.bindTouch($('#touch'));
     $('#touch').addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-sp]'); if (!b) return; e.preventDefault(); U.fireSpecial(+b.dataset.player || 0); b.classList.add('on'); setTimeout(function () { b.classList.remove('on'); }, 150); });
-    bindSelect(); refreshToggles();
+    addEventListener('resize', function () { layoutHome(); if (cur === 'select') renderSel(true); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutHome);
+    bindSelect(); bindArenas(); bindSettings(); bindHow();
+    applyPrefs();
     U.applyColor();
     refreshHome();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(loop);
   };
   U.rotateHint = function (inFight) {
     var portrait = innerHeight > innerWidth * 1.1;

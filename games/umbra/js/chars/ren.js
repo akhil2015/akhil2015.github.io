@@ -5,7 +5,7 @@
   var MMA = window.MMA || (window.MMA = {});
   if (!MMA.chars) return;   // engine not loaded
 
-  var PI = Math.PI, CANE_ANG = -2.6, CANE_LEN = 72;
+  var PI = Math.PI, CANE_ANG = -2.6, CANE_LEN = 72, BLADE_LEN = 94;
   // Keys below author the cane with `ca`: its ABSOLUTE angle in degrees in local space (0 = forward, 90 = up, -90 = down,
   // +-180 = straight back). prepCane() converts it to the engine's forearm-relative w1 by solving the arm once at load time.
   // Moves during which the blade is out of the cane: [fromFrame, toFrame). Outside the window the cane is whole.
@@ -25,7 +25,7 @@
     c.lineTo(-9.5, 8); c.quadraticCurveTo(-11.5, 6, -10.5, 3.2); c.quadraticCurveTo(-9.5, 2.4, -6, 2.6); c.closePath(); c.fill();
   }
   // cane / blade drawer (fills in the colour the engine sets: rim pass, then black)
-  function drawCane(c, J, x) {
+  function drawCane(c, J, x, col) {
     var F = J.FL, L = CANE_LEN;
     c.save(); c.translate(F[0], F[1]); c.rotate(caneAng(J));
     crook(c);
@@ -34,22 +34,68 @@
       c.restore();
       return;
     }
-    // drawn: short grip, collar, long slightly curved single-edged blade
-    c.fillRect(-7, -2.8, 11, 5.6);
-    c.fillRect(3, -3.6, 2.2, 7.2);
+    // drawn: grip, collar, then a long katana-curved blade (1.3x the shaft) with a bright edge and a glint at the tip
+    var B = BLADE_LEN, fs = c.fillStyle;
+    c.fillRect(-7, -2.8, 12, 5.6);
+    c.fillRect(4, -4.2, 2.6, 8.4);
     c.beginPath();
-    c.moveTo(5, -1.8); c.quadraticCurveTo(L * 0.55, -3.8, L - 2, -2.6); c.lineTo(L + 4, 0.4);
-    c.quadraticCurveTo(L * 0.55, 0.3, 5, 1.6); c.closePath(); c.fill();
+    c.moveTo(6, -2.4); c.quadraticCurveTo(B * 0.55, -6.2, B - 8, -4.4); c.lineTo(B + 2, -1.2);
+    c.quadraticCurveTo(B * 0.55, -1.2, 6, 2.2); c.closePath(); c.fill();
+    if (col) {
+      c.strokeStyle = col.rim; c.lineWidth = 1.6; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(9, 1.4); c.quadraticCurveTo(B * 0.55, -1.0, B, -1.4); c.stroke();
+      c.fillStyle = '#fffaf0'; c.globalAlpha = 0.95;
+      c.beginPath(); c.moveTo(B + 9, -1.2); c.lineTo(B + 2, 0.4); c.lineTo(B + 1, 7); c.lineTo(B, 0.4); c.lineTo(B - 7, -1.2);
+      c.lineTo(B, -2.8); c.lineTo(B + 1, -9); c.lineTo(B + 2, -2.8); c.closePath(); c.fill();
+      c.globalAlpha = 1; c.fillStyle = fs;
+    }
     c.restore();
     // the empty shaft (scabbard) stays in the rear hand, pointing back and down
     var R = J.FR, sa = -2.6 + (J.a1 || 0) * 0.5;
     c.save(); c.translate(R[0], R[1]); c.rotate(sa);
-    c.beginPath(); c.moveTo(-5, -2.8); c.lineTo(L - 14, -2.3); c.lineTo(L - 12, 0); c.lineTo(L - 14, 2.3); c.lineTo(-5, 2.8); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(-5, -2.8); c.lineTo(L - 4, -2.3); c.lineTo(L - 2, 0); c.lineTo(L - 4, 2.3); c.lineTo(-5, 2.8); c.closePath(); c.fill();
     c.restore();
   }
   function caneTip(J, x) {
-    var a = caneAng(J), L = drawnNow(x) ? CANE_LEN + 4 : CANE_LEN;
+    var a = caneAng(J), L = drawnNow(x) ? BLADE_LEN + 2 : CANE_LEN;
     return [J.FL[0] + Math.cos(a) * L, J.FL[1] + Math.sin(a) * L];
+  }
+  // wide crescent slash ribbon along the blade-tip arc (render-only, re-solves past poses).
+  // CUTS: per move, the frame spans in which the blade sweeps through a cut; the ribbon covers the whole sweep so far
+  // and lingers, fading, for 7 frames after it.
+  var CUTS = {
+    'ren.IAIDO': [[7, 12]], 'ren.RIPOSTE': [[0, 6]], 'ren.CRESCENT': [[12, 20]],
+    'ren.PETALS': [[9, 13], [14, 17], [19, 22], [24, 27], [29, 34]]
+  };
+  function slashTrail(c, J, x, col) {
+    if (!col || !MMA.pose || !MMA.pose.solve) return;
+    var f = x.f, mv = curMove(x), cuts = mv && CUTS[mv.n]; if (!cuts) return;
+    var mf = (f.mq || 0) / 4, w = null, i;
+    for (i = 0; i < cuts.length; i++) if (mf >= cuts[i][0]) w = cuts[i];
+    if (!w || mf > w[1] + 7) return;
+    var fade = mf > w[1] ? Math.max(0, 1 - (mf - w[1]) / 8) : 1, outer = [], inner = [], k, q;
+    var hi = Math.min(f.mq || 0, w[1] * 4), lo = w[0] * 4;
+    for (var mq = hi; mq >= lo; mq -= 2) {
+      var g = {}; for (k in f) g[k] = f[k];
+      g.mq = mq; g.pm = f.move; g.pq = 0; g.bq = 64;
+      var Jq = MMA.pose.solve(g, x.s), a = caneAng(Jq);
+      outer.push(caneTip(Jq, { f: g }));
+      inner.push([Jq.FL[0] + Math.cos(a) * BLADE_LEN * 0.45, Jq.FL[1] + Math.sin(a) * BLADE_LEN * 0.45]);
+    }
+    if (outer.length < 2) return;
+    var fs = c.fillStyle, n = outer.length;
+    c.globalAlpha = 0.45 * fade; c.fillStyle = col.rim;
+    c.beginPath(); c.moveTo(outer[0][0], outer[0][1]);
+    for (q = 1; q < n; q++) c.lineTo(outer[q][0], outer[q][1]);
+    for (q = n - 1; q >= 0; q--) c.lineTo(inner[q][0], inner[q][1]);
+    c.closePath(); c.fill();
+    // bright core hugging the tip arc, thick at the blade and thinning toward the start of the cut
+    c.globalAlpha = 0.9 * fade; c.fillStyle = '#fffaf0';
+    c.beginPath(); c.moveTo(outer[0][0], outer[0][1]);
+    for (q = 1; q < n; q++) c.lineTo(outer[q][0], outer[q][1]);
+    for (q = n - 1; q >= 0; q--) { var t = 0.22 * (1 - q / n); c.lineTo(outer[q][0] + (inner[q][0] - outer[q][0]) * t, outer[q][1] + (inner[q][1] - outer[q][1]) * t); }
+    c.closePath(); c.fill();
+    c.globalAlpha = 1; c.fillStyle = fs;
   }
 
   // crescent-moon slash wave (custom projectile drawer)
@@ -94,41 +140,46 @@
     }
   }
 
-  // guard: stooped, cane held up and forward in the lead hand like a sheathed sword, rear hand folded at the small of the back
-  var STANCE = { px: -3, py: 86, sp: 0.34, ch: 0.12, hn: -0.08, tw: 0.0, hw: 0.08, lh: [26, -26], le: -1, ca: 58, rh: [-16, -44], re: 1, rp: 0.3 };
-  var BACKHAND = { rh: [-16, -44], re: 1 };   // rear hand stays behind the back in one-handed cane work
+  // guard: stooped, cane held up and forward in the lead hand like a sheathed sword, rear hand resting at the sash
+  var STANCE = { px: -5, py: 86, sp: 0.34, ch: 0.12, hn: -0.08, tw: 0.0, hw: 0.08, lh: [26, -26], le: -1, ca: 58, rh: [6, -32], re: -1, rp: 0.3 };
+  var BACKHAND = { rh: [6, -32], re: -1 };   // rear hand stays behind the back in one-handed cane work
+  // ground-top base (mounted), matching the engine's GTOP so the cane GNP blends cleanly
+  var GTOP = { px: 18, py: 36, sp: 0.32, ch: 0.1, tw: 0.3, hw: 0.2, hn: 0.25, lh: [28, -6], le: -1, rh: [18, -2], re: -1, lw: 1, lf: [-6, 8], rw: 1, rf: [-14, 8], lp: 0.9, rp: 0.9, lt: 0, rt: 0 };
+  function gt(d) { var o = {}, k; for (k in GTOP) o[k] = GTOP[k]; for (k in d) o[k] = d[k]; return o; }
   function bh(d) { var o = {}, k; for (k in BACKHAND) o[k] = BACKHAND[k]; for (k in d) o[k] = d[k]; return o; }
 
   var MOVES = {
     /* ---------------- normals: the cane never leaves its shaft ---------------- */
     CANE_POKE: {   // one-handed fencing jab: the cane drops level and slides out like a spear, other hand behind the back
-      s: 6, a: 3, r: 12, dmg: 34, z: 0, reach: 102, cost: 28, step: 6, hv: 0, kb: 2, wpn: 1, trail: 'W',
+      s: 6, a: 3, r: 13, dmg: 32, z: 0, reach: 100, cost: 30, step: 6, hv: 0, kb: 2, wpn: 1, trail: 'W',
       keys: [
         [0, null],
-        [3, bh({ px: -5, py: 85, sp: 0.26, tw: 0.25, hw: 0.2, lh: [10, -24], ca: 6, hn: -0.02 }), 'io'],
-        [6, bh({ px: 5, py: 84, sp: 0.36, ch: 0.1, tw: -0.5, hw: -0.25, lh: [56, -8], ca: 2, lp: 0, rp: 0.6, hn: 0.05 }), 'o'],
+        [3, bh({ px: -5, py: 85, sp: 0.26, tw: 0.25, hw: 0.2, lh: [16, -20], ca: 6, hn: -0.02 }), 'io'],
+        [6, bh({ px: 5, py: 84, sp: 0.36, ch: 0.1, tw: -0.5, hw: -0.25, lh: [56, -8], ca: 2, lp: 0, rp: 0.6, hn: 0.05 }), 'io'],
         [9, bh({ px: 6, py: 84, sp: 0.37, ch: 0.1, tw: -0.52, hw: -0.27, lh: [57, -9], ca: 1, rp: 0.6, hn: 0.05 }), 'l'],
         [15, bh({ px: 1, py: 85, sp: 0.34, tw: -0.1, lh: [36, -20], ca: 30 }), 'io'],
         [21, null, 'io']
       ]
     },
     CANE_THRUST: {   // two-handed lunge: rear palm drives the crook, the whole body behind the tip
-      s: 11, a: 3, r: 18, dmg: 66, z: 1, reach: 112, cost: 48, step: 12, hv: 1, force: 70, sd: 60, wpn: 1, trail: 'W', body: 1,
+      phys: { offBalance: [18, 26] },   // lunge recovery step after the 12px lunge
+      s: 11, a: 3, r: 21, dmg: 56, z: 1, reach: 108, cost: 52, step: 12,   /* balance pass: was dmg 66 reach 112 r18 */ hv: 1, force: 70, sd: 60, wpn: 1, trail: 'W', body: 1,
       keys: [
         [0, null],
         [6, { px: -8, py: 83, sp: 0.18, tw: 0.5, hw: 0.4, lh: [4, -40], rh: [-10, -40], le: -1, re: -1, ca: -4, hn: 0.02, lp: 0.2, rp: 0.2 }, 'io'],
-        [11, { px: 12, py: 76, sp: 0.55, ch: 0.12, tw: -0.2, hw: -0.15, lh: [52, -30], rh: [34, -30], re: -1, ca: -12, lw: 1, lf: [46, 7], rp: 1, hn: 0.1 }, 'o'],
-        [14, { px: 13, py: 75, sp: 0.57, ch: 0.12, tw: -0.24, hw: -0.18, lh: [54, -30], rh: [36, -30], re: -1, ca: -12, lw: 1, lf: [46, 7], rp: 1, hn: 0.1 }, 'l'],
-        [24, { px: 5, py: 82, sp: 0.4, tw: 0.05, lh: [34, -30], rh: [10, -36], re: -1, ca: 20, lw: 1, lf: [36, 7], rp: 0.6 }, 'io'],
+        [11, { px: 6, py: 76, sp: 0.55, ch: 0.12, tw: -0.2, hw: -0.15, lh: [52, -30], rh: [34, -30], re: -1, ca: -12, rp: 1, hn: 0.1 }, 'io'],
+        [14, { px: 7, py: 75, sp: 0.57, ch: 0.12, tw: -0.24, hw: -0.18, lh: [54, -30], rh: [36, -30], re: -1, ca: -12, rp: 1, hn: 0.1 }, 'l'],
+        [24, { px: 5, py: 82, sp: 0.4, tw: 0.05, lh: [34, -30], rh: [10, -36], re: -1, ca: 20, rp: 0.6 }, 'io'],
         [32, null, 'io']
       ]
     },
     TEMPLE_RAP: {   // overhead rap: cane lifted high over the shoulder, chopped down onto the crown (beats a duck)
+      phys: { offBalance: [25, 33] },   // recovery step after the stepping chop
       s: 13, a: 3, r: 18, dmg: 82, z: 0, reach: 98, cost: 52, step: 8, hv: 1, kb: 3, up: 1, bal: 200, wpn: 1, trail: 'W',
       keys: [
         [0, null],
-        [8, bh({ px: -6, py: 87, sp: 0.02, ch: -0.04, tw: 0.35, hw: 0.2, lh: [6, 34], le: 1, ca: 125, hn: -0.12, lp: 0.3, rp: 0.1 }), 'io'],
-        [13, bh({ px: 10, py: 80, sp: 0.6, ch: 0.15, tw: -0.4, hw: -0.25, lh: [50, -12], le: -1, ca: -28, lp: 0, rp: 0.9, hn: 0.12 }), 'i'],
+        [8, bh({ px: -6, py: 87, sp: 0.02, ch: -0.04, tw: 0.35, hw: 0.2, lh: [6, 34], le: -1, ca: 125, hn: -0.12, lp: 0.3, rp: 0.1 }), 'io'],
+        [13, bh({ px: 10, py: 80, sp: 0.6, ch: 0.15, tw: -0.4, hw: -0.25, lh: [50, -12], le: -1, ca: -28, lp: 0, rp: 0.9, hn: 0.12 }), 'io'],
         [16, bh({ px: 11, py: 79, sp: 0.62, ch: 0.15, tw: -0.45, hw: -0.28, lh: [46, -22], ca: -48, rp: 0.9, hn: 0.14 }), 'l'],
         [26, bh({ px: 4, py: 84, sp: 0.4, tw: -0.1, lh: [34, -30], ca: 10 }), 'io'],
         [34, null, 'io']
@@ -150,42 +201,59 @@
       keys: [
         [0, null],
         [4, bh({ px: -4, py: 80, sp: 0.42, tw: 0.3, hw: 0.2, lh: [22, -50], ca: -100, hn: -0.02, rp: 0.3 }), 'io'],
-        [8, bh({ px: 4, py: 89, sp: -0.08, ch: -0.06, tw: -0.4, hw: -0.25, lh: [34, 26], le: -1, ca: 72, lp: 0.4, rp: 0.5, hn: -0.05 }), 'o'],
-        [12, bh({ px: 4, py: 90, sp: -0.12, ch: -0.07, tw: -0.5, hw: -0.3, lh: [26, 40], ca: 98, lp: 0.5, rp: 0.5, hn: -0.08 }), 'l'],
+        [8, bh({ px: 9, py: 88, sp: 0.04, ch: -0.06, tw: -0.4, hw: -0.25, lh: [34, 26], le: -1, ca: 72, lp: 0.4, rp: 0.5, hn: -0.05 }), 'io'],
+        [12, bh({ px: 9, py: 89, sp: 0.0, ch: -0.07, tw: -0.5, hw: -0.3, lh: [26, 40], ca: 98, lp: 0.5, rp: 0.5, hn: -0.08 }), 'l'],
         [22, bh({ px: 0, py: 86, sp: 0.2, lh: [28, -6], ca: 70 }), 'io'],
         [30, null, 'io']
       ]
     },
     PUSH_KICK: {   // old-man's teep: plants the cane tip for balance, leans back, the sole shoves the belly
+      phys: { offBalance: [3, 19] },   // leans on the planted cane while the leg extends (cane = third support point)
       s: 9, a: 3, r: 16, dmg: 44, z: 1, reach: 100, cost: 40, step: 3, hv: 1, force: 150, sd: 50, pl: 2, kick: 1, trail: 'AL',
       keys: [
         [0, null],
-        [5, bh({ px: -3, py: 88, sp: 0.2, lw: 1, lf: [22, 40], lk: 1, lh: [28, -54], ca: -86, hn: -0.04, rp: 0.2 }), 'io'],
-        [9, bh({ px: -7, py: 89, sp: -0.12, ch: -0.04, lw: 1, lf: [72, 50], lt: -0.1, lh: [34, -60], ca: -98, hn: 0.02 }), 'o'],
-        [12, bh({ px: -7, py: 89, sp: -0.13, lw: 1, lf: [73, 50], lh: [34, -60], ca: -98, hn: 0.02 }), 'l'],
-        [19, bh({ px: -4, py: 87, sp: 0.15, lw: 1, lf: [30, 26], lh: [30, -50], ca: -80 }), 'io'],
+        [5, bh({ px: -14, py: 88, sp: 0.04, lw: 1, lf: [22, 40], lk: 1, lh: [28, -54], ca: -86, hn: -0.04, rp: 0.2 }), 'io'],
+        [9, bh({ px: -20, py: 89, sp: -0.22, ch: -0.04, lw: 1, lf: [72, 50], lt: -0.1, lh: [34, -60], ca: -98, hn: 0.02 }), 'o'],
+        [12, bh({ px: -20, py: 89, sp: -0.23, lw: 1, lf: [73, 50], lh: [34, -60], ca: -98, hn: 0.02 }), 'l'],
+        [19, bh({ px: -10, py: 87, sp: 0.1, lw: 1, lf: [19, 7], lh: [30, -50], ca: -80 }), 'io'],
         [28, null, 'io']
       ]
     },
     STAMP_KICK: {   // oblique stamp down onto the lead knee, braced on the planted cane
+      phys: { offBalance: [3, 21] },   // braced on the planted cane: the cane tip is a third support point the COM test can't see
       s: 11, a: 3, r: 18, dmg: 52, z: 2, reach: 98, cost: 46, step: 6, hv: 1, kb: 2, leg: 150, pl: 2, kick: 1, trail: 'AL',
       keys: [
         [0, null],
-        [6, bh({ px: -2, py: 89, sp: 0.15, tw: 0.3, hw: 0.4, lw: 1, lf: [14, 52], lk: 1, lh: [28, -54], ca: -88, hn: -0.04 }), 'io'],
-        [11, bh({ px: 3, py: 83, sp: 0.3, tw: -0.1, hw: -0.2, lw: 1, lf: [64, 22], lt: -0.3, lh: [32, -58], ca: -82, hn: 0.04, rp: 0.5 }), 'o'],
-        [14, bh({ px: 3, py: 82, sp: 0.32, lw: 1, lf: [64, 18], lt: -0.3, lh: [32, -58], ca: -82, hn: 0.04, rp: 0.5 }), 'l'],
-        [22, bh({ px: 0, py: 86, sp: 0.3, lw: 1, lf: [34, 14], lh: [30, -48], ca: -70 }), 'io'],
+        [6, bh({ px: -14, py: 89, sp: 0.02, tw: 0.3, hw: 0.4, lw: 1, lf: [14, 52], lk: 1, lh: [28, -54], ca: -88, hn: -0.04 }), 'io'],
+        [11, bh({ px: -18, py: 84, sp: 0.04, tw: -0.1, hw: -0.2, lw: 1, lf: [64, 22], lt: -0.3, lh: [32, -58], ca: -82, hn: 0.04, rp: 0.5 }), 'o'],
+        [14, bh({ px: -18, py: 83, sp: 0.05, lw: 1, lf: [64, 18], lt: -0.3, lh: [32, -58], ca: -82, hn: 0.04, rp: 0.5 }), 'l'],
+        [19, bh({ px: -10, py: 85, sp: 0.1, lw: 1, lf: [15, 14], lh: [30, -54], ca: -80 }), 'io'],
+        [22, bh({ px: -8, py: 86, sp: 0.15, lw: 1, lf: [15, 7], lh: [30, -48], ca: -70 }), 'io'],
         [32, null, 'io']
       ]
     },
+    CANE_KNEE: {   // UK: engine KNEE numbers unchanged; braced on the planted cane, weight back over the rear foot, rear hand pulls the head into the knee
+      s: 9, a: 4, r: 17, dmg: 90, z: 1, reach: 74, cost: 60, step: 12, hv: 1, kb: 3, up: 1, sd: 60, pl: 2, kick: 1, trail: 'KL',
+      phys: { offBalance: [3, 22] },   // stepping knee: the 12px lunge carries the weight past the rear foot, braced on the cane
+      keys: [
+        [0, null],
+        [5, { px: -12, py: 86, sp: 0.14, lw: 1, lf: [20, 30], lk: 1, lh: [28, -54], ca: -88, rh: [22, -14], re: -1, hn: -0.04 }, 'io'],
+        [9, { px: -18, py: 85, sp: 0.02, ch: -0.02, lw: 1, lf: [36, 58], lt: 0.5, lk: 1, lh: [30, -56], ca: -92, rh: [34, -18], re: -1, hn: 0.04 }, 'o'],
+        [13, { px: -18, py: 85, sp: 0.03, lw: 1, lf: [36, 58], lt: 0.5, lk: 1, lh: [30, -56], ca: -92, rh: [32, -20], re: -1, hn: 0.04 }, 'l'],
+        [18, { px: -12, py: 85, sp: 0.1, lw: 1, lf: [9, 15], lh: [28, -54], ca: -88, rh: [16, -22], re: -1 }, 'io'],
+        [21, { px: -10, py: 85, sp: 0.16, lw: 1, lf: [9, 7], lh: [28, -54], ca: -88, rh: [10, -28], re: -1 }, 'io'],
+        [30, null, 'io']
+      ]
+    },
     CANE_WHEEL: {   // big backhand wheel: cane carried back past the ear, unwound with the hips at head height
+      phys: { offBalance: [27, 35] },   // over-rotated recovery step after the full wheel
       s: 15, a: 3, r: 22, dmg: 92, z: 0, reach: 114, cost: 66, step: 8, hv: 2, kb: 4, wpn: 1, trail: 'W',
       keys: [
         [0, null],
-        [6, bh({ px: -4, py: 86, sp: 0.25, tw: -0.4, hw: -0.3, lh: [8, -10], le: -1, ca: 120, hn: -0.02, lp: 0.2 }), 'io'],
-        [11, bh({ px: -9, py: 85, sp: 0.08, tw: -1.0, hw: -0.7, lh: [-18, 10], le: 1, ca: 168, hn: -0.06, lp: 0.6, rp: 0.0 }), 'io'],
-        [15, bh({ px: 9, py: 82, sp: 0.4, ch: 0.1, tw: 0.6, hw: 0.5, lh: [52, 4], le: 1, ca: 4, lp: 0, rp: 0.9, hn: 0.08 }), 'o'],
-        [18, bh({ px: 11, py: 81, sp: 0.42, tw: 0.9, hw: 0.7, lh: [40, 2], le: 1, ca: -22, rp: 1, hn: 0.1 }), 'l'],
+        [6, bh({ px: -4, py: 86, sp: 0.25, tw: -0.4, hw: -0.3, lh: [20, 10], le: -1, ca: 120, hn: -0.02, lp: 0.2 }), 'io'],
+        [11, bh({ px: -9, py: 85, sp: 0.08, tw: -1.0, hw: -0.7, lh: [-14, 26], le: -1, ca: 168, hn: -0.06, lp: 0.6, rp: 0.0 }), 'io'],
+        [15, bh({ px: 9, py: 82, sp: 0.4, ch: 0.1, tw: 0.6, hw: 0.5, lh: [52, 4], le: -1, ca: 4, lp: 0, rp: 0.9, hn: 0.08 }), 'io'],
+        [18, bh({ px: 11, py: 81, sp: 0.42, tw: 0.9, hw: 0.7, lh: [40, 2], le: -1, ca: -22, rp: 1, hn: 0.1 }), 'l'],
         [30, bh({ px: 3, py: 85, sp: 0.36, tw: 0.3, lh: [32, -30], ca: 20, rp: 0.6 }), 'io'],
         [40, null, 'io']
       ]
@@ -204,38 +272,43 @@
 
     /* ---------------- specials: the blade comes out ---------------- */
     IAIDO: {   // the draw: crook brought to the hip, the blade leaves the shaft in the strike itself
-      s: 9, a: 3, r: 26, dmg: 92, z: 0, reach: 136, cost: 70, step: 14, hv: 2, kb: 4, chip: 12, wpn: 1, trail: 'W',
+      phys: { offBalance: [15, 23] },   // lunge recovery: the sim steps the trailing foot in after the 14px lunge
+      s: 9, a: 3, r: 28, dmg: 86, z: 0, reach: 134, cost: 70, step: 14, hv: 2, kb: 4, chip: 12, wpn: 1, trail: 'W',
       keys: [
         [0, null],
         [5, { px: -5, py: 80, sp: 0.4, ch: 0.08, tw: -0.35, hw: -0.15, lh: [4, -52], le: -1, ca: -162, rh: [-4, -54], re: -1, hn: 0.05, lp: 0.1, rp: 0.3 }, 'io'],
-        [8, { px: 4, py: 77, sp: 0.42, tw: -0.25, hw: -0.1, lh: [26, -40], ca: -130, rh: [-10, -54], re: -1, lw: 1, lf: [36, 7], hn: 0.05, rp: 0.6 }, 'i'],
-        [9, { px: 13, py: 73, sp: 0.44, ch: 0.06, tw: -0.8, hw: -0.5, lh: [58, -8], le: -1, ca: 8, rh: [-24, -48], re: -1, lw: 1, lf: [50, 7], rp: 1, hn: 0.02 }, 'o'],
-        [12, { px: 14, py: 73, sp: 0.42, ch: 0.04, tw: -1.0, hw: -0.6, lh: [52, 14], le: -1, ca: 36, rh: [-26, -46], re: -1, lw: 1, lf: [50, 7], rp: 1, hn: 0.0 }, 'l'],
-        [22, { px: 12, py: 74, sp: 0.42, tw: -0.8, hw: -0.5, lh: [46, -20], ca: -32, rh: [-22, -48], re: -1, lw: 1, lf: [48, 7], rp: 1, hn: 0.02 }, 'io'],
-        [30, { px: 7, py: 79, sp: 0.38, tw: -0.4, lh: [6, -50], ca: -162, rh: [-4, -52], re: -1, lw: 1, lf: [38, 7], rp: 0.6, hn: 0.04 }, 'io'],
+        [8, { px: 2, py: 75, sp: 0.42, tw: -0.45, hw: -0.25, lh: [40, -28], ca: -50, rh: [-10, -54], re: -1, hn: 0.05, rp: 0.6 }, 'i'],
+        [9, { px: 7, py: 73, sp: 0.44, ch: 0.06, tw: -0.8, hw: -0.5, lh: [58, -8], le: -1, ca: 0, rh: [-24, -48], re: -1, rp: 1, hn: 0.02 }, 'o'],
+        [12, { px: 8, py: 73, sp: 0.42, ch: 0.04, tw: -1.0, hw: -0.6, lh: [52, 14], le: -1, ca: 26, rh: [-26, -46], re: -1, rp: 1, hn: 0.0 }, 'l'],
+        [14, { px: 8, py: 73, sp: 0.42, ch: 0.04, tw: -1.04, hw: -0.62, lh: [51, 16], le: -1, ca: 30, rh: [-26, -46], re: -1, rp: 1, hn: 0.0 }, 'l'],
+        [22, { px: 6, py: 74, sp: 0.42, tw: -0.8, hw: -0.5, lh: [46, -20], ca: -32, rh: [-22, -48], re: -1, rp: 1, hn: 0.02 }, 'io'],
+        [30, { px: 1, py: 79, sp: 0.38, tw: -0.4, lh: [6, -50], ca: -162, rh: [-4, -52], re: -1, rp: 0.6, hn: 0.04 }, 'io'],
         [38, null, 'io']
       ]
     },
     CRESCENT: {   // rising diagonal cut from the hip; the cut keeps going as a crescent wave
-      s: 14, a: 1, r: 22, cost: 55,
-      proj: { at: 14, x: 44, y: 74, vx: 118, life: 70, w: 14, dmg: 52, z: 0, hv: 1, kb: 3, wpn: 1, kind: 'blade', draw: drawCrescent },
+      s: 14, a: 1, r: 22, cost: 55, trail: 'W',
+      proj: { at: 14, x: 44, y: 74, vx: 118, life: 70, w: 14, dmg: 46, z: 0, hv: 1, kb: 3, wpn: 1, kind: 'blade', draw: drawCrescent },
       keys: [
         [0, null],
         [7, { px: -6, py: 78, sp: 0.42, tw: -0.35, hw: -0.2, lh: [2, -54], le: -1, ca: -162, rh: [-6, -54], re: -1, hn: 0.06, rp: 0.3 }, 'io'],
-        [12, { px: -2, py: 77, sp: 0.44, tw: -0.3, lh: [22, -48], ca: -140, rh: [-14, -52], re: -1, hn: 0.04, rp: 0.4 }, 'i'],
-        [14, { px: 8, py: 84, sp: 0.12, ch: -0.04, tw: -0.9, hw: -0.5, lh: [46, 24], le: -1, ca: 52, rh: [-24, -46], re: -1, lw: 1, lf: [40, 7], rp: 0.9, hn: -0.04 }, 'o'],
-        [20, { px: 8, py: 85, sp: 0.08, tw: -1.0, hw: -0.55, lh: [36, 40], ca: 82, rh: [-24, -46], re: -1, lw: 1, lf: [40, 7], rp: 0.9, hn: -0.06 }, 'l'],
-        [30, { px: 4, py: 82, sp: 0.38, tw: -0.4, lh: [4, -50], ca: -162, rh: [-4, -52], re: -1, lw: 1, lf: [32, 7], hn: 0.04 }, 'io'],
+        [10, { px: -2, py: 77, sp: 0.44, tw: -0.3, lh: [22, -48], ca: -140, rh: [-14, -52], re: -1, hn: 0.04, rp: 0.4 }, 'i'],
+        [12, { px: 4, py: 80, sp: 0.3, tw: -0.6, hw: -0.35, lh: [38, -28], le: -1, ca: -55, rh: [-20, -48], re: -1, rp: 0.7, hn: 0.02 }, 'i'],
+        [14, { px: 8, py: 82, sp: 0.12, ch: -0.04, tw: -0.9, hw: -0.5, lh: [46, 24], le: -1, ca: 52, rh: [-24, -46], re: -1, rp: 0.9, hn: -0.04 }, 'l'],
+        [20, { px: 2, py: 85, sp: 0.08, tw: -1.0, hw: -0.55, lh: [36, 40], ca: 82, rh: [-24, -46], re: -1, rp: 0.9, hn: -0.06 }, 'l'],
+        [25, { px: 6, py: 83, sp: 0.24, tw: -0.7, hw: -0.4, lh: [34, -8], le: -1, ca: -30, rh: [-14, -50], re: -1, rp: 0.7, hn: 0.0 }, 'io'],
+        [30, { px: 4, py: 82, sp: 0.38, tw: -0.4, lh: [4, -50], ca: -162, rh: [-4, -52], re: -1, hn: 0.04 }, 'io'],
         [37, null, 'io']
       ]
     },
     MIRROR_POND: {   // parry stance: crook at the hip, thumb on the collar, weight sunk and perfectly still
-      type: 'stance', len: 36, cost: 30, counter: { w: [4, 24], riposte: 'RIPOSTE' },
+      type: 'stance', len: 36, phys: { offBalance: [0, 1] },   // parry stance, not a strike: no weight transfer to measure
+      cost: 30, counter: { w: [4, 24], riposte: 'RIPOSTE' },
       keys: [
         [0, null],
         [4, { px: -7, py: 78, sp: 0.3, ch: 0.04, tw: -0.4, hw: -0.25, lh: [6, -46], le: -1, ca: -162, rh: [-4, -52], re: -1, hn: 0.12, lp: 0.1, rp: 0.3 }, 'o'],
         [22, { px: -8, py: 77, sp: 0.31, ch: 0.04, tw: -0.42, hw: -0.26, lh: [7, -46], ca: -162, rh: [-5, -52], re: -1, hn: 0.14, rp: 0.3 }, 'l'],
-        [30, { px: -5, py: 82, sp: 0.32, tw: -0.25, lh: [14, -40], ca: -80, rh: [-10, -48], re: 1, hn: 0.04 }, 'io'],
+        [30, { px: -5, py: 82, sp: 0.32, tw: -0.25, lh: [14, -40], ca: -80, rh: [-10, -48], re: -1, hn: 0.04 }, 'io'],
         [36, null, 'io']
       ]
     },
@@ -243,9 +316,10 @@
       s: 3, a: 3, r: 22, dmg: 84, z: 0, reach: 122, cost: 0, hv: 2, kb: 4, wpn: 1, trail: 'W', motion: [[0, 4, 40]],
       keys: [
         [0, { px: -8, py: 77, sp: 0.31, tw: -0.42, hw: -0.26, lh: [7, -46], le: -1, ca: -162, rh: [-5, -52], re: -1, hn: 0.14 }],
-        [3, { px: 12, py: 74, sp: 0.44, tw: -0.9, hw: -0.55, lh: [58, -6], le: -1, ca: 6, rh: [-24, -48], re: -1, lw: 1, lf: [48, 7], rp: 1, hn: 0.02 }, 'o'],
-        [6, { px: 13, py: 74, sp: 0.42, tw: -1.05, hw: -0.6, lh: [50, 14], ca: 34, rh: [-26, -46], re: -1, lw: 1, lf: [48, 7], rp: 1, hn: 0.0 }, 'l'],
-        [18, { px: 8, py: 79, sp: 0.4, tw: -0.5, lh: [6, -50], ca: -162, rh: [-4, -52], re: -1, lw: 1, lf: [38, 7], rp: 0.6, hn: 0.04 }, 'io'],
+        [3, { px: 6, py: 74, sp: 0.44, tw: -0.9, hw: -0.55, lh: [52, -10], le: -1, ca: 6, rh: [-24, -48], re: -1, rp: 1, hn: 0.02 }, 'l'],
+        [6, { px: 7, py: 74, sp: 0.42, tw: -1.05, hw: -0.6, lh: [50, 14], ca: 34, rh: [-26, -46], re: -1, rp: 1, hn: 0.0 }, 'l'],
+        [8, { px: 7, py: 74, sp: 0.42, tw: -1.08, hw: -0.62, lh: [49, 16], ca: 38, rh: [-26, -46], re: -1, rp: 1, hn: 0.0 }, 'l'],
+        [18, { px: 2, py: 79, sp: 0.4, tw: -0.5, lh: [6, -50], ca: -162, rh: [-4, -52], re: -1, rp: 0.6, hn: 0.04 }, 'io'],
         [28, null, 'io']
       ]
     },
@@ -254,59 +328,94 @@
       keys: [
         [0, null],
         [6, bh({ px: -2, py: 82, sp: 0.45, tw: 0.3, lh: [38, -34], le: -1, ca: 120, hn: 0.0, rp: 0.3 }), 'io'],
-        [11, bh({ px: 8, py: 72, sp: 0.78, ch: 0.12, tw: -0.2, lh: [54, -60], ca: 128, lw: 1, lf: [40, 7], rp: 0.9, hn: 0.0 }), 'o'],
-        [14, bh({ px: 8, py: 72, sp: 0.79, tw: -0.22, lh: [55, -62], ca: 128, lw: 1, lf: [40, 7], rp: 0.9, hn: 0.0 }), 'l'],
-        [22, bh({ px: -8, py: 85, sp: 0.0, ch: -0.05, tw: 0.4, hw: 0.3, lh: [10, -16], le: -1, ca: 110, lw: 1, lf: [28, 7], lp: 0.4, hn: -0.05 }), 'o'],
+        [11, bh({ px: 8, py: 72, sp: 0.78, ch: 0.12, tw: -0.2, lh: [54, -60], ca: 128, rp: 0.9, hn: 0.0 }), 'o'],
+        [14, bh({ px: 8, py: 72, sp: 0.79, tw: -0.22, lh: [55, -62], ca: 128, rp: 0.9, hn: 0.0 }), 'l'],
+        [22, bh({ px: -8, py: 85, sp: 0.0, ch: -0.05, tw: 0.4, hw: 0.3, lh: [10, -16], le: -1, ca: 110, lp: 0.4, hn: -0.05 }), 'o'],
         [38, null, 'io']
       ]
     },
 
     /* ---------------- super ---------------- */
     PETALS: {   // Hundred Petals: glides in drawing, five cuts alternating rising and falling, then the slow sheathe
+      phys: { offBalance: [16, 44] },   // gliding cuts: the trailing foot is stepping (sim step), weight falls onto it
       hits: [[12, 3], [17, 3], [22, 3], [27, 3], [33, 4]], r: 28, dmg: 42, z: 0, reach: 122, cost: 0, hv: 1, kb: 2, wpn: 1, trail: 'W',
       motion: [[6, 34, 44]], inv: [0, 12],
       keys: [
         [0, null],
         [6, { px: -6, py: 76, sp: 0.44, tw: -0.4, hw: -0.2, lh: [4, -52], le: -1, ca: -162, rh: [-4, -54], re: -1, hn: 0.08, rp: 0.4 }, 'io'],
-        [12, { px: 12, py: 73, sp: 0.44, tw: -0.9, hw: -0.5, lh: [58, -6], ca: 6, rh: [-24, -48], re: -1, lw: 1, lf: [48, 7], rp: 1, hn: 0.02 }, 'o'],
-        [15, { px: 8, py: 80, sp: 0.22, tw: -0.2, lh: [22, 36], le: 1, ca: 110, rh: [-16, -46], re: -1, lw: 1, lf: [40, 7], rp: 0.8, hn: -0.04 }, 'io'],
-        [17, { px: 12, py: 75, sp: 0.55, tw: -0.8, hw: -0.4, lh: [50, -36], le: -1, ca: -40, rh: [-20, -46], re: -1, lw: 1, lf: [46, 7], rp: 1, hn: 0.1 }, 'o'],
-        [20, { px: 8, py: 77, sp: 0.4, tw: 0.3, hw: 0.2, lh: [-2, -44], le: -1, ca: -165, rh: [-16, -46], re: -1, lw: 1, lf: [42, 7], rp: 0.7, hn: 0.06 }, 'io'],
-        [22, { px: 12, py: 82, sp: 0.18, tw: -0.9, hw: -0.5, lh: [46, 24], le: -1, ca: 50, rh: [-22, -46], re: -1, lw: 1, lf: [46, 7], rp: 1, hn: -0.04 }, 'o'],
-        [25, { px: 8, py: 84, sp: 0.05, tw: 0.2, lh: [-2, 40], le: 1, ca: 115, rh: [-16, -46], re: -1, lw: 1, lf: [42, 7], rp: 0.8, hn: -0.08 }, 'io'],
-        [27, { px: 12, py: 74, sp: 0.58, tw: -0.7, hw: -0.4, lh: [52, -26], le: 1, ca: -22, rh: [-22, -46], re: -1, lw: 1, lf: [48, 7], rp: 1, hn: 0.1 }, 'o'],
-        [30, { px: 5, py: 76, sp: 0.46, tw: 0.4, hw: 0.3, lh: [0, -48], le: -1, ca: -150, rh: [-14, -50], re: -1, lw: 1, lf: [40, 7], rp: 0.6, hn: 0.06 }, 'io'],
-        [33, { px: 16, py: 71, sp: 0.46, ch: 0.06, tw: -1.0, hw: -0.6, lh: [60, -2], le: -1, ca: 6, rh: [-26, -46], re: -1, lw: 1, lf: [52, 7], rp: 1, hn: 0.02 }, 'o'],
-        [37, { px: 16, py: 71, sp: 0.45, tw: -1.1, hw: -0.65, lh: [54, 16], ca: 32, rh: [-26, -46], re: -1, lw: 1, lf: [52, 7], rp: 1, hn: 0.0 }, 'l'],
-        [48, { px: 10, py: 78, sp: 0.42, tw: -0.5, lh: [4, -50], ca: -162, rh: [-4, -52], re: -1, lw: 1, lf: [42, 7], rp: 0.7, hn: 0.04 }, 'io'],
+        [9, { px: 4, py: 74, sp: 0.44, tw: -0.6, hw: -0.3, lh: [30, -32], le: -1, ca: -60, rh: [-14, -52], re: -1, rp: 0.7, hn: 0.05 }, 'i'],
+        [12, { px: 4, py: 73, sp: 0.44, tw: -0.9, hw: -0.5, lh: [54, -6], le: -1, ca: 4, rh: [-24, -48], re: -1, rp: 1, hn: 0.02 }, 'o'],
+        [15, { px: 2, py: 78, sp: 0.3, tw: -0.5, hw: -0.3, lh: [40, 22], le: -1, ca: 100, rh: [-18, -46], re: -1, rp: 0.8, hn: -0.02 }, 'io'],
+        [17, { px: 5, py: 75, sp: 0.5, tw: -0.8, hw: -0.4, lh: [50, -14], le: -1, ca: -40, rh: [-20, -46], re: -1, rp: 1, hn: 0.08 }, 'l'],
+        [20, { px: 2, py: 76, sp: 0.42, tw: -0.3, hw: -0.1, lh: [30, -26], le: -1, ca: -150, rh: [-16, -46], re: -1, rp: 0.7, hn: 0.06 }, 'io'],
+        [22, { px: 5, py: 80, sp: 0.24, tw: -0.8, hw: -0.45, lh: [48, 12], le: -1, ca: 50, rh: [-22, -46], re: -1, rp: 1, hn: -0.02 }, 'l'],
+        [25, { px: 2, py: 80, sp: 0.2, tw: -0.4, hw: -0.2, lh: [34, 30], le: -1, ca: 115, rh: [-16, -46], re: -1, rp: 0.8, hn: -0.04 }, 'io'],
+        [27, { px: 5, py: 75, sp: 0.5, tw: -0.75, hw: -0.4, lh: [52, -10], le: -1, ca: -22, rh: [-22, -46], re: -1, rp: 1, hn: 0.08 }, 'l'],
+        [30, { px: 1, py: 75, sp: 0.44, tw: -0.3, hw: -0.1, lh: [30, -28], le: -1, ca: -150, rh: [-14, -50], re: -1, rp: 0.7, hn: 0.06 }, 'io'],
+        [33, { px: 8, py: 72, sp: 0.46, ch: 0.06, tw: -1.0, hw: -0.6, lh: [58, -2], le: -1, ca: 6, rh: [-26, -46], re: -1, rp: 1, hn: 0.02 }, 'io'],
+        [37, { px: 9, py: 71, sp: 0.45, tw: -1.1, hw: -0.65, lh: [54, 16], le: -1, ca: 32, rh: [-26, -46], re: -1, rp: 1, hn: 0.0 }, 'l'],
+        [48, { px: 4, py: 78, sp: 0.42, tw: -0.5, lh: [4, -50], le: -1, ca: -162, rh: [-4, -52], re: -1, rp: 0.7, hn: 0.04 }, 'io'],
         [61, null, 'io']
+      ]
+    },
+
+    /* ---------------- ground and clinch: the cane, never the fists ---------------- */
+    GNP_CANE: {   // mounted: both hands raise the cane tip-down, then drive the ferrule into the body below
+      type: 'anim', len: 24,
+      keys: [
+        [0, gt({ lh: [26, -4], rh: [18, -2], re: -1, ca: -60 })],
+        [5, gt({ py: 44, sp: 0.1, tw: 0.1, hn: 0.15, lh: [14, 30], le: -1, rh: [8, 26], re: -1, ca: -84 }), 'io'],
+        [9, gt({ py: 36, sp: 0.7, ch: 0.12, tw: 0.4, hn: 0.4, lh: [40, -44], le: -1, rh: [32, -38], re: -1, ca: -86 }), 'io'],
+        [11, gt({ py: 35, sp: 0.72, ch: 0.12, tw: 0.42, hn: 0.42, lh: [41, -48], le: -1, rh: [33, -42], re: -1, ca: -86 }), 'l'],
+        [24, gt({ lh: [26, -4], rh: [18, -2], re: -1, ca: -60 }), 'io']
+      ]
+    },
+    CLINCH_CROOK: {   // clinch P: cane reversed, the crook end rammed up into the jaw
+      type: 'anim', len: 22,
+      keys: [
+        [0, null],
+        [3, { px: -2, sp: 0.28, tw: 0.3, lh: [6, -10], le: -1, ca: 175, rh: [10, 2], re: -1, hn: 0.0 }, 'io'],
+        [7, { px: 3, sp: 0.4, tw: -0.5, hw: -0.3, lh: [30, 8], le: -1, ca: 168, rh: [12, 4], re: -1, hn: 0.1, lp: 0.6 }, 'io'],
+        [9, { px: 3, sp: 0.4, tw: -0.52, hw: -0.3, lh: [31, 9], ca: 168, rh: [12, 4], re: -1, hn: 0.1, lp: 0.6 }, 'l'],
+        [22, null, 'io']
+      ]
+    },
+    CLINCH_BAR: {   // clinch K: both hands on the shaft, the cane driven across the face like a bar
+      type: 'anim', len: 23,
+      keys: [
+        [0, null],
+        [4, { px: -3, sp: 0.2, tw: 0.2, lh: [8, -6], le: -1, ca: -150, rh: [4, -14], re: -1, hn: 0.05 }, 'io'],
+        [8, { px: 4, sp: 0.45, ch: 0.1, tw: 0.0, lh: [32, 10], le: -1, ca: -172, rh: [26, 10], re: -1, hn: 0.15, rp: 0.8 }, 'io'],
+        [10, { px: 4, sp: 0.46, ch: 0.1, lh: [33, 9], ca: -172, rh: [27, 9], re: -1, hn: 0.15, rp: 0.8 }, 'l'],
+        [23, null, 'io']
       ]
     },
 
     /* ---------------- Eclipse finisher ---------------- */
     FIN: {   // The Moment After: stillness, one unseen draw (only its end is ever visible), the slow sheathe, the click
-      type: 'anim', len: 140,
+      type: 'anim', len: 140, vanish: [25, 30],
       keys: [
         [0, null],
         [14, { px: -5, py: 81, sp: 0.38, tw: -0.35, hw: -0.2, lh: [4, -52], le: -1, ca: -162, rh: [-4, -54], re: -1, hn: 0.1, rp: 0.3 }, 'io'],
         [25, { px: -7, py: 76, sp: 0.42, tw: -0.4, hw: -0.22, lh: [4, -50], ca: -162, rh: [-4, -54], re: -1, hn: 0.16, rp: 0.4 }, 'io'],
-        [26, { px: 15, py: 70, sp: 0.4, ch: 0.04, tw: -1.1, hw: -0.7, lh: [56, 20], le: -1, ca: 34, rh: [-28, -44], re: -1, lw: 1, lf: [54, 7], rp: 1, hn: -0.02 }, 'o'],
+        [30, { px: 15, py: 70, sp: 0.4, ch: 0.04, tw: -1.1, hw: -0.7, lh: [56, 20], le: -1, ca: 34, rh: [-28, -44], re: -1, lw: 1, lf: [54, 7], rp: 1, hn: -0.02 }, 'l'],
         [60, { px: 15, py: 70, sp: 0.4, tw: -1.1, hw: -0.7, lh: [56, 20], ca: 34, rh: [-28, -44], re: -1, lw: 1, lf: [54, 7], rp: 1, hn: 0.02 }, 'l'],
         [74, { px: 14, py: 72, sp: 0.4, tw: -0.8, hw: -0.5, lh: [46, -20], ca: -34, rh: [-26, -46], re: -1, lw: 1, lf: [54, 7], rp: 1, hn: 0.04 }, 'o'],
         [99, { px: 11, py: 76, sp: 0.4, tw: -0.4, hw: -0.25, lh: [4, -48], ca: -162, rh: [-4, -50], re: -1, lw: 1, lf: [50, 7], rp: 0.8, hn: 0.06 }, 'io'],
         [118, { px: 10, py: 78, sp: 0.38, tw: -0.35, lh: [4, -50], ca: -162, rh: [-4, -52], re: -1, lw: 1, lf: [48, 7], rp: 0.7, hn: 0.04 }, 'io'],
-        [140, { px: 4, py: 86, sp: 0.34, ch: 0.1, lh: [28, -52], le: -1, ca: -88, rh: [-16, -44], re: 1, lw: 1, lf: [36, 7], hn: 0.12 }, 'io']
+        [140, { px: 4, py: 86, sp: 0.34, ch: 0.1, lh: [28, -52], le: -1, ca: -88, rh: [6, -32], re: -1, lw: 1, lf: [36, 7], hn: 0.12 }, 'io']
       ]
     },
     FIN_VICTIM: {   // frozen upright through the cut and the sheathe; at the click the body lets go
       type: 'victim', len: 170,
-      path: [[0, 0, 0, 0, 1, 1], [26, -4, 0, 0, 1, 1], [104, -4, 0, 0, 1, 1], [112, -2, -2, -0.04, 1, 1], [134, 8, -24, -0.3, 1, 1], [152, 14, -32, -1.45, 1, 1], [170, 14, -32, -1.52, 1, 1]],
+      path: [[0, 0, 0, 0, 1, 1], [26, -4, 0, 0, 1, 1], [104, -4, 0, 0, 1, 1], [112, -2, -2, -0.04, 1, 1], [130, 4, 0, -0.2, 1, 1], [146, 10, 0, -1.2, 1, 1], [154, 12, 0, -1.6, 1, 1], [170, 12, 0, -1.55, 1, 1]],
       keys: [
         [0, { px: -2, py: 82, sp: 0.2, hn: 0.35, lh: [18, -26], rh: [6, -30] }],
         [26, { px: -4, py: 85, sp: -0.06, hn: -0.18, lh: [26, -18], rh: [14, -22] }, 'o'],
         [104, { px: -4, py: 85, sp: -0.07, hn: -0.2, lh: [26, -20], rh: [14, -24] }, 'l'],
-        [124, { px: 0, py: 58, sp: 0.5, hn: 0.6, lh: [12, -44], rh: [2, -48], lw: 1, rw: 1, lf: [24, 6], rf: [-20, 6] }, 'i'],
-        [170, { px: 0, py: 54, sp: 0.6, hn: 0.7, lh: [16, -50], rh: [6, -52], lw: 1, rw: 1, lf: [24, 6], rf: [-20, 6] }, 'io']
+        [128, { px: 0, py: 62, sp: 0.4, hn: 0.5, lh: [12, -44], rh: [2, -48], lw: 1, rw: 1, lf: [22, 6], rf: [-22, 6] }, 'i'],
+        [150, { px: 0, py: 84, sp: 0.1, hn: 0.3, lh: [30, 10], rh: [20, 6], le: -1, re: -1, lw: 1, rw: 1, lf: [6, 4], rf: [-8, 4] }, 'io'],
+        [170, { px: 0, py: 86, sp: 0.05, hn: 0.3, lh: [34, 6], rh: [24, 2], le: -1, re: -1, lw: 1, rw: 1, lf: [6, 2], rf: [-8, 2] }, 'io']
       ]
     }
   };
@@ -323,9 +432,9 @@
     homeArena: 'monastery',
     color: '#9fd4c8',
     backstory: 'Ren swept the monastery steps for forty winters, and the monks forgot he had ever taught their best swordsmen. When the abbots opened the courtyard to fights for coin, he watched his old students sell the forms he gave them, and that evening the cane he leaned on came out of its own shaft for the first time in a generation. He moves like the bell at dusk: slowly, then all at once, then slowly again. No one at the monastery has ever seen the blade, only the moment after.',
-    weapon: { kind: 'cane', name: 'Cane-sword', hand: 'L', len: CANE_LEN, w: 2.4, angle: CANE_ANG, draw: drawCane, tip: caneTip },
+    weapon: { kind: 'cane', name: 'Cane-sword', hand: 'L', len: CANE_LEN, w: 2.4, angle: CANE_ANG, draw: drawCane, tip: caneTip, accent: true },
     hands: 'bare',
-    stats: { power: 102, speed: 90, reach: 110, stamina: 92, grapple: 86 },
+    stats: { power: 92, speed: 90, reach: 106, stamina: 92, grapple: 86 },
     physics: { mass: 72, height: 106, accel: 5, walk: 37, balance: 900, stance: 22 },
     stance: STANCE,
     gait: { bob: 1.4, sway: 1.8, lean: 0.02 },
@@ -365,6 +474,7 @@
             x.tube(c, [r, p1, p2], 3.6, 1.4); c.fill();
           }
         },
+        { layer: 'back', accent: true, draw: slashTrail },   // behind the body: only the arc beyond the silhouette shows
         { // Eclipse: the single cut, a crescent hanging in the air after the unseen draw
           layer: 'front', accent: true,
           draw: function (c, J, x, col) {
@@ -372,7 +482,7 @@
             var mf = (x.f.mq || 0) / 4; if (mf < 26 || mf > 100) return;
             var al = mf < 30 ? (mf - 26) / 4 : mf > 74 ? Math.max(0, (100 - mf) / 26) : 1;
             c.save(); c.globalAlpha = al;
-            c.beginPath(); c.moveTo(30, 96); c.quadraticCurveTo(100, 140, 120, 196); c.quadraticCurveTo(92, 150, 30, 96); c.closePath(); c.fill();
+            c.beginPath(); c.moveTo(40, 92); c.quadraticCurveTo(108, 128, 126, 186); c.quadraticCurveTo(100, 136, 40, 92); c.closePath(); c.fill();
             c.restore();
           }
         }
@@ -381,7 +491,7 @@
 
     normals: {
       P: 'CANE_POKE', FP: 'CANE_THRUST', BP: 'TEMPLE_RAP', DP: 'SHIN_RAP', UP: 'RISING_CANE',
-      K: 'PUSH_KICK', FK: 'STAMP_KICK', BK: 'CANE_WHEEL', DK: 'CANE_SWEEP', UK: 'KNEE', G: 'GRAB', DG: null
+      K: 'PUSH_KICK', FK: 'STAMP_KICK', BK: 'CANE_WHEEL', DK: 'CANE_SWEEP', UK: 'CANE_KNEE', G: 'GRAB', DG: null
     },
     combos: [
       { name: 'Three Courtesies', input: 'P,D+P,P', moves: ['CANE_POKE', 'SHIN_RAP', 'CANE_THRUST'], tip: 'Head, shin, then the long body thrust (release down before the last press). Ends at cane range.' },
@@ -395,6 +505,8 @@
     ],
     super: { name: 'Hundred Petals', move: 'PETALS', meter: 1000, tip: 'Grab + Kick with a full meter: a gliding flurry of five cuts that ends in a resheathing click.' },
     finisher: { name: 'The Moment After', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO, while they are dazed. One draw nobody sees.' },
+    gnp: 'GNP_CANE',
+    clinch: { P: 'CLINCH_CROOK', K: 'CLINCH_BAR' },
     moves: MOVES
   });
 })();

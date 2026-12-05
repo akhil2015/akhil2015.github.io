@@ -5,7 +5,13 @@
   const SCREENS = ['start', 'levels', 'garage', 'settings', 'ranks', 'pause', 'busted', 'cleared'];
   let level = 0, gi = 0, mi = 0, resetArm = 0, lastMoney = -1, bannerT = null;
 
-  function show(id) { SCREENS.forEach(s => $(s).classList.toggle('off', s !== id)); if (id) { clearTimeout(bannerT); $('banner').classList.remove('on'); } }
+  /* result/pause screens ignore taps for a moment after appearing, so a finger still on the screen
+     from driving can't hit Home/Districts/Retry by accident */
+  const shownAt = {}, GUARD = ['pause', 'busted', 'cleared'];
+  document.addEventListener('click', e => {
+    for (const id of GUARD) { const sc = $(id); if (sc && sc.contains(e.target) && performance.now() - (shownAt[id] || 0) < 600) { e.preventDefault(); e.stopImmediatePropagation(); return; } }
+  }, true);
+  function show(id) { if (id) shownAt[id] = performance.now(); SCREENS.forEach(s => $(s).classList.toggle('off', s !== id)); if (id) { clearTimeout(bannerT); $('banner').classList.remove('on'); } }
   function hud(on) { $('hud').classList.toggle('off', !on); if (!on) { U.hint(null); $('banner').classList.remove('on'); } }
   const uiSfx = k => { try { if (HT.audio && HT.audio.ui) HT.audio.ui(k); } catch (e) { } };
   const endlessOpen = () => HT.save.open > 3;

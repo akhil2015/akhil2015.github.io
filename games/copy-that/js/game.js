@@ -791,10 +791,18 @@
       if (e.pointerType === 'mouse' && !e.buttons) { ptr = null; return; }
       if (!active()) { ptr = null; return; }
       ptr.maxD = Math.max(ptr.maxD, Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy));
-      const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
-      if (Math.hypot(dx, dy) > 22) {
-        ptr.swiped = true;
-        setWant(Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), z: 0 } : { x: 0, z: Math.sign(dy) });
+      /* deliberate swipes only: distance scales with the screen, one axis must clearly dominate,
+         a U-turn needs a longer swipe, and one drag turns once unless it clearly changes direction */
+      const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, ax = Math.abs(dx), ay = Math.abs(dy), dist = Math.hypot(dx, dy);
+      const T = Math.max(30, Math.min(innerWidth, innerHeight) * .08);
+      if (dist > 12) ptr.moved = true;
+      if (dist > T && Math.max(ax, ay) > 1.35 * Math.min(ax, ay)) {
+        const d = ax > ay ? { x: Math.sign(dx), z: 0 } : { x: 0, z: Math.sign(dy) };
+        if (ptr.lastD && same(d, ptr.lastD)) { ptr.x = e.clientX; ptr.y = e.clientY; return; }
+        const back = pl && !pl.stopped && opp(d, pl.d);
+        if (back && dist < T * 1.9) return;          // wait: U-turn must be clearly intended
+        ptr.swiped = true; ptr.lastD = d;
+        setWant(d);
         ptr.x = e.clientX; ptr.y = e.clientY;
       }
     });

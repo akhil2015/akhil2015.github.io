@@ -4,30 +4,74 @@
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark only">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Umbra: silhouette fighting game</title>
+<meta name="description" content="Umbra is a free silhouette fighting game in your browser. Ten backlit fighters, special moves, weapons and Eclipse finishers. Fight the CPU, a friend on the same device, or anyone online.">
 <meta name="theme-color" content="#0b0710">
+<meta name="application-name" content="Umbra">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Umbra">
-<title>Umbra</title>
-<meta name="description" content="Umbra: a silhouette fighting game. Ten backlit fighters, special moves, weapons and Eclipse finishers. Fight the CPU, a friend on the same device, or anyone online.">
-<meta property="og:title" content="Umbra">
-<meta property="og:description" content="Silhouette fighting. Specials, weapons, Eclipse finishers. Online PvP in your browser.">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bluexebra">
+<meta property="og:title" content="Umbra: silhouette fighting">
+<meta property="og:description" content="Ten backlit fighters, specials, weapons and Eclipse finishers. Free in your browser: vs CPU, local 2P or online.">
+<meta property="og:image" content="icons/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two silhouette fighters squaring off against a glowing dusk sky in Umbra">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Umbra: silhouette fighting">
+<meta name="twitter:description" content="Ten backlit fighters, specials, weapons and Eclipse finishers. Free in your browser.">
+<meta name="twitter:image" content="icons/og-image.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<canvas id="cv"></canvas>
+<body class="home-bg">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-join" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></symbol>
+  <symbol id="i-train" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12"/></symbol>
+  <symbol id="i-duo" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></symbol>
+  <symbol id="i-snd" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13v2"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 20 9 4l4 9 3-4 5 11z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 14a9 9 0 0 0 7 7M21 10a9 9 0 0 0-7-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-eclipse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 4.5a8 8 0 0 1 0 15 9 9 0 0 0 0-15z" fill="currentColor"/></symbol>
+</svg>
+
+<canvas id="cv" aria-hidden="true"></canvas>
+<div id="veil"></div>
 
 <!-- in-fight HUD -->
 <div id="hud" hidden>
   <div class="side s0">
-    <div class="nm"><span class="name">Player</span><span class="you">YOU</span></div>
+    <div class="nm"><span class="name">P1</span><span class="you">YOU</span></div>
     <div class="bar hp"><b></b><i></i></div>
     <div class="bar st"><i></i></div>
     <div class="kds"></div>
@@ -38,166 +82,242 @@
     <div class="net"><span class="ping"></span><svg class="conn" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10.5 10.5 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.3"/></svg></div>
   </div>
   <div class="side s1">
-    <div class="nm"><span class="name">CPU</span><span class="you">YOU</span></div>
+    <div class="nm"><span class="name">P2</span><span class="you">YOU</span></div>
     <div class="bar hp"><b></b><i></i></div>
     <div class="bar st"><i></i></div>
     <div class="kds"></div>
   </div>
-  <button class="icon-btn" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+  <div class="hud-btns">
+    <button class="icon-btn" id="pauseBtn" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    <button class="icon-btn" id="trainMoves" data-act="moves" aria-label="Move list" title="Move list" hidden><svg><use href="#i-list"/></svg></button>
+    <button class="icon-btn" id="trainEcl" data-act="practiceEcl" aria-label="Practice Eclipse" title="Practice Eclipse" hidden><svg><use href="#i-eclipse"/></svg></button>
+  </div>
 </div>
 <div id="card"><span></span><small></small></div>
 <div id="flash"></div>
 <div id="tape" hidden></div>
 <div id="touch" hidden></div>
-<div id="rotate" hidden><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M3 14a9 9 0 0 0 7 7M21 10a9 9 0 0 0-7-7"/></svg><span>Turn your phone sideways for the best view</span><button aria-label="Dismiss">&times;</button></div>
+<div id="inputs" hidden></div>
+<div id="meters" hidden><div class="mt m0"><i></i></div><div class="mt m1"><i></i></div></div>
+<div id="rotate" hidden><svg><use href="#i-rotate"/></svg><span>Turn sideways for a wider view</span><button aria-label="Dismiss"><svg><use href="#i-close"/></svg></button></div>
 
 <!-- home -->
-<section class="screen" id="home">
-  <div class="home-wrap">
+<section class="screen" id="home" aria-label="Main menu">
+  <div class="home-col">
     <header class="brand">
-      <h1>UMBRA</h1>
-      <p>Silhouette fighting &middot; a Bluexebra game</p>
+      <div class="logo" aria-label="Umbra">
+        <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="lg" cx="50%" cy="50%" r="50%"><stop offset="60%" stop-color="#ff6a3d" stop-opacity=".0"/><stop offset="78%" stop-color="#ff6a3d" stop-opacity=".55"/><stop offset="100%" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="31" fill="url(#lg)"/><circle cx="32" cy="32" r="21" fill="#ffd9b0"/><circle cx="38" cy="29" r="20" fill="#0b0710"/></svg>
+        <h1>UMBRA</h1>
+      </div>
+      <p class="tag">Silhouette fighting</p>
     </header>
-    <div class="menu">
-      <div class="group">
-        <div class="glabel">Online</div>
-        <button class="btn primary" data-act="quick"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Quick match</span></button>
-        <div class="row2">
-          <button class="btn" data-act="create"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Create room</span></button>
-          <button class="btn" data-act="join"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg><span>Join code</span></button>
-        </div>
+    <div class="spacer"></div>
+    <nav class="menu" aria-label="Play">
+      <div class="glabel">Online</div>
+      <button class="btn primary xl" data-act="quick"><svg><use href="#i-bolt"/></svg><span>Quick match</span></button>
+      <div class="row2">
+        <button class="btn" data-act="create"><svg><use href="#i-plus"/></svg><span>Create room</span></button>
+        <button class="btn" data-act="join"><svg><use href="#i-join"/></svg><span>Join room</span></button>
       </div>
-      <div class="group">
-        <div class="glabel">Offline</div>
-        <div class="cpu-row">
-          <button class="btn" data-act="cpu"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg><span>vs CPU</span></button>
-          <div class="seg" id="lvl"><button data-lv="0">Easy</button><button data-lv="1">Normal</button><button data-lv="2">Hard</button></div>
-        </div>
-        <button class="btn" data-act="train"><svg viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12"/></svg><span>Training</span></button>
-        <button class="btn" data-act="local"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5"/></svg><span>Local 2P &middot; one device</span></button>
+      <div class="glabel">Offline</div>
+      <div class="cpu-row">
+        <button class="btn" data-act="cpu"><svg><use href="#i-cpu"/></svg><span>vs CPU</span></button>
+        <div class="seg" id="lvl" role="radiogroup" aria-label="CPU difficulty"><button data-lv="0" role="radio">Easy</button><button data-lv="1" role="radio">Normal</button><button data-lv="2" role="radio">Hard</button></div>
       </div>
-      <div class="foot">
-        <button class="chip" data-act="name" aria-label="Edit your name"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span id="nameLbl">Fighter</span></button>
-        <div class="swatches" id="swatches" aria-label="Glove colour"></div>
-        <button class="icon-btn" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
-        <button class="icon-btn" data-act="howto" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button>
-        <button class="icon-btn" data-act="mute" aria-label="Sound"><svg viewBox="0 0 24 24" class="snd-on"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg viewBox="0 0 24 24" class="snd-off"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
+      <div class="row2">
+        <button class="btn" data-act="train"><svg><use href="#i-train"/></svg><span>Training</span></button>
+        <button class="btn" data-act="local"><svg><use href="#i-duo"/></svg><span>Local 2P</span></button>
       </div>
-    </div>
+    </nav>
+    <footer class="home-foot">
+      <label class="name-chip" title="Your name, shown to online opponents"><svg><use href="#i-user"/></svg><input id="homeName" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Enter your name" aria-label="Your name"><svg class="pen"><use href="#i-pen"/></svg></label>
+      <button class="icon-btn" data-act="settings" aria-label="Settings" title="Settings"><svg><use href="#i-gear"/></svg></button>
+      <button class="icon-btn" data-act="howto" aria-label="How to play" title="How to play"><svg><use href="#i-help"/></svg></button>
+      <button class="icon-btn" data-act="mute" aria-label="Sound on or off" title="Sound (M)"><svg class="snd-on"><use href="#i-snd"/></svg><svg class="snd-off"><use href="#i-mute"/></svg></button>
+    </footer>
+  </div>
+  <div class="now" aria-hidden="true"><b id="nowArena"></b><span id="nowFight"></span></div>
+  <div class="studio">a <b>Bluexebra</b> game</div>
+</section>
+
+<!-- character select (versus layout) -->
+<section class="screen" id="select" aria-label="Character select">
+  <canvas id="selCv" aria-hidden="true"></canvas>
+  <div class="sel-top">
+    <button class="icon-btn ghost" data-act="selBack" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+    <h2 id="selTitle">Choose your fighter</h2>
+    <span class="mode-tag" id="selMode"></span>
+    <span class="grow"></span>
+    <button class="chip arena-chip" data-act="arenaPick" aria-label="Choose arena"><svg><use href="#i-map"/></svg><span id="selArena">Home arena</span></button>
+  </div>
+  <div class="pcard p0" id="pc0"></div>
+  <div class="pcard p1" id="pc1"></div>
+  <div class="vs" id="selVs"><svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="t" cx="50" cy="50" r="46"/></svg><b>VS</b><small id="selTimer"></small></div>
+  <div class="grid" id="selGrid" role="listbox" aria-label="Fighters"></div>
+  <div class="sel-act"><button class="btn primary lock" data-act="selLock" id="selLock"><svg><use href="#i-lock"/></svg><span>Lock in</span></button></div>
+  <div class="sel-hint" id="selHint"></div>
+  <div class="vs-splash" id="vsSplash" aria-live="polite"><div class="vn v0"></div><div class="vmid"><b>VS</b><small id="vsArena"></small></div><div class="vn v1"></div></div>
+</section>
+
+<!-- arena select -->
+<section class="screen modal" id="arenas" aria-label="Arena select">
+  <div class="panel wide">
+    <div class="phead"><h2>Arena</h2><button class="icon-btn ghost" data-act="back" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="arena-grid" id="arenaGrid"></div>
   </div>
 </section>
 
-<!-- name editor -->
-<section class="screen modal" id="namebox">
+<!-- move list -->
+<section class="screen modal" id="movelist" aria-label="Move list">
+  <div class="panel wide ml-panel">
+    <div class="phead"><div class="ml-who"><h2 id="mlTitle">Move list</h2><span id="mlSub"></span></div><button class="icon-btn ghost" data-act="back" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div id="mlBody" class="scroll"></div>
+  </div>
+</section>
+
+<!-- story -->
+<section class="screen modal" id="story" aria-label="Story">
   <div class="panel small">
-    <h2>Your fighter name</h2>
-    <input id="nameIn" maxlength="14" autocomplete="off" spellcheck="false">
-    <div class="actions"><button class="btn" data-act="back">Cancel</button><button class="btn primary" data-act="saveName">Save</button></div>
+    <div class="phead"><h2 id="stTitle">Story</h2><button class="icon-btn ghost" data-act="back" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div id="stBody" class="scroll"></div>
+  </div>
+</section>
+
+<!-- settings -->
+<section class="screen modal" id="settings" aria-label="Settings">
+  <div class="panel small">
+    <div class="phead"><h2>Settings</h2><button class="icon-btn ghost" data-act="back" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="set scroll" id="setBody">
+      <div class="srow"><label for="setName">Your name</label><input id="setName" class="txt" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Enter your name"></div>
+      <h3>Audio</h3>
+      <div class="srow"><span>Sound</span><button class="sw" role="switch" data-set="sound" aria-label="Sound"></button></div>
+      <div class="srow vol" hidden><label for="volSfx">Effects volume</label><input type="range" id="volSfx" min="0" max="100" step="5"></div>
+      <div class="srow vol" hidden><label for="volMus">Music volume</label><input type="range" id="volMus" min="0" max="100" step="5"></div>
+      <div class="srow" id="rowMusic" hidden><label for="volMusic">Music</label><input type="range" id="volMusic" min="0" max="100" step="5"></div>
+      <h3>Display</h3>
+      <div class="srow" id="rowShake" hidden><span>Screen shake</span><button class="sw" role="switch" data-set="shake" aria-label="Screen shake"></button></div>
+      <div class="srow"><span>Reduce motion</span><button class="sw" role="switch" data-set="motion" aria-label="Reduce motion"></button></div>
+      <div class="srow"><span>Input display in training</span><button class="sw" role="switch" data-set="inputs" aria-label="Input display in training"></button></div>
+      <h3>Touch controls</h3>
+      <div class="srow"><span>Size</span><div class="seg sm" id="tSize" role="radiogroup" aria-label="Touch control size"><button data-v="0.85" role="radio">S</button><button data-v="1" role="radio">M</button><button data-v="1.18" role="radio">L</button></div></div>
+      <div class="srow"><label for="tOpa">Opacity</label><input type="range" id="tOpa" min="30" max="100" step="5"></div>
+    </div>
   </div>
 </section>
 
 <!-- how to play -->
-<section class="screen modal" id="howto">
-  <div class="panel wide">
-    <div class="phead"><h2>How to fight</h2><button class="icon-btn" data-act="back" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <div class="howgrid">
-      <div>
-        <h3>Controls</h3>
-        <table class="keys">
-          <tr><td>Move</td><td><kbd>A</kbd><kbd>D</kbd> &middot; <kbd>W</kbd> up &middot; <kbd>S</kbd> down</td><td class="t">left stick</td></tr>
-          <tr><td>Punch</td><td><kbd>J</kbd></td><td class="t">fist</td></tr>
-          <tr><td>Kick</td><td><kbd>K</kbd></td><td class="t">foot</td></tr>
-          <tr><td>Grab</td><td><kbd>L</kbd></td><td class="t">hand</td></tr>
-          <tr><td>Block</td><td><kbd>Space</kbd> / <kbd>I</kbd></td><td class="t">shield</td></tr>
-          <tr><td>Player 2</td><td>Arrows &middot; <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> <kbd>Shift</kbd> (or Numpad 1 2 3 0)</td><td class="t">right cluster</td></tr>
-        </table>
-        <h3>Rules</h3>
-        <p>3 rounds of 60 s. Win by KO, TKO (3 knockdowns in a round, or taking ground strikes without defending for 3 s) or on the judges' cards. Stamina drains on every strike, whiff and scramble &mdash; a tired fighter hits softer and gets taken down easier. Hitting someone mid-attack is a counter: +50% and a stagger.</p>
-      </div>
-      <div>
-        <h3>Moves</h3>
-        <ul class="moves">
-          <li><b>Jab</b> Punch</li>
-          <li><b>Cross</b> Forward + Punch (or Punch during a jab)</li>
-          <li><b>Hook</b> Back + Punch (or Punch during a cross)</li>
-          <li><b>Body shot</b> Down + Punch</li>
-          <li><b>Uppercut</b> Punch right after a slip or duck</li>
-          <li><b>Leg kick</b> Kick &mdash; stacks up and slows them down</li>
-          <li><b>Body kick</b> Forward + Kick</li>
-          <li><b>Head kick</b> Back + Kick &mdash; slow, huge</li>
-          <li><b>Knee</b> Up + Kick, or Forward + Kick up close</li>
-          <li><b>Clinch</b> Grab up close &rarr; Punch knees, Forward+Punch elbows, Grab trips, Back breaks</li>
-          <li><b>Takedown</b> Down + Grab &mdash; sprawl it by pressing Down as they shoot</li>
-          <li><b>Guard</b> hold Block &middot; Down+Block checks kicks &middot; Back+Block slips &middot; Down ducks</li>
-          <li><b>Ground</b> top: Punch to pound, Kick/Back to stand &middot; bottom: Block covers, Grab scrambles, Back shrimps</li>
-        </ul>
-      </div>
+<section class="screen modal" id="howto" aria-label="How to play">
+  <div class="panel wide how">
+    <div class="phead"><h2>How to play</h2><button class="icon-btn ghost" data-act="back" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="how-tabs" id="howTabs" role="tablist"></div>
+    <div class="how-pages scroll" id="howPages">
+      <article data-pg="Controls">
+        <div class="how-two">
+          <figure class="kb">
+            <figcaption>Keyboard</figcaption>
+            <div class="keys">
+              <div class="kgrp"><div class="krow"><kbd class="ph"></kbd><kbd>W</kbd><kbd class="ph"></kbd></div><div class="krow"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><small>Move &middot; W up, S down</small></div>
+              <div class="kgrp"><div class="krow"><kbd class="b P">J</kbd><kbd class="b K">K</kbd><kbd class="b G">L</kbd></div><div class="krow"><kbd class="b B wide">Space</kbd></div><small>Punch &middot; Kick &middot; Grab &middot; Block</small></div>
+            </div>
+            <p>Player 2 on the same keyboard: arrows, then <kbd>,</kbd> <kbd>.</kbd> <kbd>/</kbd> <kbd>Shift</kbd> (or Numpad 1 2 3 0). <kbd>Esc</kbd> pauses, <kbd>M</kbd> mutes.</p>
+          </figure>
+          <figure class="tc">
+            <figcaption>Touch</figcaption>
+            <svg viewBox="0 0 320 150" class="phone" aria-hidden="true"><rect x="2" y="2" width="316" height="146" rx="22" class="ph-body"/><circle cx="62" cy="98" r="30" class="ph-ring"/><circle cx="70" cy="92" r="13" class="ph-knob"/><g class="ph-btns"><circle cx="252" cy="62" r="15" class="P"/><circle cx="282" cy="92" r="15" class="K"/><circle cx="252" cy="122" r="15" class="G"/><circle cx="222" cy="92" r="15" class="B"/><circle cx="252" cy="92" r="11" class="S"/></g><g class="ph-lbl"><text x="252" y="66">P</text><text x="282" y="96">K</text><text x="252" y="126">G</text><text x="222" y="96">B</text><text x="252" y="96" class="s">SP</text></g><text x="62" y="140" class="ph-cap">drag to move</text></svg>
+            <p>Drag anywhere on the left half to move. The <b>SP</b> button fires your first special, or your super when the meter is full.</p>
+          </figure>
+        </div>
+      </article>
+      <article data-pg="Defend">
+        <div class="how-cards">
+          <div class="hc"><svg viewBox="0 0 80 60" class="ill"><rect x="6" y="8" width="20" height="44" rx="6" class="body"/><rect x="30" y="10" width="10" height="18" rx="3" class="hi"/><path d="M48 18h22M62 12l8 6-8 6" class="arrow"/></svg><h4>High guard</h4><p>Hold <span class="nt"><span class="bt B">B</span></span>. Absorbs punches and head kicks. Blocking costs a little stamina.</p></div>
+          <div class="hc"><svg viewBox="0 0 80 60" class="ill"><rect x="6" y="8" width="20" height="44" rx="6" class="body"/><rect x="30" y="34" width="10" height="18" rx="3" class="hi"/><path d="M48 46h22M62 40l8 6-8 6" class="arrow"/></svg><h4>Low guard</h4><p>Hold <span class="nt"><span class="ar">&darr;</span><span class="pl">+</span><span class="bt B">B</span></span> to check leg kicks and sweeps.</p></div>
+          <div class="hc"><svg viewBox="0 0 80 60" class="ill"><rect x="6" y="14" width="20" height="38" rx="6" class="body" transform="rotate(-14 16 52)"/><path d="M48 16h22M62 10l8 6-8 6" class="arrow"/></svg><h4>Slip and duck</h4><p>Tap <span class="nt"><span class="ar">&larr;</span><span class="pl">+</span><span class="bt B">B</span></span> to lean out of head strikes, or tap <span class="nt"><span class="ar">&darr;</span></span> to duck. Punch right after for an uppercut counter.</p></div>
+          <div class="hc"><svg viewBox="0 0 80 60" class="ill"><rect x="10" y="8" width="20" height="44" rx="6" class="body"/><rect x="34" y="8" width="20" height="44" rx="6" class="body2"/><path d="M28 30h10" class="arrow"/></svg><h4>Grabs and takedowns</h4><p>Up close, <span class="nt"><span class="bt G">G</span></span> clinches. <span class="nt"><span class="ar">&darr;</span><span class="pl">+</span><span class="bt G">G</span></span> shoots a takedown. Press <span class="nt"><span class="ar">&darr;</span></span> as they shoot to sprawl.</p></div>
+        </div>
+        <p class="how-note">Hitting someone during their startup or recovery is a <b>counter</b>: +50% damage and a stagger. Stamina drains on every strike, whiff and scramble, and a tired fighter hits softer.</p>
+      </article>
+      <article data-pg="Specials">
+        <div class="legend">
+          <span class="nt"><span class="ar">&rarr;</span></span><span>Forward (towards your opponent)</span>
+          <span class="nt"><span class="ar">&larr;</span></span><span>Back</span>
+          <span class="nt"><span class="ar">&darr;</span><span class="ar">&uarr;</span></span><span>Down / Up</span>
+          <span class="nt"><span class="bt P">P</span><span class="bt K">K</span><span class="bt G">G</span><span class="bt B">B</span></span><span>Punch, Kick, Grab, Block</span>
+        </div>
+        <div class="example">
+          <div class="ex-in"><span class="nt"><span class="ar">&darr;</span><span class="pl">,</span><span class="ar">&rarr;</span><span class="pl">+</span><span class="bt P">P</span></span></div>
+          <p>Read left to right: tap <b>down</b>, then <b>forward</b>, then press <b>Punch</b>. Roll through the directions quickly, each within about a third of a second.</p>
+        </div>
+        <p class="how-note">Dash with <span class="nt"><span class="ar">&rarr;</span><span class="pl">,</span><span class="ar">&rarr;</span></span>, backdash with <span class="nt"><span class="ar">&larr;</span><span class="pl">,</span><span class="ar">&larr;</span></span>. Every fighter has 3 or 4 specials and 2 combo strings. Open the <b>Move list</b> from character select, the pause menu or the training HUD.</p>
+      </article>
+      <article data-pg="Meter">
+        <div class="meter-ill"><div class="mbar"><i></i></div><span>Meter fills as you land and take hits</span></div>
+        <div class="how-cards two">
+          <div class="hc"><h4>Super</h4><p>With a full meter, press <span class="nt"><span class="bt G">G</span><span class="pl">+</span><span class="bt K">K</span></span> together. On touch, the SP button turns gold and fires the super.</p></div>
+          <div class="hc"><h4>Specials with meter</h4><p>A few specials spend part of the meter. The move list shows the cost next to each one.</p></div>
+        </div>
+      </article>
+      <article data-pg="Eclipse">
+        <div class="ecl-ill"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" class="halo"/><circle cx="60" cy="60" r="34" class="sun"/><circle cx="70" cy="54" r="33" class="moon"/></svg>
+          <div><h4>Eclipse finisher</h4><p>Win the deciding round with a standing knockout and your opponent stays up, dazed. <b>ECLIPSE THEM</b> appears with a short countdown.</p></div></div>
+        <ol class="steps">
+          <li>Move into range. Each finisher lists its range: <b>Close</b>, <b>Mid</b> or <b>Anywhere</b>.</li>
+          <li>Enter the finisher input from your move list, for example <span class="nt"><span class="ar">&rarr;</span><span class="pl">,</span><span class="ar">&larr;</span><span class="pl">,</span><span class="ar">&rarr;</span><span class="pl">,</span><span class="ar">&darr;</span><span class="pl">+</span><span class="bt P">P</span></span>.</li>
+          <li>Or show respect with the <b>Mercy Bow</b>: hold <span class="nt"><span class="ar">&larr;</span><span class="pl">+</span><span class="bt B">B</span></span>.</li>
+        </ol>
+        <p class="how-note">Miss the window and they simply collapse. The win counts either way. Eclipses and bows show up on the results screen.</p>
+      </article>
+      <article data-pg="Traits">
+        <div class="how-cards two">
+          <div class="hc"><h4>Trait</h4><p>Always on. It shapes how a fighter plays, for example tougher shins or a longer reach.</p></div>
+          <div class="hc"><h4>Passive</h4><p>Switches on in a situation, for example a damage boost after a string of clean hits.</p></div>
+        </div>
+        <h4 class="how-h">Winning</h4>
+        <p class="how-note">Three rounds of 60 seconds. Win by <b>KO</b>, <b>TKO</b> (three knockdowns in a round, or ground strikes you stop defending for 3 s) or on the judges' cards: damage, significant strikes, takedowns, control and knockdowns.</p>
+      </article>
     </div>
+    <div class="how-nav"><button class="btn sm" data-act="howPrev"><svg><use href="#i-back"/></svg><span>Back</span></button><div class="dots" id="howDots"></div><button class="btn sm primary" data-act="howNext"><span>Next</span><svg><use href="#i-next"/></svg></button></div>
   </div>
 </section>
 
 <!-- online -->
-<section class="screen modal" id="online">
+<section class="screen modal" id="online" aria-label="Online">
   <div class="panel small">
-    <div class="phead"><h2 id="onTitle">Online</h2><button class="icon-btn" data-act="cancelOnline" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="phead"><h2 id="onTitle">Online</h2><button class="icon-btn ghost" data-act="cancelOnline" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
     <div id="onBody"></div>
   </div>
 </section>
 
-<!-- character select -->
-<section class="screen" id="select">
-  <div class="sel-wrap">
-    <div class="sel-top"><button class="icon-btn" data-act="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="selTitle">Choose your fighter</h2><span class="sel-step" id="selStep"></span></div>
-    <div class="sel-main">
-      <div class="sel-stage"><canvas id="selCv"></canvas>
-        <button class="sel-arrow l" data-act="selPrev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <button class="sel-arrow r" data-act="selNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-        <div class="sel-name"><b id="selName"></b><span id="selStyle"></span></div>
-      </div>
-      <div class="sel-info">
-        <div class="sel-tabs"><button data-tab="info" class="on">Fighter</button><button data-tab="story">Story</button><button data-tab="moves">Moves</button></div>
-        <div class="sel-body" id="selBody"></div>
-      </div>
-    </div>
-    <div class="sel-roster" id="selRoster"></div>
-    <div class="sel-foot"><div class="swatches" id="selSwatches" aria-label="Accent colour"></div><button class="btn" data-act="selRandom">Random</button><button class="btn primary" data-act="selGo"><span id="selGoLbl">Fight</span></button></div>
-  </div>
-</section>
-<!-- settings -->
-<section class="screen modal" id="settings">
-  <div class="panel small">
-    <div class="phead"><h2>Settings</h2><button class="icon-btn" data-act="back" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <div class="actions col"><button class="btn tog" data-act="gore"><span>Blood &amp; cuts: On</span></button><button class="btn tog" data-act="mute2"><span>Sound: On</span></button><button class="btn" data-act="name">Edit fighter name</button></div>
-  </div>
-</section>
-<!-- move list -->
-<section class="screen modal" id="movelist">
-  <div class="panel wide">
-    <div class="phead"><h2 id="mlTitle">Move list</h2><button class="icon-btn" data-act="back" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <div id="mlBody"></div>
-  </div>
-</section>
-<div id="inputs" hidden></div>
-<div id="meters" hidden><div class="mt m0"><i></i></div><div class="mt m1"><i></i></div></div>
 <!-- pause -->
-<section class="screen modal" id="pause">
+<section class="screen modal" id="pause" aria-label="Paused">
   <div class="panel small center">
     <h2>Paused</h2>
-    <div class="actions col"><button class="btn primary" data-act="resume">Resume</button><button class="btn" data-act="moves">Move list</button><button class="btn tog" data-act="gore"><span>Blood &amp; cuts: On</span></button><button class="btn" data-act="quit">Quit to menu</button></div>
+    <div class="actions col">
+      <button class="btn primary" data-act="resume"><svg><use href="#i-play"/></svg><span>Resume</span></button>
+      <button class="btn" data-act="moves"><svg><use href="#i-list"/></svg><span>Move list</span></button>
+      <button class="btn" data-act="practiceEcl" id="pEcl" hidden><svg><use href="#i-eclipse"/></svg><span>Practice Eclipse</span></button>
+      <button class="btn" data-act="restart"><svg><use href="#i-redo"/></svg><span>Restart</span></button>
+      <button class="btn" data-act="change"><svg><use href="#i-swap"/></svg><span>Change fighter</span></button>
+      <div class="row2"><button class="btn" data-act="settings"><svg><use href="#i-gear"/></svg><span>Settings</span></button><button class="btn" data-act="quit"><svg><use href="#i-home"/></svg><span>Quit</span></button></div>
+    </div>
   </div>
 </section>
 
 <!-- results -->
-<section class="screen modal" id="results">
+<section class="screen modal" id="results" aria-label="Results">
   <div class="panel res">
-    <div class="res-head"><div class="res-who"></div><div class="res-how"></div></div>
+    <div class="res-head"><canvas id="resCv" aria-hidden="true"></canvas><div class="res-txt"><div class="res-who"></div><div class="res-sub"></div><div class="res-how"></div></div></div>
     <table class="stats"></table>
     <div class="res-cards"></div>
-    <div class="actions"><button class="btn" data-act="quit"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button class="btn primary" data-act="rematch"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0 0 12 3M19 9A7 7 0 0 0 7 6"/></svg><span>Rematch</span></button></div>
+    <div class="actions res-act">
+      <button class="btn" data-act="quit"><svg><use href="#i-home"/></svg><span>Home</span></button>
+      <button class="btn" data-act="change"><svg><use href="#i-swap"/></svg><span>Change fighter</span></button>
+      <button class="btn primary" data-act="rematch"><svg><use href="#i-redo"/></svg><span>Rematch</span></button>
+    </div>
   </div>
 </section>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/sim.js"></script>
 <script src="js/pose.js"></script>
@@ -214,6 +334,7 @@
 <script src="js/arenas.js" onerror="void 0"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/music.js" onerror="void 0"></script>
 <script src="js/input.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/mp-config.js"></script><script src="js/net.js"></script>

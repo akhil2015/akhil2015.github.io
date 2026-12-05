@@ -84,7 +84,13 @@
       { name: 'Bouncer Toss', input: 'B,F+G', move: 'BOUNCER', meter: 250, tip: 'Command throw at arm length. Costs a quarter bar.' }
     ],
     super: { name: 'Bar Brawl', move: 'BAR_BRAWL', meter: 1000, tip: 'Grab + Kick with a full meter: lunging bar-stool smash that launches.' },
-    finisher: { name: 'Last Call', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO, while they are dazed.' },
+    finisher: {
+      name: 'Last Call', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', range: 'close', tip: 'After the deciding KO, while they are dazed. Close range.',
+      slow: [46, 84],   // the lift and the slam through the table play at half speed
+      // cinematic camera, in frames since the input: zoom (x fit), pan (0 = between them, 1 = on the victim), tilt (rad), shake (px)
+      cam: [[0, { zoom: 1.15, pan: 0 }], [16, { zoom: 1.35, pan: 0.25 }], [46, { zoom: 1.45, pan: 0.1, tilt: -0.035 }], [70, { zoom: 1.6, pan: 0.45, tilt: 0.02, shake: 12 }],
+        [96, { zoom: 1.4, pan: 0.3, tilt: 0 }], [140, { zoom: 1.15, pan: 0 }]]
+    },
 
     moves: {
       BOTTLE_SWING: {
@@ -92,7 +98,7 @@
         keys: [
           [0, null],
           [6, { px: -4, py: 82, sp: 0.05, tw: -0.25, hw: -0.2, rh: [-28, 14], re: 1, ru: 0.8, w1: 0.9, lh: [24, 10], hn: 0.25, rp: 0.1 }, 'io'],   // wind the bottle back
-          [10, { px: 7, py: 80, sp: 0.32, tw: 0.9, hw: 0.85, rh: [56, 8], re: 1, w1: 0, lh: [10, 10], rp: 1, hn: 0.3 }, 'o'],                     // hips + shoulder whip it round
+          [10, { px: 7, py: 80, sp: 0.32, tw: 0.9, hw: 0.85, rh: [56, 8], re: 1, w1: 0, lh: [10, 10], rp: 1, hn: 0.3 }, 'io'],                     // hips + shoulder whip it round
           [14, { px: 8, py: 80, sp: 0.34, tw: 1.15, hw: 1.0, rh: [40, -6], re: 1, w1: -0.5, lh: [8, 10], rp: 1 }, 'l'],                            // follow-through across
           [22, { px: 4, py: 84, sp: 0.22, tw: 0.5, rh: [26, -14] }, 'io'],
           [30, null, 'io']
@@ -103,7 +109,7 @@
         keys: [
           [0, null],
           [7, { px: -6, py: 80, sp: 0.0, tw: 0.6, hw: 0.4, lh: [-14, 26], le: 1, lu: 0.85, hn: 0.2 }, 'io'],                                        // lead fist loads high and back
-          [13, { px: 10, py: 78, sp: 0.5, ch: 0.12, tw: -0.7, hw: -0.6, lh: [70, -2], le: 1, lp: 1, hn: 0.35 }, 'o'],                               // looping overhand, full body weight
+          [13, { px: 10, py: 78, sp: 0.5, ch: 0.12, tw: -0.7, hw: -0.6, lh: [70, -2], le: 1, lp: 1, hn: 0.35 }, 'io'],                               // looping overhand, full body weight
           [16, { px: 11, py: 77, sp: 0.55, ch: 0.14, tw: -0.8, hw: -0.65, lh: [66, -12], le: 1, lp: 1, hn: 0.38 }, 'l'],
           [26, { px: 4, py: 83, sp: 0.25, tw: -0.2, lh: [30, 2] }, 'io'],
           [34, null, 'io']
@@ -137,7 +143,9 @@
         keys: [
           [0, null],
           [6, { px: -6, py: 84, sp: -0.1, tw: -0.4, rh: [-30, 28], re: 1, w1: 1.0, hn: 0.2 }, 'io'],
-          [10, { px: 6, py: 84, sp: 0.35, tw: 1.0, hw: 0.8, rh: [56, 22], re: -1, w1: -0.4, rp: 1 }, 'o'],
+          [7, { px: -4, py: 84, sp: 0, tw: -0.1, rh: [-6, 90], re: 1, w1: 0.6, hn: 0.15 }, 'io'],      // arm passes straight overhead, so the elbow can switch sides without a pop
+          [8, { px: -1, py: 84, sp: 0.12, tw: 0.3, rh: [14, 90], re: -1, w1: 0.2 }, 'io'],
+          [10, { px: 6, py: 84, sp: 0.35, tw: 1.0, hw: 0.8, rh: [56, 22], re: -1, w1: -0.4, rp: 1 }, 'io'],
           [18, { px: 4, py: 85, sp: 0.25, tw: 0.6, rh: [34, 0] }, 'io'],
           [33, null, 'io']
         ]
@@ -145,14 +153,15 @@
       BLITZ: {
         hits: [[10, 3], [16, 3], [22, 4]], r: 26, dmg: 34, z: 0, reach: 78, cost: 110, hv: 1, kb: 2, trail: 'FR',
         motion: [[4, 20, 56]],
+        phys: { offBalance: [18, 34] },   // the last haymaker is a deliberate over-committed lunge
         keys: [
           [0, null],
           [6, { px: -4, py: 80, sp: 0.3, lh: [20, 10], rh: [10, 6] }, 'io'],
-          [11, { px: 8, py: 79, sp: 0.4, tw: -0.4, lh: [66, 8], rh: [10, 8], lp: 0.4 }, 'o'],
+          [11, { px: 8, py: 79, sp: 0.4, tw: -0.4, lh: [66, 8], rh: [10, 8], lp: 0.4 }, 'io'],
           [14, { px: 4, py: 80, sp: 0.35, tw: 0.5, lh: [22, 10], rh: [18, 4] }, 'io'],
-          [17, { px: 9, py: 79, sp: 0.42, tw: 1.0, hw: 0.9, rh: [70, 6], lh: [8, 10], rp: 1 }, 'o'],
+          [17, { px: 9, py: 79, sp: 0.42, tw: 1.0, hw: 0.9, rh: [70, 6], lh: [8, 10], rp: 1 }, 'io'],
           [20, { px: 4, py: 80, sp: 0.35, tw: 0.2, lh: [24, 6], rh: [16, 4] }, 'io'],
-          [24, { px: 12, py: 76, sp: 0.55, tw: 1.0, hw: 0.9, rh: [56, -4], re: 1, w1: -0.5, rp: 1 }, 'o'],
+          [24, { px: 12, py: 76, sp: 0.55, tw: 1.0, hw: 0.9, rh: [56, -4], re: 1, w1: -0.5, rp: 1 }, 'io'],
           [30, { px: 6, py: 82, sp: 0.3 }, 'io'],
           [42, null, 'io']
         ]
@@ -182,6 +191,7 @@
       BAR_BRAWL: {
         s: 16, a: 4, r: 26, dmg: 200, z: 0, reach: 120, cost: 0, hv: 2, kb: 4, launch: 120, wpn: 1, body: 1, trail: 'FR',
         motion: [[6, 16, 48]], nowpn: [0, 46], inv: [0, 12],
+        phys: { offBalance: [12, 30] },   // the super throws his whole weight over the table: a deliberate over-committed lunge
         keys: [
           [0, null],
           [8, { px: -6, py: 84, sp: -0.35, ch: -0.1, lh: [0, 50], rh: [-14, 52], le: -1, re: -1, hn: -0.1, lp: 0.2 }, 'io'],

@@ -26,6 +26,7 @@
         arena: opts.arena != null ? opts.arena : G.arenaFor(ch[1]),
         p1: { name: names[0], char: ch[0] }, p2: { name: names[1], char: ch[1] } });
     }
+    if (mode === 'online' && G.state) names = [cname(G.state.p[0].ch, names[0]), cname(G.state.p[1].ch, names[1])];
     G.info = { names: names, you: opts.you != null ? opts.you : -1, online: mode === 'online', rounds: 3, lv: opts.lv };
     R.clearFx();
     R.colors[1] = { rim: '#58e4ff', glove: '#1fc4ff', band: '#2fd0ff' };
@@ -82,7 +83,7 @@
     level = level == null ? 1 : level; o = o || {};
     var ch = pickChars(o);
     G.ai = [null, MMA.ai.create(level)];
-    begin('cpu', [UI.name(), cname(ch[1], UI.cpuName(level))], { you: 0, lv: level, chars: ch, arena: o.arena });
+    begin('cpu', [cname(ch[0], UI.name()), cname(ch[1], UI.cpuName(level))], { you: 0, lv: level, chars: ch, arena: o.arena });
   };
   G.startCPUvsCPU = function (level, o) {
     level = level == null ? 1 : level; o = o || {};
@@ -92,14 +93,19 @@
   };
   G.startLocal = function (o) {
     o = o || {}; var ch = pickChars(o);
-    G.ai = [null, null]; begin('local', [UI.name(), 'Player 2'], { chars: ch, arena: o.arena });
+    G.ai = [null, null]; begin('local', [cname(ch[0], UI.name()), cname(ch[1], 'Player 2')], { chars: ch, arena: o.arena });
   };
   // training: vs an idle dummy (or o.dummy = 'block' | 'cpu'), infinite health + meter, input display
+  // training: drop the dummy straight into the dazed Eclipse window (repeats until training is restarted)
+  G.practiceEclipse = function () {
+    if (G.mode !== 'train' || !G.state) return false;
+    SIM.practiceEclipse(G.state, 0); return true;
+  };
   G.startTraining = function (c, o) {
     o = o || {}; var a = G.charIndex(c), b = o.p2 != null ? G.charIndex(o.p2) : a;
     G.ai = [null, o.dummy === 'cpu' ? MMA.ai.create(o.level == null ? 1 : o.level) : null];
     G.dummy = o.dummy || 'idle';
-    begin('train', [UI.name(), 'Dummy'], { you: 0, chars: [a, b], train: 1, arena: o.arena });
+    begin('train', [cname(a, UI.name()), cname(b, 'Dummy')], { you: 0, chars: [a, b], train: 1, arena: o.arena });
   };
   G.startOnline = function (m) {
     match = m; G.ai = [null, null];
@@ -175,10 +181,14 @@
       case 'sprawl': A.sfx('grab'); A.sfx('roar', { v: 0.4, d: 1 }); if (G.mode !== 'demo') UI.flash('SPRAWL'); break;
       case 'slam': A.sfx('slam'); break;
       case 'special': case 'super': if (G.mode === 'train' && UI.logSpecial) UI.logSpecial(SIM.moveName(e.mv).split('.').pop().replace(/_/g, ' ')); if (t === 'super') A.sfx('roar', { v: 0.5, d: 1 }); break;
-      case 'eclipse': A.sfx('ko'); A.sfx('roar', { v: 1, d: 3 }); if (G.mode !== 'demo') UI.flash('ECLIPSE'); break;
+      case 'eclipse': A.sfx('boom'); break;                                // cut to black, boom, silence; the renderer draws the cinematic
+      case 'eclipseStamp': A.sfx('stamp'); A.sfx('roar', { v: 1.2, d: 4 }); break;
+      case 'eclipseMiss': A.sfx('kd'); break;
+      case 'mercy': A.sfx('bow'); break;
+      case 'mercyStamp': A.sfx('stamp'); A.sfx('roar', { v: 0.7, d: 4 }); break;
       case 'clang': case 'clash': A.sfx('block'); break;
       case 'kd': A.sfx('kd'); if (G.mode !== 'demo') UI.flash('KNOCKDOWN'); break;
-      case 'ko': A.sfx('ko'); break;
+      case 'ko': A.sfx('ko'); if (s && s.ecl === 1) A.sfx('hush'); break;
       case 'fight': A.sfx('bell', { n: 1 }); break;
       case 'roundEnd': A.sfx('bell', { n: 3 }); break;
       case 'decision': case 'end': A.sfx('roar', { v: 1, d: 3 }); break;
@@ -233,9 +243,15 @@
     if (n >= 8) G.acc = 0;
   }
 
+  // body class while an Eclipse plays so the HUD can step aside: eclipse-window (dazed, input open), eclipse-cine (cinematic / stamp / mercy)
+  function eclClass(s) {
+    var e = s && (s.ph === SIM.PHASE.KO || s.ph === SIM.PHASE.END) ? s.ecl | 0 : 0, b = document.body; if (!b) return;
+    b.classList.toggle('eclipse-window', e === 1); b.classList.toggle('eclipse-cine', e === 2 || e === 4 || e === 5 || e === 6);
+  }
   MMA.renderFrame = function () {
     var s = G.state;
     R.render(s);
+    eclClass(s);
     if (s && G.mode !== 'demo') {
       var info = G.info;
       if (G.mode === 'online') { var S = net(); if (S) { info.ping = S.ping; info.waiting = S.status === 'waiting' || S.waiting; } }

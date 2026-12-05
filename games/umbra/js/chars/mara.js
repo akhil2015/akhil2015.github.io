@@ -20,8 +20,14 @@
     color: '#6fc3ff',
     backstory: 'Mara grew up driving her father\'s goats over Kaldera Peak and learned the staff from the old wardens who guarded the pass. When the wardens sold the pass to smugglers, she took the oldest staff from their hut and stood in the gap alone through an entire winter. Caravans now pay her toll in bread and news, and fighters climb the switchbacks just to test her. She has never given up the high ground, and she never steps off it to chase anyone.',
     // the staff is drawn through both fists; w2 slides it along the grip (+ = more staff out in front)
+    hands: { style: 'wraps' },   // both hands grip the staff automatically (engine integration)
     weapon: {
       kind: 'staff', name: 'Warden\'s bo', hand: 'L', len: STAFF_LEN, w: 2.6, accent: true,
+      tip: function (J) {   // leading end of the staff, including the w2 grip slide (engine integration: trails follow it)
+        var a = J.FL, b = J.FR, p = J.p, ang = Math.atan2(a[1] - b[1], a[0] - b[0]) + (p.w1 || 0);
+        var dx = Math.cos(ang), dy = Math.sin(ang), sl = (p.w2 || 0) * STAFF_LEN * 0.4, h = STAFF_LEN / 2;
+        return [(a[0] + b[0]) / 2 + dx * (sl + h), (a[1] + b[1]) / 2 + dy * (sl + h)];
+      },
       draw: function (c, J, x, col) {
         var a = J.FL, b = J.FR, p = J.p;
         var ang = Math.atan2(a[1] - b[1], a[0] - b[0]) + (p.w1 || 0);
@@ -38,7 +44,7 @@
         c.restore();
       }
     },
-    stats: { power: 94, speed: 102, reach: 106, stamina: 100, grapple: 86 },
+    stats: { power: 90, speed: 102, reach: 106, stamina: 100, grapple: 86 },
     physics: { mass: 66, height: 98, accel: 7, walk: 43, balance: 960, stance: 26 },
     // warden's guard: staff held almost upright in front of her lead shoulder, tip high, butt end guarding the lead
     // thigh (nothing trails behind or below the hips)
@@ -150,18 +156,19 @@
         s: 7, a: 3, r: 13, dmg: 36, z: 0, reach: 108, cost: 30, hv: 0, kb: 2, wpn: 1, trail: 'W',
         keys: [
           [0, null],
-          [3, { px: -2, py: 85, sp: 0.1, tw: 0.36, hw: 0.3, lh: [16, 2], rh: [-6, -2], hn: 0.2, w2: -0.1 }, 'io'],
-          [6, { px: 5, py: 84, sp: 0.24, tw: -0.14, hw: 0.0, lh: [52, 4], rh: [22, -2], lp: 0.3, rp: 0.6, hn: 0.24, w2: 0.25 }, 'o'],
-          [9, { px: 5, py: 84, sp: 0.25, tw: -0.16, hw: -0.02, lh: [54, 4], rh: [23, -2], lp: 0.3, rp: 0.6, hn: 0.24, w2: 0.27 }, 'l'],
-          [15, { px: 2, py: 85, sp: 0.17, tw: 0.1, lh: [32, 5], rh: [12, 2], w2: 0.08 }, 'io'],
+          [3, { px: -2, py: 85, sp: 0.1, tw: 0.36, hw: 0.3, lh: [26, -4], rh: [6, -18], hn: 0.2, w2: -0.1 }, 'io'],
+          [6, { px: 5, py: 84, sp: 0.24, tw: -0.14, hw: 0.0, lh: [52, 4], rh: [24, -8], lp: 0.3, rp: 0.6, hn: 0.24, w2: 0.25 }, 'o'],
+          [9, { px: 5, py: 84, sp: 0.25, tw: -0.16, hw: -0.02, lh: [54, 4], rh: [25, -8], lp: 0.3, rp: 0.6, hn: 0.24, w2: 0.27 }, 'l'],
+          [15, { px: 2, py: 85, sp: 0.17, tw: 0.2, lh: [34, 2], rh: [18, -18], w2: 0.08 }, 'io'],
           [21, null, 'io']
         ]
       },
       LONG_THRUST: {   // lunging two-handed spear thrust to the body
-        s: 11, a: 3, r: 21, dmg: 68, z: 1, reach: 140, cost: 52, step: 10, hv: 1, force: 90, chip: 6, wpn: 1, trail: 'W',
+        s: 11, a: 3, r: 21, dmg: 68, z: 1, reach: 140, cost: 52, step: 10, hv: 1, force: 90, chip: 6, wpn: 1, trail: 'W', pl: 2,
         keys: [
           [0, null],
-          [6, { px: -7, py: 82, sp: 0.02, tw: 0.62, hw: 0.5, lh: [6, -16], rh: [-22, -18], rp: 0.55, hn: 0.22, w2: -0.15 }, 'io'],
+          [6, { px: -7, py: 82, sp: 0.02, tw: 0.62, hw: 0.5, lh: [16, -24], rh: [-14, -30], rp: 0.55, hn: 0.22, w2: -0.15 }, 'io'],
+          [9, { px: 2, py: 80, sp: 0.2, ch: 0.04, tw: 0.2, hw: 0.18, lh: [44, -24], rh: [14, -26], rp: 0.8, hn: 0.26, w2: 0.15 }, 'i'],
           [11, { px: 12, py: 77, sp: 0.42, ch: 0.1, tw: -0.25, hw: -0.15, lh: [62, -24], rh: [30, -24], lp: 0.2, rp: 1, hn: 0.3, w2: 0.35 }, 'o'],
           [14, { px: 13, py: 76, sp: 0.45, ch: 0.11, tw: -0.28, hw: -0.18, lh: [65, -25], rh: [32, -25], lp: 0.2, rp: 1, hn: 0.3, w2: 0.38 }, 'l'],
           [24, { px: 6, py: 81, sp: 0.3, tw: 0.0, lh: [44, -12], rh: [16, -10], rp: 0.7, w2: 0.2 }, 'io'],
@@ -172,10 +179,11 @@
         s: 9, a: 4, r: 18, dmg: 62, z: 0, reach: 98, cost: 42, hv: 1, kb: 3, up: 1, aa: 1, wpn: 1, trail: 'W',
         keys: [
           [0, null],
-          [5, { px: -2, py: 77, sp: 0.36, ch: 0.08, tw: 0.5, hw: 0.4, lh: [28, -44], rh: [-2, -18], hn: 0.28, rp: 0.5 }, 'io'],
-          [9, { px: 5, py: 89, sp: -0.12, ch: -0.06, tw: -0.35, hw: -0.25, lh: [36, 42], rh: [8, 4], le: 1, lp: 0.2, rp: 0.9, hn: -0.05 }, 'o'],
-          [13, { px: 5, py: 90, sp: -0.16, ch: -0.06, tw: -0.4, hw: -0.28, lh: [30, 50], rh: [6, 8], le: 1, lp: 0.2, rp: 0.9, hn: -0.08 }, 'l'],
-          [22, { px: 2, py: 86, sp: 0.06, tw: 0.0, lh: [30, 20], rh: [10, 4], rp: 0.5 }, 'io'],
+          [4, { px: -2, py: 77, sp: 0.36, ch: 0.08, tw: 0.5, hw: 0.4, lh: [28, -44], rh: [2, -24], hn: 0.28, rp: 0.5 }, 'io'],
+          [7, { px: 2, py: 83, sp: 0.14, ch: 0.0, tw: 0.05, hw: 0.05, lh: [41, 14], rh: [9, -10], hn: 0.08, rp: 0.75 }, 'i'],
+          [9, { px: 9, py: 89, sp: -0.04, ch: -0.04, tw: -0.35, hw: -0.25, lh: [36, 42], rh: [10, -4], lp: 0.2, rp: 0.9, hn: -0.05 }, 'o'],
+          [13, { px: 9, py: 90, sp: -0.08, ch: -0.04, tw: -0.4, hw: -0.28, lh: [30, 50], rh: [8, 0], lp: 0.2, rp: 0.9, hn: -0.08 }, 'l'],
+          [22, { px: 2, py: 86, sp: 0.06, tw: 0.1, lh: [32, 18], rh: [16, -12], rp: 0.5 }, 'io'],
           [31, null, 'io']
         ]
       },
@@ -184,9 +192,10 @@
         keys: [
           [0, null],
           [4, { px: -3, py: 74, sp: 0.36, tw: 0.4, hw: 0.3, lh: [12, -26], rh: [-14, -22], hn: 0.22, rp: 0.5, w2: -0.1 }, 'io'],
+          [6, { px: 2, py: 71, sp: 0.48, ch: 0.04, tw: 0.15, hw: 0.12, lh: [32, -44], rh: [4, -34], hn: 0.17, rp: 0.65 }, 'i'],
           [8, { px: 6, py: 69, sp: 0.6, ch: 0.08, tw: -0.15, hw: -0.05, lh: [52, -64], rh: [22, -48], hn: 0.12, lp: 0.1, rp: 0.8, w2: 0.3 }, 'o'],
           [11, { px: 6, py: 69, sp: 0.61, ch: 0.08, tw: -0.16, lh: [54, -66], rh: [23, -49], hn: 0.12, rp: 0.8, w2: 0.32 }, 'l'],
-          [20, { px: 2, py: 79, sp: 0.3, lh: [32, -18], rh: [8, -12], rp: 0.5 }, 'io'],
+          [20, { px: 2, py: 79, sp: 0.3, lh: [32, -18], rh: [10, -26], rp: 0.5 }, 'io'],
           [27, null, 'io']
         ]
       },
@@ -194,8 +203,10 @@
         s: 15, a: 3, r: 20, dmg: 92, z: 0, reach: 124, cost: 62, step: 6, hv: 2, kb: 3, up: 1, bal: 170, wpn: 1, trail: 'W',
         keys: [
           [0, null],
-          [9, { px: -6, py: 88, sp: -0.22, ch: -0.08, tw: 0.35, hw: 0.25, lh: [-20, 46], rh: [4, 30], le: 1, re: 1, hn: -0.05, rp: 0.3 }, 'io'],
-          [13, { px: 2, py: 87, sp: 0.05, tw: 0.2, hw: 0.1, lh: [14, 58], rh: [-8, 40], le: 1, re: 1, hn: 0.05, rp: 0.6 }, 'i'],
+          [7, { px: -6, py: 88, sp: -0.22, ch: -0.08, tw: 0.35, hw: 0.25, lh: [-20, 46], rh: [4, 30], hn: -0.05, rp: 0.3 }, 'io'],
+          [10, { px: 0, py: 88, sp: -0.05, tw: 0.24, hw: 0.14, lh: [8, 58], rh: [-8, 40], hn: 0.0, rp: 0.45 }, 'i'],
+          [12, { px: 4, py: 85, sp: 0.18, ch: 0.04, tw: 0.1, hw: 0.06, lh: [36, 50], rh: [8, 36], hn: 0.12, rp: 0.7 }, 'l'],
+          [14, { px: 8, py: 80, sp: 0.44, ch: 0.1, tw: -0.05, hw: -0.02, lh: [56, 14], rh: [24, 16], hn: 0.3, rp: 0.95, w2: 0.1 }, 'l'],
           [15, { px: 10, py: 78, sp: 0.55, ch: 0.14, tw: -0.1, hw: -0.05, lh: [58, -10], rh: [26, 4], lp: 0.1, rp: 1, hn: 0.38, w2: 0.2 }, 'o'],
           [18, { px: 11, py: 77, sp: 0.58, ch: 0.15, tw: -0.12, lh: [58, -16], rh: [26, 0], rp: 1, hn: 0.4, w2: 0.22 }, 'l'],
           [28, { px: 5, py: 82, sp: 0.34, tw: 0.05, lh: [42, -8], rh: [12, -2], rp: 0.7 }, 'io'],
@@ -206,22 +217,27 @@
         s: 7, a: 3, r: 13, dmg: 42, z: 1, reach: 86, cost: 30, hv: 0, kb: 2, kick: 1, trail: 'AL', pl: 2,
         keys: [
           [0, null],
-          [4, { px: -2, py: 87, sp: 0.04, tw: 0.25, lw: 1, lf: [30, 38], lt: 0.3, lh: [18, 2], rh: [-2, 4], rp: 0.4 }, 'io'],
-          [7, { px: -5, py: 88, sp: -0.2, ch: -0.04, tw: 0.3, lw: 1, lf: [78, 66], lt: 1, lh: [14, 4], rh: [-6, 8], rp: 0.6, hn: 0.24 }, 'o'],
-          [10, { px: -5, py: 88, sp: -0.21, tw: 0.3, lw: 1, lf: [79, 66], lt: 1, lh: [14, 4], rh: [-6, 8], rp: 0.6, hn: 0.24 }, 'l'],
-          [15, { px: -2, py: 87, sp: 0.02, lw: 1, lf: [36, 32], lt: 0.3, lh: [20, 4], rh: [2, 4] }, 'io'],
-          [20, null, 'io']
+          [2, { px: -12, py: 86, sp: 0.08, tw: 0.25, lh: [32, 6], rh: [22, -28], rp: 0 }, 'io'],
+          [4, { px: -18, py: 87, sp: 0.04, tw: 0.25, lw: 1, lf: [30, 38], lt: 0.3, lh: [30, 6], rh: [20, -28], rp: 0 }, 'io'],
+          [7, { px: -24, py: 88, sp: 0.0, ch: -0.04, tw: 0.3, lw: 1, lf: [78, 66], lt: 1, lh: [28, 8], rh: [18, -26], rp: 0, hn: 0.24 }, 'o'],
+          [10, { px: -24, py: 88, sp: -0.01, tw: 0.3, lw: 1, lf: [79, 66], lt: 1, lh: [28, 8], rh: [18, -26], rp: 0, hn: 0.24 }, 'l'],
+          [15, { px: -18, py: 87, sp: 0.06, lw: 1, rp: 0, lf: [32, 18], lt: 0.2, lh: [32, 6], rh: [22, -28] }, 'io'],
+          [18, { px: -10, py: 86, sp: 0.08, lw: 1, rp: 0, lf: [26, 7], lt: 0, lh: [32, 6], rh: [22, -28] }, 'io'],
+          [22, null, 'io']
         ]
       },
       STEP_ROUNDHOUSE: {   // rear-leg roundhouse to the ribs, staff swung behind for counterbalance
         s: 11, a: 3, r: 19, dmg: 64, z: 1, reach: 96, cost: 46, step: 6, hv: 1, kb: 3, kick: 1, sd: 50, trail: 'AR', pl: 2,
         keys: [
           [0, null],
-          [5, { px: 3, py: 84, sp: 0.08, tw: 0.35, hw: 0.4, rw: 1, rf: [-16, 18], rt: 0.3, lp: 0.4, lh: [20, -2], rh: [2, -4] }, 'io'],
-          [11, { px: 6, py: 89, sp: -0.34, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [80, 84], rt: 1, lp: 0.9, lh: [-14, -30], rh: [-40, -16], hn: 0.3 }, 'o'],
-          [14, { px: 6, py: 89, sp: -0.36, ch: -0.06, tw: 1.02, hw: 1.32, rw: 1, rf: [82, 84], rt: 1, lp: 0.9, lh: [-15, -30], rh: [-41, -16], hn: 0.3 }, 'l'],
-          [22, { px: 4, py: 86, sp: -0.1, tw: 0.6, hw: 0.7, rw: 1, rf: [20, 36], rt: 0.4, lp: 0.4, lh: [10, -8], rh: [-14, -6] }, 'io'],
-          [30, { px: 1, py: 85, sp: 0.08, tw: 0.3, rw: 0.6, rf: [-22, 10], lh: [24, 4], rh: [10, 2] }, 'io'],
+          [2, { px: 5, py: 85, sp: 0.12, tw: 0.3, hw: 0.3, rw: 1, rf: [-31, 13], rt: 0.1, lp: 0.05, lh: [28, -4], rh: [14, -26] }, 'io'],
+          [5, { px: 10, py: 84, sp: 0.08, tw: 0.35, hw: 0.4, rw: 1, rf: [-16, 18], rt: 0.3, lp: 0.05, lh: [24, -8], rh: [-2, -26] }, 'io'],
+          [8, { px: 16, py: 87, sp: -0.1, ch: -0.03, tw: 0.7, hw: 0.85, rw: 1, rf: [24, 54], rt: 0.6, lp: 0.05, lh: [6, -20], rh: [-22, -22], hn: 0.25 }, 'i'],
+          [9, { px: 18, py: 88, sp: -0.18, ch: -0.04, tw: 0.82, hw: 1.0, rw: 1, rf: [46, 70], rt: 0.8, lp: 0.05, lh: [-2, -24], rh: [-30, -20], hn: 0.27 }, 'l'],
+          [11, { px: 22, py: 89, sp: -0.3, ch: -0.06, tw: 1.0, hw: 1.3, rw: 1, rf: [80, 84], rt: 1, lp: 0.05, lh: [-14, -30], rh: [-40, -16], hn: 0.3 }, 'o'],
+          [14, { px: 22, py: 89, sp: -0.32, ch: -0.06, tw: 1.02, hw: 1.32, rw: 1, rf: [82, 84], rt: 1, lp: 0.05, lh: [-15, -30], rh: [-41, -16], hn: 0.3 }, 'l'],
+          [22, { px: 16, py: 86, sp: -0.08, tw: 0.6, hw: 0.7, rw: 1, rf: [20, 36], rt: 0.4, lp: 0.05, lh: [12, -14], rh: [-18, -22] }, 'io'],
+          [30, { px: 4, py: 85, sp: 0.08, tw: 0.3, rw: 0.5, rf: [-29, 9], lh: [28, -4], rh: [14, -24] }, 'io'],
           [33, null, 'io']
         ]
       },
@@ -229,10 +245,12 @@
         s: 13, a: 3, r: 21, dmg: 82, z: 0, reach: 104, cost: 56, hv: 1, force: 120, kick: 1, trail: 'AL', pl: 2,
         keys: [
           [0, null],
-          [6, { px: -6, py: 84, sp: -0.12, tw: 0.4, hw: 0.6, lw: 1, lf: [26, 52], lk: 1, lt: 0.2, lh: [-4, -24], rh: [-14, -6], rp: 0.2, hn: 0.2, w2: 0.3 }, 'io'],
-          [13, { px: -10, py: 88, sp: -0.62, ch: -0.1, tw: 0.55, hw: 1.0, lw: 1, lf: [84, 126], lt: 1, lh: [-22, -26], rh: [-12, -2], hn: 0.42, w2: 0.45 }, 'o'],
-          [16, { px: -10, py: 88, sp: -0.64, ch: -0.1, tw: 0.56, hw: 1.0, lw: 1, lf: [86, 127], lt: 1, lh: [-22, -26], rh: [-12, -2], hn: 0.42, w2: 0.45 }, 'l'],
-          [26, { px: -4, py: 86, sp: -0.2, tw: 0.35, hw: 0.5, lw: 1, lf: [34, 40], lt: 0.3, lh: [6, -12], rh: [-6, -4], w2: 0.1 }, 'io'],
+          [3, { px: -12, py: 84, sp: 0.0, tw: 0.35, hw: 0.45, lh: [14, -22], rh: [2, -30], rp: 0, hn: 0.19, w2: 0.15 }, 'io'],
+          [6, { px: -16, py: 84, sp: -0.12, tw: 0.4, hw: 0.6, lw: 1, lf: [26, 52], lk: 1, lt: 0.2, lh: [-4, -24], rh: [-14, -6], rp: 0, hn: 0.2, w2: 0.3 }, 'io'],
+          [13, { px: -22, py: 88, sp: -0.45, ch: -0.1, tw: 0.55, hw: 1.0, lw: 1, rp: 0, lf: [84, 126], lt: 1, lh: [-22, -26], rh: [-12, -2], hn: 0.42, w2: 0.45 }, 'o'],
+          [16, { px: -22, py: 88, sp: -0.47, ch: -0.1, tw: 0.56, hw: 1.0, lw: 1, rp: 0, lf: [86, 127], lt: 1, lh: [-22, -26], rh: [-12, -2], hn: 0.42, w2: 0.45 }, 'l'],
+          [26, { px: -12, py: 86, sp: -0.2, tw: 0.35, hw: 0.5, lw: 1, rp: 0, lf: [34, 40], lt: 0.3, lh: [6, -12], rh: [-6, -4], w2: 0.1 }, 'io'],
+          [31, { px: -12, py: 85, sp: -0.05, tw: 0.3, hw: 0.35, lw: 1, rp: 0, lf: [26, 7], lt: 0, lh: [12, -18], rh: [2, -28], w2: 0.05 }, 'io'],
           [37, null, 'io']
         ]
       },
@@ -251,7 +269,7 @@
       BUTT_SWING: {   // combo link: the staff flips through her hands and the butt end cracks across the jaw
         s: 8, a: 3, r: 17, dmg: 52, z: 0, reach: 100, cost: 36, hv: 1, kb: 3, wpn: 1, trail: 'W',
         keys: [
-          [0, { px: 5, py: 84, sp: 0.25, tw: -0.16, hw: -0.02, lh: [54, 4], rh: [23, -2], lp: 0.3, rp: 0.6, hn: 0.24, w2: 0.27 }],
+          [0, { px: 5, py: 84, sp: 0.25, tw: -0.16, hw: -0.02, lh: [54, 4], rh: [25, -8], lp: 0.3, rp: 0.6, hn: 0.24, w2: 0.27 }],
           [4, { px: -1, py: 85, sp: 0.14, tw: -0.45, hw: -0.3, lh: [30, 16], rh: [12, -6], hn: 0.2, rp: 0.3, w1: -1.5 }, 'io'],
           [8, { px: 7, py: 83, sp: 0.3, ch: 0.08, tw: 0.95, hw: 0.8, lh: [50, 6], rh: [20, 0], lp: 0.6, rp: 1, hn: 0.28, w1: -PI, w2: -0.2 }, 'o'],
           [11, { px: 8, py: 83, sp: 0.32, ch: 0.08, tw: 1.05, hw: 0.88, lh: [48, 0], rh: [20, -4], lp: 0.6, rp: 1, hn: 0.28, w1: -PI - 0.1, w2: -0.22 }, 'l'],
@@ -263,10 +281,11 @@
       // ---------------- specials ----------------
       CYCLONE: {   // figure-eight: lead end sweeps across, staff flips, butt end follows through on the turn
         hits: [[11, 3], [19, 4]], r: 20, dmg: 48, z: 0, reach: 122, cost: 60, hv: 1, kb: 3, wpn: 1, trail: 'W',
-        motion: [[6, 22, 40]],
+        motion: [[6, 22, 40]], phys: { offBalance: [6, 30] },   // running whirl: the engine steps the feet behind the body
         keys: [
           [0, null],
-          [6, { px: -4, py: 83, sp: 0.1, tw: 0.9, hw: 0.7, lh: [-8, 10], rh: [-28, 0], le: 1, hn: 0.22, rp: 0.5 }, 'io'],
+          [6, { px: -4, py: 83, sp: 0.12, tw: 0.8, hw: 0.65, lh: [2, 4], rh: [-22, -24], hn: 0.22, rp: 0.5 }, 'io'],
+          [9, { px: 2, py: 82, sp: 0.28, tw: 0.0, hw: 0.0, lh: [34, 4], rh: [6, -24], hn: 0.25, rp: 0.85, w2: 0.15 }, 'l'],
           [11, { px: 6, py: 82, sp: 0.32, tw: -0.55, hw: -0.4, lh: [56, 10], rh: [26, 2], lp: 0.5, rp: 1, hn: 0.26, w2: 0.3 }, 'o'],
           [14, { px: 6, py: 82, sp: 0.3, tw: -0.8, hw: -0.6, lh: [36, 18], rh: [14, -4], lp: 0.7, rp: 0.8, hn: 0.24, w1: -1.6 }, 'io'],
           [19, { px: 8, py: 81, sp: 0.34, ch: 0.08, tw: 1.0, hw: 0.85, lh: [52, 6], rh: [22, 0], lp: 0.7, rp: 1, hn: 0.28, w1: -PI, w2: -0.3 }, 'o'],
@@ -277,11 +296,12 @@
       },
       VAULT_KICK: {   // plant the staff, vault off it, both feet forward; staff hidden while airborne then caught
         s: 15, a: 6, r: 24, dmg: 84, z: 0, reach: 96, cost: 64, hv: 2, kb: 4, kd: 1, kick: 1, trail: 'AL', pl: 0,
-        jump: [9, 84, 64],
+        jump: [9, 84, 64], phys: { air: [9, 32] },
         keys: [
           [0, null],
           [5, { px: 2, py: 74, sp: 0.4, ch: 0.08, tw: 0.2, lh: [40, -4], rh: [24, 14], hn: 0.3, rp: 0.7, w1: -0.5, w2: 0.5 }, 'io'],
-          [9, { px: 6, py: 82, sp: 0.1, tw: 0.1, lh: [26, 26], rh: [14, 36], le: 1, re: 1, hn: 0.1, lw: 1, rw: 1, lf: [20, 30], rf: [-6, 36], lk: 1, rk: 1, w1: -0.6, w2: 0.6 }, 'o'],
+          [9, { px: 6, py: 82, sp: 0.1, tw: 0.1, lh: [26, 26], rh: [14, 36], hn: 0.1, lw: 1, rw: 1, lf: [20, 30], rf: [-6, 36], lk: 1, rk: 1, w1: -0.6, w2: 0.6 }, 'o'],
+          [12, { px: 5, py: 88, sp: -0.3, ch: -0.06, tw: 0.25, hw: 0.3, lh: [10, 18], rh: [-8, 18], hn: 0.3, lw: 1, rw: 1, lf: [52, 62], rf: [36, 58], lt: 0.5, rt: 0.5, w1: -0.3, w2: 0.3 }, 'io'],
           [15, { px: 4, py: 92, sp: -0.7, ch: -0.12, tw: 0.4, hw: 0.6, lh: [-6, 10], rh: [-24, 4], hn: 0.45, lw: 1, rw: 1, lf: [78, 96], rf: [66, 82], lt: 1, rt: 1, w1: 0, w2: 0 }, 'o'],
           [21, { px: 4, py: 92, sp: -0.72, ch: -0.12, tw: 0.4, hw: 0.6, lh: [-8, 10], rh: [-26, 4], hn: 0.45, lw: 1, rw: 1, lf: [80, 94], rf: [68, 80], lt: 1, rt: 1 }, 'l'],
           [30, { px: 0, py: 80, sp: 0.2, tw: 0.2, lh: [24, -2], rh: [6, 0], lw: 1, rw: 1, lf: [26, 20], rf: [-20, 14] }, 'io'],
@@ -293,8 +313,13 @@
         proj: { at: 18, x: 74, y: 0, vx: 92, life: 46, w: 14, dmg: 58, z: 2, hv: 1, kb: 3, low: 1, kind: 'wave' },
         keys: [
           [0, null],
-          [10, { px: -6, py: 89, sp: -0.25, ch: -0.1, tw: 0.3, hw: 0.2, lh: [-12, 54], rh: [10, 40], le: 1, re: 1, hn: -0.1, rp: 0.2 }, 'io'],
-          [15, { px: 0, py: 88, sp: 0.0, tw: 0.2, lh: [16, 62], rh: [-4, 44], le: 1, re: 1, hn: 0.0, rp: 0.5 }, 'i'],
+          [10, { px: -6, py: 89, sp: -0.25, ch: -0.1, tw: 0.3, hw: 0.2, lh: [-12, 54], rh: [10, 40], hn: -0.1, rp: 0.2 }, 'io'],
+          [12, { px: 0, py: 88, sp: 0.0, tw: 0.2, lh: [12, 62], rh: [-4, 44], hn: 0.0, rp: 0.5 }, 'i'],
+          [13, { px: 1, py: 87, sp: 0.1, ch: 0.02, tw: 0.16, lh: [28, 58], rh: [4, 40], hn: 0.07, rp: 0.58 }, 'l'],
+          [14, { px: 3, py: 84, sp: 0.27, ch: 0.05, tw: 0.11, lh: [43, 42], rh: [13, 32], hn: 0.17, rp: 0.7, w2: 0.05 }, 'l'],
+          [15, { px: 5, py: 80, sp: 0.44, ch: 0.09, tw: 0.06, lh: [51, 18], rh: [21, 14], hn: 0.27, rp: 0.85, w2: 0.1 }, 'l'],
+          [16, { px: 7, py: 77, sp: 0.57, ch: 0.12, tw: 0.0, lh: [53, -6], rh: [23, -2], hn: 0.34, rp: 0.95, w2: 0.15 }, 'l'],
+          [17, { px: 9, py: 72, sp: 0.68, ch: 0.15, tw: -0.03, lh: [53, -32], rh: [24, -20], hn: 0.4, rp: 1, w2: 0.2 }, 'l'],
           [18, { px: 10, py: 70, sp: 0.75, ch: 0.16, tw: -0.05, lh: [52, -50], rh: [24, -32], hn: 0.42, rp: 1, w2: 0.25 }, 'o'],
           [24, { px: 10, py: 70, sp: 0.74, ch: 0.16, lh: [52, -52], rh: [24, -34], hn: 0.42, rp: 1, w2: 0.25 }, 'l'],
           [33, { px: 4, py: 80, sp: 0.34, lh: [36, -20], rh: [12, -14], rp: 0.6 }, 'io'],
@@ -325,18 +350,24 @@
       // ---------------- super ----------------
       AVALANCHE: {   // four-strike advancing whirl: sweep, butt, sweep, then an overhead crack
         hits: [[10, 3], [16, 3], [22, 3], [32, 4]], r: 24, dmg: 62, z: 0, reach: 124, cost: 0, hv: 2, kb: 2, launch: 70, wpn: 1, trail: 'W',
-        motion: [[4, 28, 52]], inv: [0, 10],
+        motion: [[4, 10, 52], [10, 22, 30], [22, 28, 16]], inv: [0, 10], phys: { offBalance: [4, 46] },   // running whirl, see CYCLONE
         keys: [
           [0, null],
-          [5, { px: -5, py: 80, sp: 0.2, tw: 1.0, hw: 0.8, lh: [-10, 6], rh: [-30, -4], le: 1, hn: 0.25, rp: 0.5 }, 'io'],
+          [5, { px: -4, py: 80, sp: 0.22, tw: 0.8, hw: 0.65, lh: [2, 4], rh: [-22, -24], hn: 0.25, rp: 0.5 }, 'io'],
+          [8, { px: 3, py: 80, sp: 0.32, tw: 0.0, hw: 0.0, lh: [34, 4], rh: [6, -24], hn: 0.27, rp: 0.85, w2: 0.15 }, 'l'],
           [10, { px: 7, py: 80, sp: 0.36, tw: -0.6, hw: -0.45, lh: [56, 6], rh: [26, -2], lp: 0.5, rp: 1, hn: 0.28, w2: 0.3 }, 'o'],
           [13, { px: 6, py: 81, sp: 0.3, tw: -0.8, lh: [36, 18], rh: [14, -4], lp: 0.7, rp: 0.8, w1: -1.6 }, 'io'],
           [16, { px: 8, py: 80, sp: 0.36, tw: 1.0, hw: 0.85, lh: [52, 6], rh: [22, 0], lp: 0.7, rp: 1, w1: -PI, w2: -0.3 }, 'o'],
-          [19, { px: 6, py: 79, sp: 0.3, tw: 0.9, lh: [-6, 2], rh: [-24, -6], le: 1, rp: 0.6, w1: -PI }, 'io'],
+          [19, { px: 6, py: 77, sp: 0.4, tw: 0.4, hw: 0.35, lh: [30, -10], rh: [2, -24], rp: 0.8, w1: -PI }, 'io'],
           [22, { px: 8, py: 74, sp: 0.5, tw: -0.6, hw: -0.4, lh: [54, -30], rh: [24, -24], lp: 0.5, rp: 1, w1: -PI, w2: 0.3 }, 'o'],
-          [28, { px: -2, py: 90, sp: -0.25, ch: -0.08, tw: 0.3, lh: [-18, 50], rh: [6, 34], le: 1, re: 1, hn: -0.05, rp: 0.3, w1: -PI }, 'io'],
-          [32, { px: 12, py: 76, sp: 0.62, ch: 0.16, tw: -0.1, lh: [60, -12], rh: [28, 2], rp: 1, hn: 0.42, w1: -PI, w2: 0.25 }, 'o'],
-          [36, { px: 12, py: 75, sp: 0.64, ch: 0.16, lh: [60, -18], rh: [28, -2], rp: 1, hn: 0.42, w1: -PI, w2: 0.25 }, 'l'],
+          [24, { px: 4, py: 82, sp: 0.2, ch: 0.0, tw: 0.0, lh: [30, 14], rh: [16, -6], hn: 0.2, rp: 0.7, w1: -PI }, 'io'],
+          [26, { px: 2, py: 86, sp: 0.04, ch: -0.02, tw: 0.12, lh: [22, 42], rh: [12, 28], hn: 0.1, rp: 0.55, w1: -PI }, 'l'],
+          [28, { px: 0, py: 89, sp: -0.12, ch: -0.05, tw: 0.25, lh: [6, 50], rh: [-8, 36], hn: 0.0, rp: 0.4, w1: -PI }, 'io'],
+          [29, { px: 1, py: 88, sp: 0.06, ch: -0.02, tw: 0.2, lh: [22, 50], rh: [2, 36], hn: 0.04, rp: 0.5, w1: -PI }, 'l'],
+          [30, { px: 5, py: 84, sp: 0.22, ch: 0.04, tw: 0.1, lh: [42, 36], rh: [13, 26], hn: 0.16, rp: 0.75, w1: -PI, w2: 0.05 }, 'l'],
+          [31, { px: 9, py: 80, sp: 0.36, ch: 0.1, tw: -0.05, lh: [54, 14], rh: [22, 14], rp: 0.95, hn: 0.3, w1: -PI, w2: 0.15 }, 'l'],
+          [32, { px: 12, py: 76, sp: 0.5, ch: 0.16, tw: -0.1, lh: [58, -8], rh: [27, 4], rp: 1, hn: 0.42, w1: -PI, w2: 0.25 }, 'o'],
+          [36, { px: 12, py: 75, sp: 0.52, ch: 0.16, lh: [58, -14], rh: [27, 0], rp: 1, hn: 0.42, w1: -PI, w2: 0.25 }, 'l'],
           [48, { px: 5, py: 82, sp: 0.3, lh: [40, -12], rh: [12, -20], rp: 0.6, w1: -PI }, 'io'],
           [60, { w1: -PI }, 'io']
         ]
@@ -348,14 +379,17 @@
         keys: [
           [0, null],
           // staff spun overhead like a windmill
-          [12, { px: -2, py: 88, sp: -0.05, tw: 0.2, lh: [14, 52], rh: [-6, 50], le: 1, re: 1, hn: 0.0, w1: 0 }, 'io'],
-          [36, { px: -2, py: 88, sp: -0.05, tw: 0.2, lh: [16, 54], rh: [-6, 50], le: 1, re: 1, hn: 0.0, w1: PI * 4 }, 'l'],
+          [12, { px: -2, py: 88, sp: -0.05, tw: 0.2, lh: [14, 52], rh: [-6, 50], hn: 0.0, w1: 0 }, 'io'],
+          [36, { px: -2, py: 88, sp: -0.05, tw: 0.2, lh: [16, 54], rh: [-6, 50], hn: 0.0, w1: PI * 4 }, 'l'],
           // drops into the lunge: thrust to the sternum
-          [44, { px: -6, py: 82, sp: 0.02, tw: 0.62, hw: 0.5, lh: [6, -14], rh: [-22, -16], rp: 0.55, hn: 0.22, w1: PI * 4 }, 'io'],
+          [44, { px: -6, py: 82, sp: 0.02, tw: 0.62, hw: 0.5, lh: [16, -24], rh: [-14, -30], rp: 0.55, hn: 0.22, w1: PI * 4 }, 'io'],
           [50, { px: 12, py: 76, sp: 0.45, ch: 0.1, tw: -0.28, hw: -0.18, lh: [64, -18], rh: [32, -20], rp: 1, hn: 0.3, w1: PI * 4, w2: 0.35 }, 'o'],
           [60, { px: 11, py: 77, sp: 0.42, tw: -0.25, lh: [62, -18], rh: [30, -20], rp: 1, hn: 0.3, w1: PI * 4, w2: 0.35 }, 'l'],
           // staff raised behind the head ...
-          [72, { px: -4, py: 89, sp: -0.22, ch: -0.08, tw: 0.35, lh: [-20, 48], rh: [4, 32], le: 1, re: 1, hn: -0.05, rp: 0.3, w1: PI * 4 }, 'io'],
+          [69, { px: -4, py: 89, sp: -0.22, ch: -0.08, tw: 0.35, lh: [-20, 48], rh: [4, 32], hn: -0.05, rp: 0.3, w1: PI * 4 }, 'io'],
+          [72, { px: 0, py: 88, sp: -0.05, tw: 0.24, lh: [8, 58], rh: [-8, 40], hn: 0.0, rp: 0.45, w1: PI * 4 }, 'i'],
+          [74, { px: 5, py: 83, sp: 0.28, ch: 0.06, tw: 0.08, lh: [44, 40], rh: [14, 30], hn: 0.2, rp: 0.75, w1: PI * 4 }, 'l'],
+          [76, { px: 9, py: 76, sp: 0.56, ch: 0.12, tw: 0.0, lh: [56, -6], rh: [25, -6], hn: 0.36, rp: 1, w1: PI * 4, w2: 0.15 }, 'l'],
           // ... and the Eclipse crack straight down
           [78, { px: 12, py: 72, sp: 0.7, ch: 0.16, lh: [56, -40], rh: [26, -24], rp: 1, hn: 0.42, w1: PI * 4, w2: 0.25 }, 'o'],
           [96, { px: 12, py: 72, sp: 0.68, ch: 0.16, lh: [56, -42], rh: [26, -26], rp: 1, hn: 0.42, w1: PI * 4, w2: 0.25 }, 'l'],

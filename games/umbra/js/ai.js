@@ -8,8 +8,14 @@
     { react: 14, def: 0.55, aggro: 0.028, combo: 0.5, sprawl: 0.5, grap: 1, mash: 0.16, range: 100 },
     { react: 9, def: 0.75, aggro: 0.042, combo: 0.75, sprawl: 0.8, grap: 1.2, mash: 0.3, range: 96 }
   ];
-  function CPU(level) {
+  // own seeded PRNG (outside the sim, so the sim stays deterministic regardless): mulberry32
+  function prng(seed) {
+    var a = seed >>> 0;
+    return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function CPU(level, seed) {
     this.lv = Math.max(0, Math.min(2, level | 0)); this.c = LV[this.lv];
+    this.rand = prng(seed != null ? seed : (Math.random() * 4294967296) >>> 0);
     this.hist = []; this.q = []; this.hold = 0; this.walk = 0; this.walkT = 0; this.reacted = -1; this.rest = 0;
   }
   CPU.prototype.seq = function (list) { this.q = list.slice(); };
@@ -85,18 +91,25 @@
   function press(bits, n) { return [[bits, n || 3], [bits & (F | B | D | U | BL), 2]]; }
 
   CPU.prototype.think = function (s, me) {
-    var f = s.p[me], o = s.p[1 - me], c = this.c, r = Math.random;
+    var f = s.p[me], o = s.p[1 - me], c = this.c, r = this.rand;
     this.hist.push({ move: o.move, mq: o.mq, x: o.x });
     if (this.hist.length > 40) this.hist.shift();
     // Eclipse: the winning CPU sometimes performs its finisher
     if (s.ph === SIM.PHASE.KO && s.ecl === 1 && s.winner === me) {
       var Df = SIM.defOf && SIM.defOf(f);
-      if (this.finT == null) { this.finT = r() < 0.35 + 0.25 * this.lv ? 40 + (r() * 60 | 0) : -1; this.q = []; }
-      if (this.finT > 0 && --this.finT === 0 && Df && Df.finisher) this.macro(Df.finisher.input, f);
+      if (this.finT == null) { this.fin = r() < 0.1 ? 'mercy' : 'eclipse'; this.finT = r() < 0.35 + 0.25 * this.lv ? 40 + (r() * 60 | 0) : -1; this.q = []; }
+      if (this.q.length) return this.out(f);
+      var rg = SIM.eclRange ? SIM.eclRange(Df) : 110, dd = Math.abs(o.x - f.x) / FX;
+      if (this.finT > 0 && this.fin === 'eclipse' && dd > rg - 12) return f.face > 0 ? IN.RIGHT : IN.LEFT;   // close the distance first
+      if (this.finT > 0 && --this.finT === 0 && Df && Df.finisher) {
+        if (this.fin === 'mercy') this.q = [[512, 4], [512 | IN.BLOCK, 3]]; else this.macro(Df.finisher.input, f);
+      }
       return this.q.length ? this.out(f) : 0;
     }
     if (s.ph !== SIM.PHASE.KO) this.finT = null;
     if (s.ph !== SIM.PHASE.FIGHT || s.hs > 0 && !this.q.length) { if (s.ph !== SIM.PHASE.FIGHT) this.q = []; return this.q.length ? this.out(f) : 0; }
+    for (var ei = 0; s.ev && ei < s.ev.length; ei++) if (s.ev[ei].t === 'pull' && s.ev[ei].p === me) this.pullT = 40;
+    if (this.pullT > 0) this.pullT--;
     if (this.q.length) return this.out(f);
     var seen = this.hist[Math.max(0, this.hist.length - 1 - c.react)];
     var om = MV[seen.move], omf = seen.mq >> 2;
@@ -131,9 +144,9 @@
     var key = seen.move * 1000 + (seen.mq >> 4);
     if (om.t === 1 && om.s && omf < om.s && dist < (om.reach || 80) + 25 && this.reacted !== key) {
       this.reacted = key;
-      if (r() < c.def) {
+      if (r() < c.def + (om.z === 2 && this.lv >= 1 ? 0.15 + (om.kd ? 0.1 : 0) : 0)) {
         if (om.shot) return this.seq(r() < c.sprawl ? [[D, 3], [D, 20]] : [[B, 10]]), this.out(f);
-        if (om.z === 2) return this.seq([[D | BL, 18]]), this.out(f);
+        if (om.z === 2) return this.seq([[D | BL, 18 + (om.kd ? 8 : 0)]]), this.out(f);
         if (om.z === 0 && r() < 0.35) return this.seq(r() < 0.5 ? [[B | BL, 3], [0, 6], [P, 3]] : [[D, 10], [0, 2], [P, 3]]), this.out(f);
         return this.seq([[BL, 16 + (r() * 10 | 0)]]), this.out(f);
       }
@@ -155,6 +168,12 @@
       if (dist < 100) { this.seq(press(F | P)); return this.out(f); }
     }
     if (f.move === M.BLOCK) return 0;
+    // pull follow-up: after dragging them in, hit them with the close-range plan as they arrive
+    if (this.pullT > 0 && om.t === 2 && dist < 86 && this.reacted !== 'hc' + seen.move + (seen.mq >> 5) && r() < 0.3 + 0.2 * this.lv) {
+      this.reacted = 'hc' + seen.move + (seen.mq >> 5);
+      if (H && H.close.length && this.hint(H.close, f, Dd, dist, r)) return this.out(f);
+      this.seq(press(P, 3).concat([[0, 4]], press(F | P, 3))); return this.out(f);
+    }
     // ---- offence / footwork ----
     var tired = f.sta < 250;
     var base = H && H.range ? H.range + (c.range - 100) : c.range;   // character's preferred distance, nudged by level
@@ -190,5 +209,5 @@
     else this.walk = r() < 0.3 ? 1 : r() < 0.5 ? 2 : 0;
     return 0;
   };
-  MMA.ai = { create: function (level) { return new CPU(level); } };
+  MMA.ai = { create: function (level, seed) { return new CPU(level, seed); } };
 })();

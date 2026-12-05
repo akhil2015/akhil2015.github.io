@@ -27,10 +27,12 @@ A character file only supplies data, keyframes, small drawing functions and opti
 | `backstory` | string | 3–4 original sentences that tie the character to their home arena. |
 | `weapon` | `null` or object | See [Weapons](#weapons). |
 | `hands` | string or object | Hand style. See [Hands](#hands). |
+| `gnp` | move id | Ground-and-pound strike animation (engine mechanics, your keys). Without it, characters with a weapon use the engine's weapon chop (`GNP_WR`/`GNP_WL`, weapon drawn) and others the engine punch. The move list marks engine defaults as "(engine default)". |
+| `clinch` | `{P, K}` | Clinch strike animations replacing the engine elbow (`P`) and knee (`K`). Author them as keys over your stance; the sim keeps the engine timing (CELBOW s6 a3 r13, CKNEE s7 a3 r13). |
 | `ai` | object | CPU style hints, read by the CPU. `range` is the preferred distance: px, or `'short'`, `'mid'` or `'long'`. `poke` (also `pokes`, `prefer`, `prefers`, `open`) is used at that range. `antiAir` fires when the opponent is airborne and close. `punish` is used on whiffed recovery. `zoning` is used when far away. `close` (or `closeUp`) is used when adjacent. `approach` closes distance. Each value is a move id, a special's move or name, a combo name, or an array of these. Normals are performed with their bound input. |
 | `stats` | `{power, speed, reach, stamina, grapple}` | Percent multipliers, 100 = neutral. Keep each within 85–120. **power** scales damage. **speed** scales walk speed. **reach** scales every hitbox. **stamina** divides stamina cost. **grapple** affects clinch trips and beating sprawls. The select screen bars are drawn from these. |
 | `physics` | object | See [Physics knobs](#physics-knobs). |
-| `stance` | pose delta | Your guard. It is applied over GUARD for idle and walk, and it is also the base that all of **your own** moves' keyframes are deltas over, so a `null` key returns to your stance. Brakka's stance has the lead fist up and the bottle hanging low in the rear hand. |
+| `stance` | pose delta | Your guard. It is applied over GUARD for idle and walk, and it is also the base that all of **your own** moves' keyframes are deltas over, so a `null` key returns to your stance. Brakka's stance is wide with both fists up; his bottle is stowed (see `weapon.stow`). Engine block, duck, dash and hit-reaction poses are shifted onto your stance automatically. |
 | `gait` | `{bob, sway, lean}` | Walk feel. `bob` is how far the hips rise per step in px (default 2.2). `sway` is the hip shift over the planted foot in px (default 2.5). `lean` is the extra spine lean while walking forward (default 0.03, 60% of it backward). |
 | `idle` | `{len, keys, breathe}` | Custom idle cycle. `keys` are `[frame, delta, ease]` deltas over your `stance`, looped every `len` frames, e.g. a capoeira ginga rock. By default the engine adds breathing and stamina sag on top; `breathe:false` turns that off. While walking, the gait still runs over the cycle. |
 | `trait` | `{name, desc, mods}` | Always-on modifier. `mods` is described in [Modifiers](#modifiers-mods). |
@@ -41,7 +43,7 @@ A character file only supplies data, keyframes, small drawing functions and opti
 | `combos` | array | `{name, input:'P,P,K', moves:['JAB','X','Y'], tip}`. |
 | `specials` | array | `{name, input:'D,F+P', move, meter, tip}`. Give each character 3–4 specials. |
 | `super` | object | `{name, move, meter:1000, tip}`. Input is always Grab+Kick pressed together. |
-| `finisher` | object | `{name, input:'F,B,F,D+P', move, victim, tip}`. This is the "Eclipse". |
+| `finisher` | object | `{name, input:'F,B,F,D+P', move, victim, tip, range, slow, cam}`. This is the "Eclipse". See [Eclipse finisher](#eclipse-finisher). |
 | `moves` | map | `NAME -> move spec`. See [Move spec](#move-spec). |
 
 ### Physics knobs
@@ -99,6 +101,7 @@ Input fields on every call:
 Per-hook fields:
 
 - **`onHit(ctx)`**: you landed a clean hit.
+  - Every hook context also has `wallBack` / `wallFront` (px to the wall behind / in front), `dist` (px to the opponent), `y` (own height), `move` (current move name) and `mf` (move frame), e.g. to gate a wall-jump follow-up.
   - Inputs: `dmg`, `zone` (0 head, 1 body, 2 legs), `weapon`, `ctr` (counter hit).
   - Output: write `ctx.dmg`. It is clamped to 0..2×+10.
 - **`onHurt(ctx)`**: you are about to be hit. Same inputs as `onHit`.
@@ -176,11 +179,14 @@ Units:
 | `counter` | `{w:[from,to], riposte:'MOVE'}`. If struck during `w`, the attacker staggers and you start `riposte`. Absorbs projectiles. |
 | `up` | Uppercut-type: beats a duck. |
 | `aa` | Anti-air: counter-hit damage against airborne opponents. |
-| `wpn` | 1 = weapon strike. Weapon vs weapon in the same frame clangs and both recoil. Also gives bigger cuts and blood. |
+| `wpn` | 1 = weapon strike. Weapon vs weapon in the same frame clangs and both recoil. |
 | `pl` | Feet: 1 planted (may step), 2 planted (no steps), 0 free (pose decides). |
 | `proj` | Projectile. See [Projectiles](#projectiles). |
 | `nowpn` | `[from, to)` frames where the weapon is hidden, e.g. after it is thrown. |
 | `hits` per-window overrides | `hits: [[4,2],[10,2],[18,3,{launch:120, kd:1, dmg:90}]]`. A third element overrides any move field for that window only, so a final hit can launch or knock down without the earlier hits doing it. |
+| `armor` | `[from, to, hits]`: inside that window of **this** move, up to `hits` incoming hits land their damage and balance loss but cause no reaction (event `armor`). Launchers, knockdowns (`kd`) and throws beat armour. |
+| `pull` | On hit the victim is dragged to `pull` px in front of you and keeps moving toward you briefly. |
+| `throw` | `1` takedown, `2` launch away, `3` over the back (suplex): the victim lands behind you, knocked down. |
 | `hands` | Hand shape for this move: `'open'` or `{L:'palm', R:'fist'}`. See [Hands](#hands). |
 | `trail` | Motion streak point: `FL` lead fist, `FR` rear fist, `AL`/`AR` ankles, `KL`/`KR` knees, `H` head, `W` weapon tip. |
 | `path` | Victim clips only, render-side. `[[frame, dx, dy, rot, scale, alpha]]`, interpolated. `dx` is + toward where the victim faces (the winner). `dy` is + up. `rot` is in rad, + = falls backward. |
@@ -194,6 +200,7 @@ Units:
 | field | meaning |
 |---|---|
 | `at` | Spawn frame. |
+| `ret` | 1 = returns: turns back at half its `life` and is caught (removed) when it reaches you, hitting on the way out and back (events `projret`, `catch`). Only one of your projectiles exists at a time, so you can't throw again until it's back. |
 | `x` | Spawn offset forward, in px. |
 | `y` | Height in px. 0 = along the floor. Projectiles at 50 or above can be ducked. |
 | `vx` | Speed in 1/16 px/f. |
@@ -238,7 +245,7 @@ Every pose is solved with 2-bone IK. Local space is: origin on the floor under y
 | `lp`, `rp` | 0, 0.35 | Heel lift or pivot 0..1. |
 | `lt`, `rt` | 0 | Toe point 0..1, for kicks. |
 | `lk`, `rk` | 1 | Knee bend direction. |
-| `w1` | 0 | Weapon angle offset in rad, added to the forearm direction (staff: added to the hand-to-hand line). |
+| `w1` | 0 | Weapon angle offset in rad, added to the forearm direction (staff: added to the hand-to-hand line). With `weapon.wAbs: 1` it is an absolute pose-space angle instead (0 = pointing forward, same convention as the forearm angle), so the weapon keeps its angle while the arm moves. |
 | `w2` | 0 | Weapon aux 0..1. For a chain: extension, 0 hanging and 1 fully extended to `weapon.len`. |
 | `spin` | — | Not a pose value. Put it on a key to add signed full turns to `rot`, e.g. `{rot:0, spin:-1}`. Every later key in the move keeps the offset, so the body completes the spin instead of unwinding back. Blending into the next move takes the short way. |
 | `rot` | 0 | Whole-body rotation about the hips in rad, + = counter-clockwise (head goes back). Use it for flips, spins and cartwheels. |
@@ -262,6 +269,7 @@ Victim clips may use `lw:1` and `rw:1` so the feet follow the keys.
 - **`draw`** replaces the default drawer. It receives the solved skeleton `J` and must fill the current path with `c.fill()`. The engine sets the colour, because each part is drawn twice: rim pass first, then black.
 - **`tip(J, x)`** returns `[x, y]` for the weapon tip in pose space. Give it whenever you supply a custom `draw`, so that `trail:'W'` and the prop check follow your drawer. The default tip comes from `kind`, `len`, `angle` and `w1`.
 - **Trails**: `trail:'W'` follows the weapon tip.
+- **Prop rule exception**: a cane or staff tip planted on the floor (y within about 5 px) in front of the hip is allowed in neutral poses.
 - **`stow`**: `{at:'back'|'belt'|'shoulder', len, draw(c, J, x, col)}`. The weapon is carried on the body: back pocket, front belt or slung across the back. It is in the hand only during moves that use it: `wpn:1`, a projectile with `wpn` or a matching `kind`, or `hands:'grip'`. Brakka's bottle rides in his back pocket and comes out for the swing and the toss.
 
 **Prop rule (all weapons and props).** In neutral (idle, walk, block, hit), nothing held may extend behind or below the hip line. A bottle, blade or chain hanging behind the hip reads as a **tail** in silhouette. Either stow the weapon, or hold it in front with the tip up. The contact sheet checks the IDLE, WALK and WALK_BACK frames: a failing frame gets a red border, a `PROP CHECK FAIL` label and an entry in `window.propFail`.
@@ -283,7 +291,7 @@ The engine draws anatomical hands as part of the black silhouette. Each hand rot
 | `claw` | Fingers hooked | Tiger claws, rakes |
 | `grip` | Fist closed around the weapon handle | Automatic for whichever hand holds the weapon |
 
-**Style per character**, set with `hands` on the def: `'wraps'` (default), `'mma'`, `'bare'` or `'gloves'`. You can also pass an object, e.g. `{style:'wraps', size:1.12, band:'#ff0', bands:2}`.
+**Style per character**, set with `hands` on the def: `'wraps'` (default), `'mma'`, `'bare'` or `'gloves'`. You can also pass an object, e.g. `{style:'wraps', size:1.12, band:'#ff0', bands:2, shape:'knife', guard:'open'}`. `shape` is your default hand shape for everything (Sable: `'knife'`); `guard` is the shape used only outside strikes (Duna and Hask: `'open'` for hand-fighting, fists when they strike).
 
 - `wraps`: colour bands over the knuckles and at the wrist.
 - `mma`: fingerless gloves, with a padded back of the hand and a coloured cuff.
@@ -374,11 +382,32 @@ Every part must read in **pure black at a glance**. The rim light comes from the
   - Body folds (HITB, or a stagger if heavy).
   - Head: flinch (HITH), then snap back (HITHH), then stagger (STAG).
   - Balance break knocks down.
-- **Eclipse finisher**:
-  - After a standing KO the loser is dazed (`DAZED`) and the winner has 200 frames to enter the finisher input.
-  - On success your `finisher.move` plays on the winner and `finisher.victim` plays on the loser. The renderer adds slow-mo, a backlight flare and shadow tendrils.
-  - Without the input, the loser falls (KO).
+- **Eclipse finisher**: see [Eclipse finisher](#eclipse-finisher).
 - **Training mode** (`opts.train`): infinite health and meter, the clock is frozen.
+
+## Eclipse finisher
+
+- **Setup.** When the deciding KO or TKO lands on a standing opponent, the loser does not drop. They stay up, dazed (`DAZED`, swaying, hands low), and the winner keeps control (they can walk). The lights drop to a spotlight, the crowd hushes, and the card "ECLIPSE THEM" shows with a countdown bar. The window is `S.ECL_WINDOW` = 240 frames (4 s).
+- **Input.** Your `finisher.input`, entered after the first 20 frames, within `finisher.range` of the loser:
+  - `range`: `'close'` (110 px, the default), `'mid'` (220 px), `'far'` (anywhere), or a number of px.
+  - Out of range, the input is ignored. Walk in and try again.
+- **Mercy Bow.** Back + Block during the window. The winner steps back, bows and turns away. The stamp reads "MERCY / THE BOW". It is an engine animation, so no character work is needed.
+- **Timeout** (or no input): the loser collapses (`KO`).
+- **Cinematic** (render-only, keyed to the sim frame, so rollback-safe):
+  - On the input there's a 2-frame cut to black, then letterbox bars. The arena drops to near-black with a low rim of your `color`, and the lights flicker. A heavy boom plays, then silence.
+  - `slow: [from, to]`: frames since the input that play at half speed (the key beat). Default `[40, 70]`.
+  - `cam`: camera keys `[[frame, {zoom, pan, tilt, shake}], ...]`, in frames since the input, eased between keys.
+    - `zoom` is a multiple of the fit zoom (1 = the normal framing, 1.6 = tight).
+    - `pan`: 0 frames the midpoint between the fighters, 1 the victim, negative values go behind the winner.
+    - `tilt` is in rad (keep within about ±0.05).
+    - `shake` is the shake amplitude in px at that key.
+    - Without `cam`, a generic push-in is used.
+  - No blood and no dismemberment. The victim clip should fall, sink or fade into shadow.
+- **Stamp.** After your `move` clip ends, "ECLIPSE" slams in with a sweep of your colour, then your finisher `name`, then "<WINNER> WINS".
+- **Stats.** `S.STAT.eclipse` and `S.STAT.mercy` count them per fighter.
+- **Clip physics.** `tele` teleports work inside finisher clips, and pushboxes are off during the clip, so you can pass through the victim.
+- **Training.** `MMA.game.practiceEclipse()` (or `S.practiceEclipse(state, side)`) puts the dummy straight into the dazed window. It re-opens after every attempt, and the card shows the input and range.
+- **Events** for audio and UI: `ko` (with `s.ecl === 1`), `eclipse`, `eclipseStamp`, `eclipseMiss`, `mercy`, `mercyStamp`, `turn`.
 
 ## Testing a character
 

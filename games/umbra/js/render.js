@@ -78,7 +78,8 @@
   /* ---------------- weapons (default drawers by kind; a def may supply weapon.draw) ---------------- */
   function gripOf(J, W) {
     var hand = W.hand === 'R' ? 'R' : 'L', E = J['E' + hand], F = J['F' + hand];
-    var ang = Math.atan2(F[1] - E[1], F[0] - E[0]) + (J.p.w1 || 0) + (W.angle || 0);
+    // wAbs: w1 is an absolute pose-space angle (0 = forward), not relative to the forearm
+    var ang = W.wAbs ? (J.p.w1 || 0) + (W.angle || 0) : Math.atan2(F[1] - E[1], F[0] - E[0]) + (J.p.w1 || 0) + (W.angle || 0);
     if (W.kind === 'staff') { var a = J.FL, b = J.FR; ang = Math.atan2(a[1] - b[1], a[0] - b[0]) + (J.p.w1 || 0); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, a: ang }; }
     return { x: F[0], y: F[1], a: ang };
   }
@@ -152,10 +153,10 @@
   var OPEN_N = { GRAB: 1, CLINCH: 1, CLINCHED: 1, SHOOT: 1, SPRAWL: 1, THROW: 1, KD: 1, KO: 1, AIRHIT: 1, DAZED: 1, FINV: 1, STAG: 1, STAND: 1 };
   function handStyle(D) {
     var h = D && D.hands, o = typeof h === 'string' ? { style: h } : (h || {});
-    return { style: o.style || 'wraps', size: o.size || 1, band: o.band || null, bands: o.bands || 3, shape: o.shape || 'fist' };
+    return { style: o.style || 'wraps', size: o.size || 1, band: o.band || null, bands: o.bands || 3, shape: o.shape || 'fist', guard: o.guard || null };
   }
   function weaponOut(mv, W) {
-    if (mv.wpn || mv.proj && (mv.proj.wpn || mv.proj.kind === W.kind)) return true;
+    if (mv.wpn || mv.proj && (mv.proj.wpn || mv.proj.kind === W.kind) || mv.n === 'GNP') return true;
     if (mv.hands && (mv.hands === 'grip' || mv.hands.L === 'grip' || mv.hands.R === 'grip')) return true;
     return false;
   }
@@ -166,6 +167,7 @@
     var n = mv.n || '', base = n.indexOf('.') >= 0 ? n.slice(n.indexOf('.') + 1) : n;
     if (OPEN_N[base] || mv.throw || mv.t === 2 /* T_RE reaction */) return 'open';
     if (/^HIT|^STAG|^KD|^KO/.test(base)) return 'open';
+    if (HS && HS.guard && !(mv.t === 1 && mv.dmg)) return HS.guard;   // neutral / guard / movement hand shape
     return HS && HS.shape || 'fist';
   }
   // shapes in hand space: origin at the hand joint, +x along the forearm, +y = back of the hand
@@ -461,9 +463,14 @@
     k *= R.bodyOf(f).sc || 1;
     var spg = R._spring;
     if (spg && (Math.abs(spg.x) > 0.05 || Math.abs(spg.y) > 0.05)) {   // procedural hit reaction layered on the keyframes: upper body recoils on a damped spring
+      // rigid rotations (bone lengths preserved): the trunk pivots at the hips, the head nods at the neck
       var J2 = {}, kk; for (kk in J) J2[kk] = J[kk];
-      var W8 = { H: 1, N: 0.75, SL: 0.7, SR: 0.7, EL: 0.6, ER: 0.6, FL: 0.5, FR: 0.5, W: 0.3 };
-      for (kk in W8) J2[kk] = [J[kk][0] + spg.x * W8[kk], J[kk][1] + spg.y * W8[kk]];
+      var th = Math.max(-0.35, Math.min(0.35, -spg.x * 0.011)), nd = Math.max(-0.3, Math.min(0.3, spg.y * 0.008));
+      var rotAbout = function (o, P, a) { var dx = P[0] - o[0], dy = P[1] - o[1], ca = cos(a), sa = sin(a); return [o[0] + dx * ca - dy * sa, o[1] + dx * sa + dy * ca]; };
+      var UP = ['W', 'N', 'H', 'SL', 'SR', 'EL', 'ER', 'FL', 'FR'];
+      for (var ui = 0; ui < UP.length; ui++) if (J[UP[ui]]) J2[UP[ui]] = rotAbout(J.P, J[UP[ui]], th);
+      if (J2.H && J2.N) J2.H = rotAbout(J2.N, J2.H, nd);
+      J2.a1 = J.a1 - th; J2.a2 = J.a2 - th; J2.a3 = J.a3 - th - nd;
       J = J2;
     }
     trail(c, f, s, X, Y, k, colr);
@@ -484,7 +491,6 @@
       c.fillStyle = '#050407';
       parts[i].d(c, parts[i].g ? colr : null);
     }
-    drawCuts(c, f, J);
     c.restore();
     return J;
   }
@@ -709,7 +715,16 @@
       if (!f || !o) return;
       var J = POSE.solve(o, s);
       var loc = e.t === 'block' ? J.FL : e.z === 2 ? J.KL : e.z === 1 ? [J.W[0] + 6, J.W[1] + 6] : J.H;
-      var wx = o.x / FX + loc[0] * o.face, wy = loc[1] + (o.y || 0) / FX;
+      var osc = R.bodyOf(o).sc || 1, wx = o.x / FX + loc[0] * o.face * osc, wy = loc[1] * osc + (o.y || 0) / FX;
+      // weapon hits: the spark sits where the blade / stick actually meets the body (tip clamped onto the victim)
+      var Df = R.defOf(f), mvA = SIM.MOVES[e.mv != null ? e.mv : f.move] || SIM.MOVES[f.move];
+      if ((e.t === 'hit' || e.t === 'block') && !e.proj && Df && Df.weapon && (e.wpn || (mvA && mvA.trail === 'W'))) {
+        try {
+          var JA = POSE.solve(f, s), tp = weaponTip(JA, Df.weapon), fsc = R.bodyOf(f).sc || 1;
+          var tx = f.x / FX + tp[0] * f.face * fsc, ty = tp[1] * fsc + (f.y || 0) / FX, ox = o.x / FX, top = (J.H[1] + 10) * osc + (o.y || 0) / FX;
+          wx = Math.max(ox - 24 * osc, Math.min(ox + 24 * osc, tx)); wy = Math.max(8 + (o.y || 0) / FX, Math.min(top, ty));
+        } catch (err) {}
+      }
       if (e.t === 'hit') {
         var hv = e.hv || 0;
         if (flashes.length > 2) flashes.splice(0, flashes.length - 2);
@@ -721,9 +736,6 @@
           var sp = 90 + Math.random() * 260 * (1 + hv * 0.4);
           parts.push({ x: wx, y: wy, vx: cos(a) * sp, vy: sin(a) * sp * 0.6 + 60 + Math.random() * 120, life: 0.4 + Math.random() * 0.5, t: 0, r: 1 + Math.random() * 2.2, kind: 0 });
         }
-        var big = (e.wpn ? 1 : 0) + (e.sp ? 1 : 0) + hv + (e.ko ? 2 : 0);
-        if (R.gore) bleed(wx, wy, f.face, big, e.z);
-        cut(o.i, e.z, e.wpn, J, loc);
         var spr = springs[o.i]; spr.vx -= (40 + (e.dv || 40) * 2.2) * (e.z === 1 ? 0.6 : 1); spr.vy += e.z === 0 ? 30 : -50;
         shake = Math.max(shake, (hv >= 2 ? 11 : hv === 1 ? 6 : 2.5) * Math.min(1.6, 0.6 + (e.dv || 50) / 90)); shakeT = 0;
         if (hv >= 2 || e.ctr) zoomKick = Math.max(zoomKick, 0.05 + hv * 0.015);
@@ -739,7 +751,6 @@
     } else if (e.t === 'sprawl') crowdEx = Math.max(crowdEx, 0.4);
     else if (e.t === 'land' || e.t === 'bounce' || e.t === 'wallbounce') {
       f = s.p[e.p]; dust(f.x / FX, e.t === 'land' && !e.hard ? 6 : 16); shake = Math.max(shake, e.hard || e.t !== 'land' ? 8 : 3);
-      if (e.t === 'land' && e.hard && R.gore && Math.random() < 0.5) streak(f.x / FX, f.face);
     } else if (e.t === 'step') {
       for (var q = 0; q < 2; q++) { f = s.p[q]; if ((f.ms || 85) >= 110 && f.move === SIM.M.WALK) { dust(f.x / FX, 3); shake = Math.max(shake, 1.2); } }
     } else if (e.t === 'clash' || e.t === 'clang' || e.t === 'parry') {
@@ -750,81 +761,101 @@
       f = s.p[e.p]; smoke(f.x / FX, 90, e.t === 'eclipse' ? 30 : 16);
       if (e.t === 'eclipse') { flashAmt = 1; zoomKick = Math.max(zoomKick, 0.12); crowdEx = 1; }
     } else if (e.t === 'guardbreak' || e.t === 'offbalance') { shake = Math.max(shake, 8); zoomKick = Math.max(zoomKick, 0.06); }
-    else if (e.t === 'fight') { for (var rs = 0; rs < splats.length; rs++) splats[rs].a *= 0.35; for (rs = splats.length - 1; rs >= 0; rs--) if (splats[rs].a < 0.08) splats.splice(rs, 1); }
   };
-  /* ---------------- Eclipse finisher overlay (driven by s.ecl / s.eclT, so rollback re-renders it) ---------------- */
+  /* ---------------- Eclipse: setup card, cinematic camera, stamp (all keyed to s.ecl / s.eclT: rollback re-renders it) ---------------- */
+  function hashN(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+  function sm(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+  var CAM0 = [[0, { zoom: 1.25, pan: 0 }], [24, { zoom: 1.55, pan: 0.25, tilt: -0.02 }], [55, { zoom: 1.7, pan: 0.45, tilt: 0.015, shake: 4 }], [80, { zoom: 1.45, pan: 0.2 }], [140, { zoom: 1.3, pan: 0 }]];
+  // finisher cam keys: [[frame, {zoom, pan, tilt, shake}], ...]; zoom x fit, pan = fraction of the way toward the victim (negative = behind the winner), tilt rad, shake px
+  function camAt(keys, T) {
+    var o = { zoom: 1, pan: 0, tilt: 0, shake: 0 }, i, a, b;
+    if (!keys || !keys.length) keys = CAM0;
+    if (T <= keys[0][0]) a = b = keys[0]; else { a = keys[keys.length - 1]; b = a; for (i = 1; i < keys.length; i++) if (T <= keys[i][0]) { a = keys[i - 1]; b = keys[i]; break; } }
+    var u = b === a ? 0 : sm((T - a[0]) / (b[0] - a[0]));
+    ['zoom', 'pan', 'tilt', 'shake'].forEach(function (k) { var va = a[1][k] != null ? a[1][k] : (k === 'zoom' ? 1 : 0), vb = b[1][k] != null ? b[1][k] : va; o[k] = va + (vb - va) * (k === 'shake' ? (u < 0.5 ? 1 : 1 - u) : u); });
+    return o;
+  }
+  R.eclipseCamAt = camAt;
+  // the stamp and setup card use the display font: make sure the canvas has it even if no DOM text used that weight yet
+  // (the stylesheet loads async, so keep asking until the face is ready)
+  var fontOk = false, fontAsk = -9;
+  function ensureFonts(t) {
+    if (fontOk || !document.fonts || !document.fonts.load) return;
+    try {
+      fontOk = document.fonts.check('800 40px "Barlow Condensed"') && document.fonts.check('600 20px "Barlow"');
+      if (!fontOk && t - fontAsk > 0.5) { fontAsk = t; ['800 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '600 20px "Barlow"'].forEach(function (f) { document.fonts.load(f); }); }
+    } catch (e) { fontOk = true; }
+  }
+  ensureFonts(0);
+  function eclState(s) { return (s.ph === SIM.PHASE.KO || s.ph === SIM.PHASE.END) && s.winner >= 0 ? s.ecl | 0 : 0; }
+  function accent(D, fb) { return (D && D.color) || fb || '#ff6a2c'; }
+  function stamp(c, T, title, sub1, sub2, col) {
+    if (T < 0) return;
+    var u = sm(T / 8), big = Math.round(Math.min(W * 0.16, H * 0.2)), cx = W / 2, cy = H * 0.42;
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
+    // slam: comes down from 2.2x, overshoots a touch, settles
+    var scl = T < 8 ? 2.2 - 1.25 * u : 1 + Math.max(0, 0.05 - (T - 8) * 0.01);
+    c.save(); c.translate(cx, cy); c.scale(scl, scl);
+    c.font = '800 ' + big + 'px "Barlow Condensed", sans-serif';
+    var tw = c.measureText(title).width;
+    c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillText(title, 4, 6);
+    var sw = (T * 0.035) % 1.6 - 0.3;   // colour sweep across the letters
+    var g = c.createLinearGradient(-tw / 2, 0, tw / 2, 0);
+    g.addColorStop(0, '#fff3e0'); g.addColorStop(Math.max(0, Math.min(1, sw - 0.15)), '#fff3e0'); g.addColorStop(Math.max(0, Math.min(1, sw)), col); g.addColorStop(Math.max(0, Math.min(1, sw + 0.15)), '#fff3e0'); g.addColorStop(1, '#fff3e0');
+    c.globalAlpha = Math.min(1, T / 4); c.fillStyle = g; c.fillText(title, 0, 0);
+    c.lineWidth = 2; c.strokeStyle = col; c.globalAlpha *= 0.7; c.strokeText(title, 0, 0);
+    c.restore();
+    if (T > 18 && sub1) { c.globalAlpha = sm((T - 18) / 12); c.fillStyle = col; c.font = '700 ' + Math.round(big * 0.32) + 'px "Barlow Condensed", sans-serif'; c.fillText(sub1, cx, cy + big * 0.62); }
+    if (T > 34 && sub2) { c.globalAlpha = sm((T - 34) / 12); c.fillStyle = '#fff3e0'; c.font = '600 ' + Math.round(big * 0.2) + 'px "Barlow", sans-serif'; c.fillText(sub2, cx, cy + big * 0.98); }
+    c.restore();
+  }
+  function letterbox(c, u) { var bar = H * 0.11 * u; c.fillStyle = '#000'; c.fillRect(-20, -20, W + 40, bar + 20); c.fillRect(-20, H - bar, W + 40, bar + 20); }
   function drawEclipse(c, s, cam, k, toX, toY, t, ecl) {
     var w = s.p[s.winner], l = s.p[1 - s.winner]; if (!w || !l) return;
-    var T = s.eclT | 0;
-    if (ecl === 1) {   // window open: pulsing dark ring, prompt
-      var a = Math.min(1, T / 40) * (0.35 + 0.1 * sin(t * 6));
-      var g = c.createRadialGradient(toX(l.x / FX), toY(90), 40 * k, toX(l.x / FX), toY(90), Math.max(W, H));
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + a + ')');
+    ensureFonts(t);
+    var T = s.eclT | 0, Dw = R.defOf(w), Dl = R.defOf(l), col = accent(Dw, R.colors[s.winner] && R.colors[s.winner].rim);
+    var wn = ((Dw && Dw.name) || 'Winner').toUpperCase(), ln = ((Dl && Dl.name) || '').toUpperCase();
+    if (ecl === 1) {
+      // spotlight on both fighters, lights down
+      var mx = (toX(w.x / FX) + toX(l.x / FX)) / 2, rr = Math.abs(toX(w.x / FX) - toX(l.x / FX)) / 2 + 90 * k, dim = sm(T / 30) * 0.82;
+      var g = c.createRadialGradient(mx, toY(80), rr * 0.6, mx, toY(80), rr * 2.2);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,' + dim + ')');
       c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40);
+      if (R.eclipseCard !== false && T > 6) {
+        var a = sm((T - 6) / 10), cy = H * 0.2, fs = Math.round(Math.min(W * 0.085, H * 0.11));
+        c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = '800 ' + fs + 'px "Barlow Condensed", sans-serif';
+        var pulse = 1 + 0.03 * sin(T * 0.25); c.translate(W / 2, cy); c.scale(pulse, pulse);
+        c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillText('ECLIPSE THEM', 3, 4);
+        c.fillStyle = '#fff3e0'; c.fillText('ECLIPSE THEM', 0, 0);
+        c.restore();
+        // countdown bar
+        var left = Math.max(0, 1 - T / SIM.ECL_WINDOW), bw = Math.min(W * 0.4, 420), bh = Math.max(5, H * 0.012);
+        c.save(); c.globalAlpha = a; c.fillStyle = 'rgba(255,255,255,0.15)'; c.fillRect(W / 2 - bw / 2, cy + fs * 0.62, bw, bh);
+        c.fillStyle = left < 0.25 && (T >> 3) % 2 ? '#fff' : col; c.fillRect(W / 2 - bw / 2, cy + fs * 0.62, bw * left, bh);
+        if (Dw && Dw.finisher && (R.eclipseHint || s.train)) { c.font = '600 ' + Math.round(fs * 0.24) + 'px "Barlow", sans-serif'; c.fillStyle = 'rgba(255,243,224,0.8)'; c.textAlign = 'center'; c.fillText(Dw.finisher.input + '  ·  ' + (Dw.finisher.range || 'close') + ' range  ·  B + Block: Mercy', W / 2, cy + fs * 0.62 + bh + fs * 0.3); }
+        c.restore();
+      }
       return;
     }
     if (ecl === 2 || ecl === 4) {
-      var u = Math.min(1, T / 30), bar = H * 0.1 * u;
-      // backlight flare behind the winner
-      var fx0 = toX(w.x / FX), fy0 = toY(110);
-      var fl = c.createRadialGradient(fx0, fy0, 0, fx0, fy0, Math.max(W, H) * 0.6);
-      var fa = Math.max(0, 0.75 - T / 260) + flashAmt * 0.5;
-      fl.addColorStop(0, 'rgba(255,250,235,' + fa + ')'); fl.addColorStop(0.3, 'rgba(255,190,120,' + fa * 0.5 + ')'); fl.addColorStop(1, 'rgba(255,120,60,0)');
-      c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = fl; c.fillRect(-20, -20, W + 40, H + 40); c.restore();
-      // shadow tendrils rising from the floor around the victim
-      var vx = toX(l.x / FX), n = 9;
-      c.save(); c.fillStyle = '#050407';
-      for (var i = 0; i < n; i++) {
-        var ph = i * 1.7, h = Math.min(1, Math.max(0, (T - 20 - i * 4) / 50)) * (90 + 50 * sin(ph)) * k;
-        if (h <= 0) continue;
-        var bx = vx + (i - n / 2) * 13 * k, sw = sin(t * 3 + ph) * 14 * k;
-        c.beginPath(); c.moveTo(bx - 7 * k, cam.fy); c.quadraticCurveTo(bx + sw, cam.fy - h * 0.6, bx + sw * 1.6, cam.fy - h); c.quadraticCurveTo(bx + sw + 3 * k, cam.fy - h * 0.55, bx + 7 * k, cam.fy); c.closePath(); c.fill();
-      }
-      c.restore();
-      // letterbox + title
-      c.fillStyle = '#000'; c.fillRect(-20, -20, W + 40, bar + 20); c.fillRect(-20, H - bar, W + 40, bar + 20);
-      if (T > 20) {
-        var D = R.defOf(w), nm = D && D.finisher ? D.finisher.name : '';
-        c.save(); c.globalAlpha = Math.min(1, (T - 20) / 20); c.fillStyle = '#ffe6c8'; c.textAlign = 'center';
-        c.font = '800 ' + Math.round(Math.min(W, H) * 0.07) + 'px "Barlow Condensed", sans-serif'; c.fillText('ECLIPSE', W / 2, bar * 0.75 + 4);
-        c.font = '600 ' + Math.round(Math.min(W, H) * 0.03) + 'px "Barlow", sans-serif'; c.fillText(nm.toUpperCase(), W / 2, H - bar * 0.35); c.restore();
-      }
+      var fl = SIM.eclLen ? SIM.eclLen(s) : 120, TT = ecl === 4 ? fl + SIM.ECL_STAMP : T;
+      letterbox(c, sm(TT / 10));
+      if (TT >= fl + 8) stamp(c, TT - fl - 8, 'ECLIPSE', ((Dw && Dw.finisher && Dw.finisher.name) || '').toUpperCase(), wn + ' WINS', col);
+      return;
+    }
+    if (ecl === 5 || ecl === 6) {
+      var mx2 = toX(w.x / FX), g2 = c.createRadialGradient(mx2, toY(90), 60 * k, mx2, toY(90), 360 * k);
+      g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,' + (0.7 * sm(T / 30)) + ')');
+      c.fillStyle = g2; c.fillRect(-20, -20, W + 40, H + 40);
+      letterbox(c, sm(T / 20) * 0.7);
+      var TM = ecl === 6 ? 120 : T - 70;
+      if (TM >= 0) stamp(c, TM, 'MERCY', 'THE BOW', wn + ' WINS · ' + ln + ' IS SPARED', '#e8f2ff');
     }
   }
 
-  /* ---------------- blood + cuts (render-only, from sim events) ---------------- */
-  var splats = [], springs = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }], flashAmt = 0;
-  R.cuts = [[], []];
-  R.gore = true;
-  function bleed(x, y, dir, big, z) {
-    var n = 5 + big * 5;
-    for (var i = 0; i < n && parts.length < 160; i++) {
-      var a = (Math.random() - 0.5) * 1.2 + (dir > 0 ? 0 : PI) + (z === 0 ? 0.5 : 0.15) * dir, sp = 60 + Math.random() * (160 + big * 60);
-      var large = i < 2 + (big >> 1);
-      parts.push({ x: x, y: y, vx: cos(a) * sp, vy: sin(a) * sp * 0.7 + 90 + Math.random() * 120, life: 1.4, t: 0, r: large ? 2.4 + Math.random() * 1.8 : 0.8 + Math.random() * 1.1, kind: 2 });
-    }
-  }
-  function streak(x, dir) { if (splats.length > 70) splats.shift(); splats.push({ x: x - dir * 20, r: 26 + Math.random() * 16, a: 0.8 }); }
-  function cut(side, z, wpn, J, loc) {
-    var L = R.cuts[side]; if (!L) return;
-    var jn = z === 0 ? 'H' : z === 1 ? 'W' : 'HL', base = J[jn];
-    var c0 = { z: z, j: jn, ox: (Math.random() - 0.3) * (z === 0 ? 12 : 16), oy: (Math.random() - 0.5) * (z === 0 ? 12 : 20) + (z === 2 ? -14 : 0),
-      a: (Math.random() - 0.5) * 1.6 + 0.6, len: (wpn ? 10 : 5) + Math.random() * (wpn ? 8 : 4), blade: wpn ? 1 : 0, bruise: !wpn && Math.random() < 0.5 ? 1 : 0 };
-    L.push(c0); if (L.length > 16) L.shift();
-  }
-  function drawCuts(c, f, J) {
-    var L = R.cuts[f.i]; if (!L || !L.length || !R.gore) return;
-    c.save(); c.lineCap = 'round';
-    for (var i = 0; i < L.length; i++) {
-      var q = L[i], b = J[q.j]; if (!b) continue;
-      var x = b[0] + q.ox, y = b[1] + q.oy;
-      if (q.bruise) { c.fillStyle = 'rgba(90,10,30,0.55)'; c.beginPath(); c.ellipse(x, y, q.len * 0.7, q.len * 0.45, q.a, 0, PI * 2); c.fill(); continue; }
-      var dx = cos(q.a) * q.len / 2, dy = sin(q.a) * q.len / 2;
-      c.strokeStyle = 'rgba(255,40,40,0.35)'; c.lineWidth = q.blade ? 3.2 : 2.4; c.beginPath(); c.moveTo(x - dx, y - dy); c.lineTo(x + dx, y + dy); c.stroke();
-      c.strokeStyle = q.blade ? '#ff5a4a' : '#d8262a'; c.lineWidth = q.blade ? 1.2 : 0.9; c.beginPath(); c.moveTo(x - dx, y - dy); c.lineTo(x + dx, y + dy); c.stroke();
-    }
-    c.restore();
-  }
+  var springs = [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }], flashAmt = 0;
+  R.gore = false;   // blood and cuts removed; kept only so old callers don't break
   function smoke(x, y, n) {
     for (var i = 0; i < n && parts.length < 170; i++) parts.push({ x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 120, vx: (Math.random() - 0.5) * 90, vy: 20 + Math.random() * 60, life: 0.7 + Math.random() * 0.6, t: 0, r: 8 + Math.random() * 12, kind: 3 });
   }
@@ -832,7 +863,7 @@
     for (var i = 0; i < n; i++) parts.push({ x: x + (Math.random() - 0.5) * 60, y: 2, vx: (Math.random() - 0.5) * 160, vy: 20 + Math.random() * 60, life: 0.6 + Math.random() * 0.6, t: 0, r: 4 + Math.random() * 7, kind: 1 });
   }
   R.landDust = dust;
-  R.clearFx = function () { parts.length = 0; flashes.length = 0; shake = 0; zoomKick = 0; splats.length = 0; R.cuts = [[], []]; flashAmt = 0; };
+  R.clearFx = function () { parts.length = 0; flashes.length = 0; shake = 0; zoomKick = 0; flashAmt = 0; };
 
   /* ---------------- frame ---------------- */
   R.render = function (s, opts) {
@@ -869,18 +900,34 @@
     shakeT += dt; shake *= Math.pow(0.004, dt);
     var shx = shake > 0.2 ? (Math.random() - 0.5) * shake : 0, shy = shake > 0.2 ? (Math.random() - 0.5) * shake : 0;
     var cam = { x: cxw, k: k, fy: fy + (camS.z - 1) * H * 0.12, crowd: Math.min(1, crowdEx + (ko ? 0.8 : 0)) };
+    var E = eclState(s), cine = E === 2 || E === 4, ET = s.eclT | 0, tilt = 0;
+    if (E === 1 || cine) cam.crowd = 0;   // the crowd hushes
+    if (E && !ko) ecl = E;                 // the stamp carries on into the END phase
+    if (cine) {   // cinematic camera: keyed to the sim frame, no smoothing (deterministic, rollback-safe)
+      var wF = s.p[s.winner], lF = s.p[1 - s.winner], Dc = R.defOf(wF), fl0 = SIM.eclLen ? SIM.eclLen(s) : 120;
+      var ck = camAt(Dc && Dc.finisher && Dc.finisher.cam, E === 4 ? fl0 + SIM.ECL_STAMP : ET);
+      var wx0 = wF.x / FX, lx0 = lF.x / FX, cm = (wx0 + lx0) / 2;
+      k = kFit * ck.zoom; cxw = cm + (lx0 - cm) * ck.pan;
+      cam = { x: cxw, k: k, fy: Math.max(fy, H * (portrait ? 0.44 : 0.5) + 88 * k), crowd: 0 };   // keep the fighters' middle (about 88px up) near screen centre
+      shx = ck.shake ? (hashN(ET * 3.1) - 0.5) * ck.shake * 2 : 0; shy = ck.shake ? (hashN(ET * 7.7) - 0.5) * ck.shake * 2 : 0;
+      tilt = ck.tilt || 0;
+      camS = { x: cxw, z: 1.27, k: kFit };   // hand back smoothly when the cinematic ends
+    }
     ctx.save();
     ctx.translate(shx, shy);
+    if (tilt) { ctx.translate(W / 2, H / 2); ctx.rotate(tilt); ctx.translate(-W / 2, -H / 2); }
     var AR = MMA.arenas, arOk = false;
-    if (AR && AR.length) { try { AR[((s.arena | 0) % AR.length + AR.length) % AR.length].draw(ctx, cam, rt, W, H, { flash: flashAmt, ko: ko ? 1 : 0, shake: shake }); arOk = true; } catch (err) { if (!R._arErr) { R._arErr = 1; console.warn('arena draw failed', err); } } }
+    if (cine && ET < 2 && E === 2) { ctx.fillStyle = '#000'; ctx.fillRect(-40, -40, W + 80, H + 80); ctx.restore(); R.cam = cam; return; }   // hard cut to black
+    if (cine) {   // the world drops away: near-black backdrop, the winner's colour as a low rim of light, light flicker
+      var acc = accent(R.defOf(s.p[s.winner]), R.colors[s.winner] && R.colors[s.winner].rim), flick = 0.75 + 0.25 * (hashN((ET >> 2) * 5.3) > 0.82 ? 0.2 : 1);
+      ctx.fillStyle = '#060509'; ctx.fillRect(-40, -40, W + 80, H + 80);
+      var bg = ctx.createRadialGradient(W / 2 + (s.p[s.winner].x / FX - cam.x) * k, cam.fy, 0, W / 2 + (s.p[s.winner].x / FX - cam.x) * k, cam.fy, Math.max(W, H) * 0.7);
+      bg.addColorStop(0, acc); bg.addColorStop(0.45, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.35 * flick; ctx.fillStyle = bg; ctx.fillRect(-40, -40, W + 80, H + 80); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(-40, cam.fy, W + 80, 2);
+      arOk = true;
+    } else if (AR && AR.length) { try { AR[((s.arena | 0) % AR.length + AR.length) % AR.length].draw(ctx, cam, rt, W, H, { flash: flashAmt, ko: ko ? 1 : 0, shake: shake }); arOk = true; } catch (err) { if (!R._arErr) { R._arErr = 1; console.warn('arena draw failed', err); } } }
     if (!arOk) drawArena(ctx, cam, rt, (s.arena | 0) % 3);
-    // persistent floor splats (blood), under the fighters
-    if (R.gore && splats.length) {
-      for (var si = 0; si < splats.length; si++) {
-        var sp0 = splats[si]; ctx.fillStyle = 'rgba(70,0,6,' + (0.75 * sp0.a) + ')';
-        ctx.beginPath(); ctx.ellipse(W / 2 + (sp0.x - cam.x) * k, cam.fy + 2 * k, sp0.r * k, sp0.r * 0.28 * k, 0, 0, PI * 2); ctx.fill();
-      }
-    }
     var toX = function (wx) { return W / 2 + (wx - cam.x) * k; };
     var toY = function (wy) { return cam.fy - wy * k; };
     // shadows
@@ -903,9 +950,6 @@
       R._spring = sp1;
       drawFighter(ctx, ff, s, X, Y, k, R.colors[fi], rimDir);
       R._spring = null;
-      if (R.gore && ff.hp < 300 && ff.hp > 0 && Math.random() < dt * 2.5 && R.cuts[fi].some(function (q) { return q.z === 0; })) {
-        var Jd = POSE.solve(ff, s); parts.push({ x: ff.x / FX + Jd.H[0] * ff.face, y: Jd.H[1] - 6 + (ff.y || 0) / FX, vx: 0, vy: -10, life: 1.2, t: 0, r: 0.9, kind: 2 });
-      }
     }
     // projectiles
     for (i = 0; s.pj && i < s.pj.length; i++) drawProj(ctx, s.pj[i], s, toX(s.pj[i].x / FX), toY(s.pj[i].y), k, rt);
@@ -935,14 +979,9 @@
       var p = parts[i]; p.t += fdt;
       if (p.t > p.life) { parts.splice(i, 1); continue; }
       p.x += p.vx * fdt / 1; p.y += p.vy * fdt; p.vy -= (p.kind === 2 ? 900 : p.kind ? 20 : 600) * fdt; p.vx *= Math.pow(p.kind === 2 ? 0.7 : p.kind ? 0.3 : 0.6, fdt);
-      if (p.kind === 2 && p.y <= 0) {   // blood droplet lands: leave a splat
-        if (p.r > 0.9) { if (splats.length > 70) splats.shift(); splats.push({ x: p.x, r: p.r * (1.6 + Math.random()), a: 1 }); }
-        parts.splice(i, 1); continue;
-      }
       if (p.y < 0) { p.y = 0; p.vy *= -0.2; }
       var al = 1 - p.t / p.life;
-      if (p.kind === 2) { ctx.fillStyle = 'rgba(110,0,10,' + Math.min(1, al * 1.5) + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k); ctx.fill(); }
-      else if (p.kind === 3) { ctx.fillStyle = 'rgba(8,6,12,' + al * 0.55 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t * 1.5)); ctx.fill(); }
+      if (p.kind === 3) { ctx.fillStyle = 'rgba(8,6,12,' + al * 0.55 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t * 1.5)); ctx.fill(); }
       else if (p.kind) { ctx.fillStyle = 'rgba(200,180,170,' + al * 0.18 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * (1 + p.t)); ctx.fill(); }
       else { ctx.fillStyle = 'rgba(255,250,235,' + al * 0.9 + ')'; circ(ctx, toX(p.x), toY(p.y), p.r * k * 0.8); ctx.fill(); }
     }
@@ -950,7 +989,8 @@
     var vg = ctx.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.3, W / 2, H * 0.55, Math.max(W, H) * 0.8);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = vg; ctx.fillRect(-20, -20, W + 40, H + 40);
-    if (ko) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.25, s.phT / 300) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    if (ko && !cine) { ctx.fillStyle = 'rgba(0,0,0,' + Math.min(0.25, s.phT / 300) + ')'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    if (tilt) ctx.restore(), ctx.save();
     if (ecl) drawEclipse(ctx, s, cam, k, toX, toY, rt, ecl);
     flashAmt *= Math.pow(0.08, dt);
     ctx.restore();

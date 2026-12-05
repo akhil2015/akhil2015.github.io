@@ -16,10 +16,11 @@
     color: '#3b8cff',
     backstory: 'Duna Vol wrestled for the national team until a judge\'s bad call and a worse temper ended it on live television. He found the club under the old brewery cellar the same winter, where the mat is a tarp over flagstones and nobody stops the bout for a bloody ear. Six years on he has never been thrown on those stones, and the regulars swear the cellar lamps dim when he locks his hands. He fights to drag every opponent down to where he lives: low, close and in the dark.',
     weapon: null,
-    stats: { power: 106, speed: 90, reach: 94, stamina: 110, grapple: 120 },
+    hands: { style: 'wraps', guard: 'open' },   // open hands for hand-fighting; fists only when striking (engine integration)
+    stats: { power: 108, speed: 90, reach: 94, stamina: 110, grapple: 120 },
     physics: { mass: 110, height: 93, accel: 5, walk: 35, balance: 1400, stance: 30 },
     // wrestler's stance: hips sunk and back, chest over the knees, both hands low and open for hand-fighting
-    stance: { px: -2, py: 79, sp: 0.36, ch: 0.1, hn: 0.3, tw: 0.08, hw: 0.14, lh: [42, -20], rh: [33, -26], le: -1, re: -1, lp: 0.1, rp: 0.45 },
+    stance: { px: -2, py: 79, sp: 0.36, ch: 0.1, hn: 0.3, tw: 0.08, hw: 0.14, lh: [42, -20], rh: [33, -26], le: -1, re: -1, rp: 0.45 },
     gait: { bob: 1.4, sway: 3.2, lean: 0.05 },
     trait: { name: 'Low Centre', desc: 'Takes 30% less balance damage and is 25% harder to knock down.', mods: { balance: 70, kdResist: 75 } },
     passive: {
@@ -117,57 +118,61 @@
     moves: {
       /* ---------------- normals ---------------- */
       SNAP_JAB: {   // short stiff wrestler's jab, mostly to measure
-        s: 5, a: 2, r: 10, dmg: 32, z: 0, reach: 92, step: 8, cost: 22, hv: 0, kb: 2, trail: 'FL',
+        s: 5, a: 2, r: 10, dmg: 32, z: 0, reach: 92, step: 8, cost: 22, hv: 0, kb: 2, trail: 'FL', pl: 2,
         keys: [
           [0, null],
-          [3, { px: -1, py: 84, sp: 0.16, tw: 0.32, hw: 0.26, lh: [20, 10], hn: 0.22, rp: 0.45 }, 'io'],
-          [5, { px: 4, py: 84, sp: 0.26, tw: -0.36, hw: -0.08, lh: [54, 9], rh: [12, 6], lp: 0.25, rp: 0.6, hn: 0.26 }, 'o'],
-          [7, { px: 4, py: 84, sp: 0.27, tw: -0.38, hw: -0.1, lh: [55, 8], rh: [12, 6], lp: 0.25, rp: 0.6, hn: 0.26 }, 'l'],
-          [12, { px: 1, py: 85, sp: 0.18, tw: 0.05, lh: [30, 7] }, 'io'],
+          [3, { px: -1, py: 79, sp: 0.3, tw: 0.32, hw: 0.26, lh: [22, 4], rh: [20, -4], hn: 0.26, rp: 0.45 }, 'io'],
+          [5, { px: 5, py: 78, sp: 0.4, tw: -0.36, hw: -0.08, lh: [56, 2], rh: [16, -2], lp: 0.1, rp: 0.5, hn: 0.3 }, 'o'],
+          [7, { px: 5, py: 78, sp: 0.41, tw: -0.38, hw: -0.1, lh: [57, 1], rh: [16, -2], lp: 0.1, rp: 0.5, hn: 0.3 }, 'l'],
+          [12, { px: 1, py: 79, sp: 0.36, tw: 0.05, lh: [36, -10], rh: [26, -14] }, 'io'],
           [17, null, 'io']
         ]
       },
       FOREARM: {    // clubbing rear forearm, elbow high, swung flat through the jaw
-        s: 11, a: 3, r: 16, dmg: 70, z: 0, reach: 86, cost: 42, step: 10, hv: 1, kb: 3, body: 1, trail: 'FR',
+        s: 11, a: 3, r: 16, dmg: 70, z: 0, reach: 86, cost: 42, step: 10, hv: 1, kb: 3, body: 1, trail: 'FR', pl: 2,
         keys: [
           [0, null],
-          [6, { px: -5, py: 83, sp: 0.06, tw: -0.25, hw: -0.15, rh: [-8, 20], re: 1, ru: 0.9, lh: [26, 10], hn: 0.22, rp: 0.2 }, 'io'],
-          [11, { px: 8, py: 81, sp: 0.36, ch: 0.08, tw: 1.0, hw: 0.85, rh: [46, 16], re: 1, lh: [10, 4], rp: 1, lp: 0.2, hn: 0.32 }, 'o'],
-          [14, { px: 9, py: 80, sp: 0.4, ch: 0.1, tw: 1.22, hw: 0.95, rh: [40, 6], re: 1, lh: [8, 4], rp: 1, lp: 0.25, hn: 0.34 }, 'l'],
-          [22, { px: 4, py: 83, sp: 0.24, tw: 0.55, hw: 0.4, rh: [24, 6], rp: 0.6 }, 'io'],
+          [4, { px: -3, py: 81, sp: 0.2, tw: -0.12, hw: -0.06, rh: [2, 10], lh: [32, -6], hn: 0.26, rp: 0.3 }, 'io'],
+          [7, { px: -4, py: 81, sp: 0.14, tw: -0.3, hw: -0.18, rh: [-8, 18], ru: 0.85, lh: [26, 6], hn: 0.24, rp: 0.2 }, 'io'],
+          [9, { px: 0, py: 81, sp: 0.24, tw: 0.3, hw: 0.28, rh: [16, 22], ru: 0.75, lh: [18, 4], hn: 0.28, rp: 0.6 }, 'i'],
+          [11, { px: 6, py: 80, sp: 0.38, ch: 0.08, tw: 1.0, hw: 0.85, rh: [46, 14], ru: 0.7, lh: [10, 4], rp: 0.8, lp: 0.2, hn: 0.32 }, 'l'],
+          [14, { px: 7, py: 79, sp: 0.42, ch: 0.1, tw: 1.2, hw: 0.95, rh: [40, 6], ru: 0.66, lh: [8, 4], rp: 0.8, lp: 0.2, hn: 0.34 }, 'o'],
+          [22, { px: 2, py: 81, sp: 0.3, tw: 0.55, hw: 0.4, rh: [28, -2], ru: 0.85, rp: 0.6 }, 'io'],
           [30, null, 'io']
         ]
       },
       HAMMER: {     // double axe-handle: hands clasped overhead, chopped down on the head. Beats a duck, slow.
-        s: 15, a: 3, r: 20, dmg: 100, z: 0, up: 1, reach: 88, cost: 62, step: 8, hv: 2, kb: 3, body: 1, trail: 'FL',
+        s: 15, a: 3, r: 20, dmg: 100, z: 0, up: 1, reach: 88, cost: 62, step: 8, hv: 2, kb: 3, body: 1, trail: 'FL', pl: 2,
         keys: [
           [0, null],
-          [5, { px: -2, py: 84, sp: 0.1, lh: [22, 22], rh: [16, 20], hn: 0.2 }, 'io'],
-          [10, { px: -6, py: 88, sp: -0.28, ch: -0.12, hn: -0.12, lh: [6, 54], rh: [0, 52], le: 1, re: 1, lp: 0, rp: 0.2 }, 'io'],
-          [15, { px: 10, py: 77, sp: 0.62, ch: 0.2, hn: 0.42, lh: [44, -12], rh: [40, -14], le: -1, re: -1, lp: 0.2, rp: 0.85 }, 'i'],
-          [18, { px: 11, py: 76, sp: 0.66, ch: 0.22, hn: 0.45, lh: [42, -20], rh: [38, -22], le: -1, re: -1, lp: 0.2, rp: 0.9 }, 'l'],
-          [29, { px: 4, py: 82, sp: 0.3, hn: 0.25, lh: [30, 2], rh: [20, 0], rp: 0.5 }, 'io'],
+          [5, { px: -2, py: 82, sp: 0.16, lh: [26, 18], rh: [20, 16], hn: 0.22 }, 'io'],
+          [10, { px: -6, py: 86, sp: -0.2, ch: -0.1, hn: -0.08, lh: [14, 50], rh: [8, 48], lp: 0, rp: 0.2 }, 'io'],
+          [12, { px: -2, py: 84, sp: 0.04, ch: -0.02, hn: 0.05, lh: [32, 46], rh: [26, 44], lp: 0.05, rp: 0.35 }, 'i'],
+          [14, { px: 4, py: 81, sp: 0.36, ch: 0.12, hn: 0.3, lh: [48, 18], rh: [42, 16], lp: 0.15, rp: 0.6 }, 'l'],
+          [15, { px: 8, py: 78, sp: 0.56, ch: 0.18, hn: 0.4, lh: [46, -8], rh: [40, -10], lp: 0.2, rp: 0.8 }, 'l'],
+          [18, { px: 9, py: 77, sp: 0.6, ch: 0.2, hn: 0.44, lh: [44, -16], rh: [38, -18], lp: 0.2, rp: 0.85 }, 'l'],
+          [29, { px: 2, py: 81, sp: 0.36, hn: 0.28, lh: [36, -10], rh: [28, -14], rp: 0.5 }, 'io'],
           [38, null, 'io']
         ]
       },
       SHOULDER_BUMP: {   // short drop-step lead shoulder into the chest: shoves them off
-        s: 8, a: 3, r: 15, dmg: 45, z: 1, reach: 76, cost: 32, step: 10, hv: 1, force: 160, body: 1, sd: 40, trail: 'H',
+        s: 8, a: 3, r: 15, dmg: 45, z: 1, reach: 76, cost: 32, step: 10, hv: 1, force: 160, body: 1, sd: 40, trail: 'H', pl: 2,
         keys: [
           [0, null],
           [4, { px: -4, py: 80, sp: 0.32, tw: 0.42, hw: 0.3, lh: [20, 10], rh: [10, 6], hn: 0.32, rp: 0.5 }, 'io'],
           [8, { px: 16, py: 77, sp: 0.62, ch: 0.12, tw: -0.8, hw: -0.45, lh: [10, -10], rh: [16, 4], hn: 0.55, lp: 0.3, rp: 1 }, 'o'],
           [11, { px: 17, py: 77, sp: 0.64, ch: 0.12, tw: -0.85, hw: -0.48, lh: [9, -11], rh: [15, 3], hn: 0.56, lp: 0.3, rp: 1 }, 'l'],
-          [18, { px: 5, py: 84, sp: 0.25, tw: -0.2, rp: 0.6 }, 'io'],
+          [18, { px: 4, py: 81, sp: 0.4, tw: -0.2, rp: 0.6 }, 'io'],
           [26, null, 'io']
         ]
       },
       MAT_UPPER: {  // rising forearm from a crouch: anti-air, beats a duck
-        s: 9, a: 4, r: 18, dmg: 70, z: 0, up: 1, aa: 1, reach: 78, step: 6, cost: 40, hv: 1, kb: 3, trail: 'FR',
+        s: 9, a: 4, r: 18, dmg: 70, z: 0, up: 1, aa: 1, reach: 78, step: 6, cost: 40, hv: 1, kb: 3, trail: 'FR', pl: 2,
         keys: [
           [0, null],
           [5, { px: -2, py: 75, sp: 0.46, ch: 0.08, tw: 0.3, hw: 0.2, rh: [10, -8], lh: [24, 8], hn: 0.32, rp: 0.4 }, 'io'],
-          [9, { px: 7, py: 90, sp: 0.02, tw: 0.95, hw: 0.65, rh: [42, 12], re: -1, ru: 0.85, lh: [14, 4], hn: 0.05, rp: 1, lp: 0.3 }, 'o'],
-          [13, { px: 7, py: 91, sp: -0.04, tw: 1.0, hw: 0.68, rh: [40, 18], re: -1, ru: 0.85, lh: [14, 4], hn: 0.0, rp: 1, lp: 0.3 }, 'l'],
+          [9, { px: 12, py: 88, sp: 0.08, tw: 0.95, hw: 0.65, rh: [42, 12], re: -1, ru: 0.85, lh: [14, 4], hn: 0.05, rp: 1, lp: 0.3 }, 'o'],
+          [13, { px: 12, py: 89, sp: 0.04, tw: 1.0, hw: 0.68, rh: [40, 18], re: -1, ru: 0.85, lh: [14, 4], hn: 0.0, rp: 1, lp: 0.3 }, 'l'],
           [22, { px: 2, py: 86, sp: 0.12, tw: 0.45, rh: [18, 14], rp: 0.6 }, 'io'],
           [31, null, 'io']
         ]
@@ -176,10 +181,12 @@
         s: 8, a: 3, r: 13, dmg: 40, z: 2, reach: 92, step: 4, cost: 28, hv: 0, kb: 1, leg: 70, kick: 1, trail: 'AL', pl: 2,
         keys: [
           [0, null],
-          [4, { px: -3, py: 87, sp: 0.04, lw: 1, lf: [26, 36], lh: [26, 12], rh: [14, 7], rp: 0.3, hn: 0.18 }, 'io'],
-          [8, { px: 3, py: 82, sp: 0.28, ch: 0.06, lw: 1, lf: [58, 6], lt: 0, lh: [24, 4], rh: [12, 4], rp: 0.6, hn: 0.3 }, 'o'],
-          [11, { px: 3, py: 81, sp: 0.3, ch: 0.06, lw: 1, lf: [59, 5], lh: [24, 4], rh: [12, 4], rp: 0.6, hn: 0.3 }, 'l'],
-          [17, { px: 1, py: 85, sp: 0.16, lw: 1, lf: [34, 8] }, 'io'],
+          [2, { px: -14, py: 80, sp: 0.22, lh: [32, -8], rh: [22, -14], rp: 0, hn: 0.26 }, 'io'],
+          [3, { px: -22, py: 80, sp: 0.1, lw: 1, lf: [24, 22], lh: [26, -2], rh: [16, -8], rp: 0, hn: 0.24 }, 'io'],
+          [5, { px: -24, py: 81, sp: 0.06, lw: 1, lf: [24, 34], lh: [24, 0], rh: [14, -6], rp: 0, hn: 0.24 }, 'io'],
+          [7, { px: -16, py: 79, sp: 0.24, ch: 0.03, lw: 1, lf: [30, 16], lt: 0, lh: [28, -6], rh: [16, -10], rp: 0.1, hn: 0.3 }, 'i'],
+          [8, { px: -10, py: 78, sp: 0.34, ch: 0.06, lw: 1, lf: [31, 7], lt: 0, lh: [28, -8], rh: [16, -12], rp: 0.2, hn: 0.32 }, 'o'],
+          [13, { px: -6, py: 78, sp: 0.36, ch: 0.06, lw: 1, lf: [30, 7], lh: [28, -8], rh: [16, -12], rp: 0.2, hn: 0.32 }, 'l'],
           [24, null, 'io']
         ]
       },
@@ -187,62 +194,78 @@
         s: 12, a: 3, r: 17, dmg: 82, z: 0, reach: 104, cost: 48, hv: 1, force: 130, kick: 1, trail: 'AL', pl: 2,
         keys: [
           [0, null],
-          [6, { px: -3, py: 87, sp: -0.04, lw: 1, lf: [22, 56], lh: [24, 12], rh: [12, 8], rp: 0.3, hn: 0.2 }, 'io'],
-          [12, { px: -8, py: 89, sp: -0.38, ch: -0.1, hn: 0.12, hw: -0.25, lw: 1, lf: [74, 108], lt: -0.3, lh: [14, 16], rh: [2, 10], rp: 0.7 }, 'o'],
-          [15, { px: -8, py: 89, sp: -0.4, ch: -0.1, hn: 0.12, hw: -0.27, lw: 1, lf: [76, 106], lt: -0.3, lh: [14, 16], rh: [2, 10], rp: 0.7 }, 'l'],
-          [24, { px: -2, py: 86, sp: -0.04, lw: 1, lf: [36, 30], rp: 0.4 }, 'io'],
+          [3, { px: 8, py: 79, sp: 0.3, rw: 1, rf: [-30, 22], rt: 0, lh: [32, -6], rh: [22, -10], rp: 0, lp: 0, hn: 0.26 }, 'io'],
+          [5, { px: 6, py: 80, sp: 0.26, rw: 1, rf: [-18, 18], rt: 0, lh: [30, -2], rh: [20, -6], rp: 0, lp: 0, hn: 0.24 }, 'io'],
+          [6, { px: 0, py: 81, sp: 0.22, rw: 1, rf: [-16, 7], rt: 0, lh: [29, 2], rh: [18, -2], rp: 0, lp: 0, hn: 0.23 }, 'io'],
+          [8, { px: -10, py: 84, sp: 0.04, rw: 1, rf: [-16, 7], lw: 1, lf: [24, 40], lh: [26, 10], rh: [14, 6], rp: 0, hn: 0.2 }, 'io'],
+          [10, { px: -14, py: 86, sp: -0.16, ch: -0.06, hn: 0.15, hw: -0.15, rw: 1, rf: [-16, 7], lw: 1, lf: [46, 80], lt: -0.15, lh: [20, 14], rh: [8, 8], rp: 0 }, 'io'],
+          [12, { px: -16, py: 87, sp: -0.28, ch: -0.1, hn: 0.12, hw: -0.25, rw: 1, rf: [-16, 7], lw: 1, lf: [64, 104], lt: -0.3, lh: [16, 16], rh: [4, 10], rp: 0 }, 'o'],
+          [15, { px: -16, py: 87, sp: -0.3, ch: -0.1, hn: 0.12, hw: -0.27, rw: 1, rf: [-16, 7], lw: 1, lf: [66, 102], lt: -0.3, lh: [16, 16], rh: [4, 10], rp: 0 }, 'l'],
+          [21, { px: -12, py: 84, sp: 0.06, rw: 1, rf: [-16, 7], lw: 1, lf: [26, 34], rp: 0 }, 'io'],
+          [24, { px: -2, py: 81, sp: 0.24, rw: 1, rf: [-16, 7], lw: 1, lf: [32, 7], rp: 0, lp: 0 }, 'io'],
+          [26, { px: 8, py: 80, sp: 0.3, rw: 1, rf: [-16, 7], lw: 1, lf: [32, 7], rp: 0, lp: 0 }, 'io'],
+          [28, { px: 10, py: 80, sp: 0.32, rw: 1, rf: [-24, 22], rt: 0, lw: 1, lf: [32, 7], rp: 0, lp: 0 }, 'io'],
+          [30, { px: 4, py: 80, sp: 0.34, rw: 1, rf: [-33, 16], rt: 0, lw: 1, lf: [32, 7], rp: 0, lp: 0 }, 'io'],
           [32, null, 'io']
         ]
       },
       LEG_REAP: {   // collar grip, step in, rear leg reaps through their ankles: trips on a clean hit
-        s: 15, a: 3, r: 22, dmg: 55, z: 2, reach: 88, cost: 52, step: 10, hv: 1, kb: 2, kd: 1, kick: 1, trail: 'AR',
+        s: 15, a: 3, r: 22, dmg: 55, z: 2, reach: 88, cost: 52, step: 10, hv: 1, kb: 2, kd: 1, kick: 1, trail: 'AR', pl: 2,
         keys: [
           [0, null],
-          [7, { px: 5, py: 82, sp: 0.36, tw: 0.3, hw: 0.3, lh: [46, 8], rh: [40, 4], rw: 1, rf: [-24, 18], rt: 0.3, lp: 0.4, hn: 0.3 }, 'io'],
-          [12, { px: 6, py: 85, sp: 0.18, tw: 0.75, hw: 1.0, lh: [40, 0], rh: [34, -4], rw: 1, rf: [30, 26], rt: 0.6, lp: 0.65, hn: 0.3 }, 'o'],
-          [15, { px: 6, py: 86, sp: 0.04, ch: 0, tw: 1.0, hw: 1.25, lh: [30, -14], rh: [24, -18], rw: 1, rf: [74, 18], rt: 1, lp: 0.8, hn: 0.34 }, 'o'],
-          [18, { px: 6, py: 86, sp: 0.02, ch: 0, tw: 1.05, hw: 1.3, lh: [28, -18], rh: [22, -22], rw: 1, rf: [78, 16], rt: 1, lp: 0.8, hn: 0.36 }, 'l'],
-          [27, { px: 4, py: 84, sp: 0.2, tw: 0.5, hw: 0.6, rw: 1, rf: [14, 22], rt: 0.4, lp: 0.45 }, 'io'],
+          [4, { px: 10, py: 80, sp: 0.4, tw: 0.2, hw: 0.2, lh: [48, -4], rh: [42, -8], lp: 0.2, rp: 0.5, hn: 0.3 }, 'io'],
+          [6, { px: 15, py: 81, sp: 0.4, tw: 0.3, hw: 0.3, lh: [47, 0], rh: [41, -4], rw: 1, rf: [-40, 16], rt: 0.2, lp: 0, hn: 0.3 }, 'io'],
+          [8, { px: 18, py: 82, sp: 0.38, tw: 0.35, hw: 0.35, lh: [46, 4], rh: [40, 0], rw: 1, rf: [-14, 22], rt: 0.3, lp: 0, hn: 0.3 }, 'io'],
+          [12, { px: 20, py: 85, sp: 0.2, tw: 0.75, hw: 1.0, lh: [40, 0], rh: [34, -4], rw: 1, rf: [36, 26], rt: 0.6, lp: 0.5, hn: 0.3 }, 'o'],
+          [15, { px: 20, py: 86, sp: 0.06, ch: 0, tw: 1.0, hw: 1.25, lh: [30, -14], rh: [24, -18], rw: 1, rf: [78, 18], rt: 1, lp: 0.6, hn: 0.34 }, 'o'],
+          [18, { px: 20, py: 86, sp: 0.04, ch: 0, tw: 1.05, hw: 1.3, lh: [28, -18], rh: [22, -22], rw: 1, rf: [82, 16], rt: 1, lp: 0.6, hn: 0.36 }, 'l'],
+          [26, { px: 14, py: 84, sp: 0.24, tw: 0.5, hw: 0.6, rw: 1, rf: [10, 24], rt: 0.4, lp: 0 }, 'io'],
+          [31, { px: 6, py: 80, sp: 0.36, tw: 0.2, hw: 0.2, rw: 1, rf: [-30, 24], rt: 0, rp: 0, lp: 0 }, 'io'],
+          [34, { px: 3, py: 79, sp: 0.36, rw: 1, rf: [-48, 22], rt: 0, rp: 0 }, 'io'],
+          [37, { px: -3, py: 78, sp: 0.36, rw: 1, rf: [-47, 7], rt: 0, rp: 0.2 }, 'io'],
           [40, null, 'io']
         ]
       },
 
       /* ---------------- specials ---------------- */
-      CELLAR_SUPLEX: {   // level change, lock the waist, pop the hips and heave them overhead
-        s: 6, a: 3, r: 31, dmg: 105, reach: 72, cost: 60, throw: 2, pl: 1, motion: [[1, 6, 32]],
+      CELLAR_SUPLEX: {   // level change, lock the waist, pop the hips and bridge them over the back
+        s: 6, a: 3, r: 31, dmg: 105, reach: 72, cost: 60, throw: 3, pl: 2, motion: [[1, 6, 32]], phys: { offBalance: [14, 26] },
         keys: [
           [0, null],
           [4, { px: 4, py: 78, sp: 0.5, ch: 0.1, hn: 0.36, lh: [44, -4], rh: [40, -8], lp: 0.4, rp: 0.6 }, 'io'],
-          [7, { px: 10, py: 75, sp: 0.56, ch: 0.12, hn: 0.42, lh: [36, -14], rh: [32, -16], lp: 0.6, rp: 0.7 }, 'o'],
-          [10, { px: 10, py: 74, sp: 0.5, ch: 0.1, hn: 0.4, lh: [28, -10], rh: [24, -12], lp: 0.6, rp: 0.7 }, 'l'],
-          [17, { px: 2, py: 93, sp: -0.36, ch: -0.16, hn: -0.12, lh: [28, 42], rh: [22, 40], lp: 0.3, rp: 0.2 }, 'o'],
-          [24, { px: 6, py: 90, sp: -0.05, ch: 0, hn: 0.1, lh: [50, 46], rh: [44, 42], lp: 0.2, rp: 0.5 }, 'io'],
-          [32, { px: 4, py: 84, sp: 0.2, lh: [34, 10], rh: [22, 6], rp: 0.4 }, 'io'],
+          [7, { px: 8, py: 75, sp: 0.56, ch: 0.12, hn: 0.42, lh: [36, -14], rh: [32, -16], lp: 0.5, rp: 0.7 }, 'o'],
+          [10, { px: 6, py: 74, sp: 0.46, ch: 0.1, hn: 0.4, lh: [28, -12], rh: [24, -14], lp: 0.5, rp: 0.6 }, 'l'],
+          [14, { px: 0, py: 84, sp: 0.0, ch: -0.04, hn: 0.0, lh: [24, 20], rh: [18, 18], lp: 0.3, rp: 0.3 }, 'io'],
+          [19, { px: -8, py: 90, sp: -0.5, ch: -0.2, hn: -0.4, lh: [8, 46], rh: [2, 44], lp: 0.1, rp: 0.1 }, 'o'],
+          [23, { px: -10, py: 88, sp: -0.62, ch: -0.26, hn: -0.55, lh: [-10, 44], rh: [-16, 40], lp: 0.1, rp: 0.1 }, 'l'],
+          [30, { px: -6, py: 80, sp: -0.05, ch: 0, hn: 0.1, lh: [26, 14], rh: [18, 10], lp: 0.2, rp: 0.3 }, 'io'],
+          [36, { px: -2, py: 79, sp: 0.3, lh: [38, -12], rh: [30, -18], rp: 0.4 }, 'io'],
           [40, null, 'io']
         ]
       },
       COLLAR_SNATCH: {   // lunging lead hand to the collar, then a hard yank back across the body
-        s: 9, a: 2, r: 25, dmg: 26, z: 0, reach: 104, step: 4, cost: 40, hv: 1, kb: 1, pull: 4, mg: 40, trail: 'FL',
+        s: 9, a: 2, r: 25, dmg: 26, z: 0, reach: 104, step: 4, cost: 40, hv: 1, kb: 1, pull: 4, mg: 40, trail: 'FL', pl: 2,
         keys: [
           [0, null],
-          [5, { px: -3, py: 84, sp: 0.1, tw: 0.42, hw: 0.3, lh: [16, 14], hn: 0.22, rp: 0.5 }, 'io'],
-          [9, { px: 8, py: 82, sp: 0.38, tw: -0.55, hw: -0.32, lh: [68, 12], le: -1, rh: [12, 6], lp: 0.6, rp: 0.7, hn: 0.3 }, 'o'],
-          [12, { px: 8, py: 82, sp: 0.38, tw: -0.58, hw: -0.34, lh: [66, 10], le: -1, rh: [12, 6], lp: 0.6, rp: 0.7, hn: 0.3 }, 'l'],
-          [19, { px: -6, py: 84, sp: -0.06, ch: -0.04, tw: 0.55, hw: 0.32, lh: [6, 12], le: -1, rh: [14, 8], lp: 0, rp: 0.3, hn: 0.12 }, 'o'],
-          [27, { px: -2, py: 85, sp: 0.1, tw: 0.3, lh: [20, 8] }, 'io'],
+          [5, { px: -3, py: 80, sp: 0.24, tw: 0.42, hw: 0.3, lh: [18, 8], hn: 0.24, rp: 0.5 }, 'io'],
+          [7, { px: 2, py: 80, sp: 0.3, tw: -0.05, hw: -0.02, lh: [40, 14], le: -1, rh: [12, 6], lp: 0.3, rp: 0.6, hn: 0.26 }, 'i'],
+          [9, { px: 8, py: 79, sp: 0.42, tw: -0.55, hw: -0.32, lh: [66, 8], le: -1, rh: [12, 6], lp: 0.6, rp: 0.7, hn: 0.3 }, 'o'],
+          [12, { px: 8, py: 79, sp: 0.42, tw: -0.58, hw: -0.34, lh: [66, 6], le: -1, rh: [12, 6], lp: 0.6, rp: 0.7, hn: 0.3 }, 'l'],
+          [19, { px: -6, py: 81, sp: 0.04, ch: -0.04, tw: 0.55, hw: 0.32, lh: [6, 12], le: -1, rh: [14, 8], lp: 0, rp: 0.3, hn: 0.12 }, 'o'],
+          [27, { px: -2, py: 80, sp: 0.26, tw: 0.3, lh: [28, -6] }, 'io'],
           [36, null, 'io']
         ]
       },
-      RAM_CHARGE: {   // armoured lead-shoulder charge (untouchable through the run-up)
+      RAM_CHARGE: {   // armoured lead-shoulder charge: shrugs off two hits through the run-up
         s: 14, a: 4, r: 24, dmg: 80, z: 1, reach: 80, cost: 70, hv: 2, force: 210, body: 1, bal: 170, trail: 'H',
-        motion: [[5, 18, 96]], inv: [3, 14],
+        motion: [[5, 18, 96]], armor: [3, 14, 2], phys: { offBalance: [6, 28] },
         keys: [
           [0, null],
           [5, { px: -6, py: 80, sp: 0.32, tw: 0.5, hw: 0.32, hn: 0.3, lh: [22, 8], rh: [10, 6], lp: 0, rp: 0.6 }, 'io'],
-          [11, { px: 8, py: 78, sp: 0.6, ch: 0.1, tw: -0.6, hw: -0.32, hn: 0.46, lh: [16, -2], rh: [12, 2], lp: 0.6, rp: 1 }, 'i'],
-          [14, { px: 14, py: 79, sp: 0.64, ch: 0.12, tw: -1.0, hw: -0.6, hn: 0.5, lh: [14, -6], rh: [8, 0], lp: 0.8, rp: 1 }, 'o'],
-          [18, { px: 15, py: 79, sp: 0.66, ch: 0.12, tw: -1.05, hw: -0.62, hn: 0.52, lh: [14, -7], rh: [8, 0], lp: 0.8, rp: 1 }, 'l'],
-          [30, { px: 6, py: 82, sp: 0.36, tw: -0.3, hw: -0.2, hn: 0.3, rp: 0.6 }, 'io'],
+          [11, { px: 2, py: 78, sp: 0.56, ch: 0.1, tw: -0.6, hw: -0.32, hn: 0.46, lh: [16, -2], rh: [12, 2], lp: 0.5, rp: 0.9 }, 'i'],
+          [14, { px: 6, py: 79, sp: 0.6, ch: 0.12, tw: -1.0, hw: -0.6, hn: 0.5, lh: [14, -6], rh: [8, 0], lp: 0.6, rp: 0.9 }, 'o'],
+          [18, { px: 6, py: 79, sp: 0.6, ch: 0.12, tw: -1.05, hw: -0.62, hn: 0.52, lh: [14, -7], rh: [8, 0], lp: 0.6, rp: 0.9 }, 'l'],
+          [30, { px: 14, py: 79, sp: 0.42, tw: -0.3, hw: -0.2, hn: 0.3, rp: 0.6 }, 'io'],
           [42, null, 'io']
         ]
       },
@@ -251,8 +274,15 @@
         counter: { w: [3, 25], riposte: 'SNAPDOWN' },
         keys: [
           [0, null],
-          [4, { px: -14, py: 66, sp: 0.86, ch: 0.14, tw: 0, hw: 0, hn: 0.45, lh: [38, -22], rh: [32, -26], rw: 1, rf: [-62, 8], rt: 0.6, lp: 0.3, rp: 1 }, 'o'],
-          [25, { px: -15, py: 65, sp: 0.88, ch: 0.14, tw: 0, hw: 0, hn: 0.46, lh: [38, -24], rh: [32, -28], rw: 1, rf: [-63, 8], rt: 0.6, lp: 0.3, rp: 1 }, 'l'],
+          [2, { px: -8, py: 72, sp: 0.6, ch: 0.1, tw: 0.04, hw: 0.06, hn: 0.4, lh: [40, -20], rh: [33, -24], rw: 1, rf: [-44, 26], rt: 0.4, lp: 0, rp: 0.8 }, 'io'],
+          [3, { px: -12, py: 68, sp: 0.78, ch: 0.12, tw: 0, hw: 0, hn: 0.43, lh: [39, -21], rh: [32, -25], rw: 1, rf: [-60, 16], rt: 0.5, lp: 0, rp: 1 }, 'io'],
+          [4, { px: -14, py: 66, sp: 0.86, ch: 0.14, tw: 0, hw: 0, hn: 0.45, lh: [38, -22], rh: [32, -26], rw: 1, rf: [-62, 8], rt: 0.6, lp: 0.2, rp: 1 }, 'o'],
+          [25, { px: -15, py: 65, sp: 0.88, ch: 0.14, tw: 0, hw: 0, hn: 0.46, lh: [38, -24], rh: [32, -28], rw: 1, rf: [-62, 8], rt: 0.6, lp: 0.2, rp: 1 }, 'l'],
+          [27, { px: 4, py: 70, sp: 0.7, ch: 0.12, hn: 0.42, lh: [40, -22], rh: [33, -26], rw: 1, rf: [-62, 8], rt: 0.4, lp: 0, rp: 1 }, 'io'],
+          [29, { px: 10, py: 76, sp: 0.5, ch: 0.1, hn: 0.36, lh: [42, -20], rh: [34, -24], rw: 1, rf: [-50, 28], rt: 0, lp: 0, rp: 0 }, 'io'],
+          [32, { px: 8, py: 78, sp: 0.42, hn: 0.32, rw: 1, rf: [-34, 24], rt: 0, lp: 0, rp: 0 }, 'io'],
+          [35, { px: -2, py: 79, sp: 0.36, hn: 0.3, rw: 1, rf: [-33, 7], rt: 0, rp: 0.2 }, 'io'],
+          [36, { px: -2, py: 79, sp: 0.36, hn: 0.3, rw: 1, rf: [-33, 7], rt: 0, rp: 0.3 }, 'l'],
           [39, null, 'io']
         ]
       },
@@ -268,17 +298,19 @@
 
       /* ---------------- super ---------------- */
       CELLAR_CAROUSEL: {   // invulnerable lunge, lock, lift, a full pivot on the lead foot, hurl
-        s: 8, a: 3, r: 46, dmg: 210, reach: 82, cost: 0, throw: 2, inv: [0, 11], motion: [[2, 8, 64]], pl: 2,
+        s: 8, a: 3, r: 46, dmg: 210, reach: 82, cost: 0, throw: 2, inv: [0, 11], motion: [[2, 8, 64]], pl: 2, phys: { offBalance: [12, 26] },
         keys: [
           [0, null],
           [5, { px: 6, py: 78, sp: 0.55, ch: 0.12, hn: 0.38, lh: [46, -2], rh: [42, -6], lp: 0.5, rp: 0.8 }, 'io'],
-          [9, { px: 10, py: 75, sp: 0.55, ch: 0.1, hn: 0.4, lh: [30, -12], rh: [26, -14], lp: 0.6, rp: 0.8 }, 'o'],
-          [15, { px: 2, py: 92, sp: -0.25, ch: -0.12, hn: -0.05, lh: [20, 52], rh: [14, 50], le: 1, re: 1, lp: 0.2, rp: 0.3 }, 'o'],
-          [21, { px: -2, py: 90, sp: -0.15, tw: 1.4, hw: 1.2, hn: 0, lh: [-10, 50], rh: [-18, 46], le: 1, re: 1, lp: 1, rp: 0.2 }, 'io'],
-          [27, { px: -2, py: 90, sp: -0.15, tw: -1.3, hw: -1.1, lh: [30, 54], rh: [22, 50], le: 1, re: 1, lp: 0.2, rp: 1 }, 'io'],
-          [34, { px: 12, py: 74, sp: 0.75, ch: 0.2, hn: 0.48, tw: 0.2, hw: 0.1, lh: [52, -14], rh: [46, -18], le: -1, re: -1, lp: 0.4, rp: 1 }, 'i'],
-          [40, { px: 12, py: 73, sp: 0.76, ch: 0.2, hn: 0.5, lh: [50, -20], rh: [44, -24], lp: 0.4, rp: 1 }, 'l'],
-          [50, { px: 4, py: 82, sp: 0.3, lh: [34, 4], rh: [24, 2], rp: 0.5 }, 'io'],
+          [9, { px: 8, py: 75, sp: 0.55, ch: 0.1, hn: 0.4, lh: [30, -12], rh: [26, -14], lp: 0.6, rp: 0.8 }, 'o'],
+          [12, { px: 4, py: 84, sp: 0.15, ch: -0.02, hn: 0.15, lh: [30, 20], rh: [24, 18], lp: 0.4, rp: 0.5 }, 'io'],
+          [15, { px: -4, py: 86, sp: -0.2, ch: -0.1, hn: -0.05, lh: [22, 50], rh: [16, 48], lp: 0.2, rp: 0.3 }, 'o'],
+          [21, { px: -6, py: 86, sp: -0.15, tw: 1.4, hw: 1.2, hn: 0, lh: [-6, 50], rh: [-14, 46], lp: 0.5, rp: 0.2 }, 'io'],
+          [27, { px: -2, py: 86, sp: -0.15, tw: -1.3, hw: -1.1, lh: [28, 52], rh: [20, 48], lp: 0.2, rp: 0.5 }, 'io'],
+          [31, { px: 4, py: 84, sp: 0.3, ch: 0.08, hn: 0.25, tw: -0.4, hw: -0.3, lh: [46, 26], rh: [40, 22], lp: 0.3, rp: 0.9 }, 'i'],
+          [34, { px: 8, py: 76, sp: 0.68, ch: 0.18, hn: 0.46, tw: 0.2, hw: 0.1, lh: [52, -10], rh: [46, -14], lp: 0.4, rp: 0.9 }, 'l'],
+          [40, { px: 8, py: 75, sp: 0.7, ch: 0.2, hn: 0.48, lh: [50, -16], rh: [44, -20], lp: 0.4, rp: 1 }, 'l'],
+          [50, { px: 2, py: 80, sp: 0.4, lh: [38, -10], rh: [30, -14], rp: 0.5 }, 'io'],
           [57, null, 'io']
         ]
       },

@@ -48,7 +48,7 @@
   d('HKICK', { t: T_ATK, pl: 2, s: 18, a: 4, r: 25, z: 0, dmg: 150, reach: 114, cost: 100, step: 7, hv: 2, kb: 5 });
   d('KNEE', { t: T_ATK, pl: 2, s: 9, a: 4, r: 17, z: 1, dmg: 90, reach: 74, cost: 60, step: 12, hv: 1, kb: 3, up: 1, sd: 60 });
   d('GRAB', { t: T_ATK, pl: 1, s: 6, a: 4, r: 16, z: -1, reach: 76, cost: 40, step: 9, grab: 1 });
-  d('SHOOT', { t: T_ATK, pl: 0, s: 12, a: 10, r: 26, z: -1, reach: 68, cost: 110, step: 0, shot: 1 });
+  d('SHOOT', { t: T_ATK, pl: 1, s: 12, a: 10, r: 26, z: -1, reach: 68, cost: 110, step: 0, shot: 1 });
   d('SPRAWL', { t: T_DEF, pl: 0, len: 36 });
   d('STUFFED', { t: T_RE, pl: 0, len: 44 });
   d('CLINCH', { t: T_CL });
@@ -86,12 +86,13 @@
   d('AIRHIT', { t: T_RE, pl: 0 });          // launched / juggled: ends on landing
   d('DAZED', { t: T_RE, pl: 1 });           // Eclipse window: loser stands dazed
   d('FINV', { t: T_RE, pl: 0, len: 150 });  // default finisher victim
+  d('MERCY', { t: T_WIN, pl: 1 });           // Mercy Bow: the winner bows, then turns their back (held)
   var I_IDLE = M.IDLE, I_WALK = M.WALK;
   S.moveName = function (id) { return MV[id] ? MV[id].n : '?'; };
 
   // stats indices
-  var THR = 0, LND = 1, SIG = 2, TDA_ = 3, TD = 4, CTRL = 5, DMG = 6, KDS = 7, NST = 8;
-  S.STAT = { thrown: 0, landed: 1, sig: 2, tdAtt: 3, td: 4, ctrl: 5, dmg: 6, kd: 7 };
+  var THR = 0, LND = 1, SIG = 2, TDA_ = 3, TD = 4, CTRL = 5, DMG = 6, KDS = 7, ECLS = 8, MERCY = 9, NST = 10;
+  S.STAT = { thrown: 0, landed: 1, sig: 2, tdAtt: 3, td: 4, ctrl: 5, dmg: 6, kd: 7, eclipse: 8, mercy: 9 };
 
   /* ---------- PRNG (xorshift32, state in s.rng) ---------- */
   function rnd(s, n) {
@@ -241,10 +242,10 @@
       hp: 1000, sta: 1000, leg: 0, kd: 0, hd: 0, hz: 0, hpow: 0,
       pin: 0, dir: 0, bb: 0, bd: 0, bt: 0, bk: 0, dnT: 255, slT: 255,
       fL: 0, fR: 0, stF: 0, stT: 0, stA: 0, ctl: 0, esc: 0, gU: 0, gH: 0, grT: 0, idle: 0,
-      st: [0, 0, 0, 0, 0, 0, 0, 0], rs: [0, 0, 0, 0, 0, 0, 0, 0],
+      st: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], rs: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       ch: ci, pw: N.pw, sp: N.sp, rc: N.rc, sm: N.sm, gp: N.gp, ms: N.ms, ac: N.ac, wv: N.wv, bmx: N.bmx, bal: N.bmx, sw: N.sw,
       md: N.md.slice(), mt: 0, np: 5, hq: [0, 0, 0, 0, 0, 0, 0, 0], ht: [0, 0, 0, 0, 0, 0, 0, 0], hw: 0, cb: 0, cbT: 0, cv: [0, 0, 0, 0],
-      y: 0, vy: 0, jg: 0, dsh: 0
+      y: 0, vy: 0, jg: 0, dsh: 0, ah: 0
     };
     return f;
   }
@@ -262,7 +263,7 @@
       rounds: opts.rounds || 3, roundTime: opts.roundTime || 60 * 60, round: 1,
       tm: 0, ph: PH.INTRO, phT: 0, hs: 0, ts: 4,
       winner: -1, method: 0, endRound: 0, endTime: 0,
-      arena: opts.arena | 0, train: opts.train ? 1 : 0, ecl: 0, eclT: 0, pj: [],
+      arena: opts.arena | 0, train: opts.train ? 1 : 0, ecl: 0, eclT: 0, ecp: 0, pj: [],
       names: [(opts.p1 && opts.p1.name) || 'Player 1', (opts.p2 && opts.p2.name) || 'Player 2'],
       cards: [], evn: 0, ev: [],
       p: [mkF(0, opts.p1 && opts.p1.char), mkF(1, opts.p2 && opts.p2.char)]
@@ -285,9 +286,10 @@
 
   var FK = ['x', 'vx', 'face', 'move', 'mq', 'pm', 'pq', 'bq', 'vr', 'hp', 'sta', 'leg', 'kd', 'hd', 'hz', 'hpow', 'pin', 'dir', 'bb', 'bd', 'bt', 'bk',
     'dnT', 'slT', 'fL', 'fR', 'stF', 'stT', 'stA', 'ctl', 'esc', 'gU', 'gH', 'grT', 'idle', 'ch', 'pw', 'sp', 'rc', 'sm', 'gp',
-    'ms', 'ac', 'wv', 'bmx', 'sw', 'bal', 'mt', 'np', 'hw', 'cb', 'cbT', 'y', 'vy', 'jg', 'dsh'];
-  var FA = ['md', 'hq', 'ht', 'cv'], PJK = ['o', 'm', 'x', 'y', 'vx', 'life'];
-  var SK = ['frame', 'rng', 'rounds', 'roundTime', 'round', 'tm', 'ph', 'phT', 'hs', 'ts', 'winner', 'method', 'endRound', 'endTime', 'arena', 'evn', 'train', 'ecl', 'eclT'];
+    'ms', 'ac', 'wv', 'bmx', 'sw', 'bal', 'mt', 'np', 'hw', 'cb', 'cbT', 'y', 'vy', 'jg', 'dsh', 'ah'];
+  S.FK = FK;   // hashed fighter fields (physics QA reads this)
+  var FA = ['md', 'hq', 'ht', 'cv'], PJK = ['o', 'm', 'x', 'y', 'vx', 'life', 'rt'];
+  var SK = ['frame', 'rng', 'rounds', 'roundTime', 'round', 'tm', 'ph', 'phT', 'hs', 'ts', 'winner', 'method', 'endRound', 'endTime', 'arena', 'evn', 'train', 'ecl', 'eclT', 'ecp'];
   S.hash = function (s) {
     var h = 0x811c9dc5 | 0, i, j;
     function mix(v) { v = v | 0; h = Math.imul(h ^ (v & 0xffff), 16777619); h = Math.imul(h ^ (v >>> 16), 16777619); }
@@ -312,13 +314,14 @@
 
   function setMove(f, id, vr) {
     f.pm = f.move; f.pq = f.mq; f.bq = 0;
-    f.move = id; f.mq = 0; f.vr = vr | 0; f.hd = 0; f.hw = 0;
+    f.move = id; f.mq = 0; f.vr = vr | 0; f.hd = 0; f.hw = 0; f.ah = 0;
   }
   S._setMove = setMove;
   function mfOf(f) { return f.mq >> 2; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sgn(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
   function absv(v) { return v < 0 ? -v : v; }
+  function toward(v, t, mx) { return t - v > mx ? v + mx : v - t > mx ? v - mx : t; }
   function dist(f, o) { return (o.x - f.x) * f.face; }
   function standing(o) { var t = MV[o.move].t; return t === T_NEU || t === T_ATK || t === T_RE || t === T_DEF; }
 
@@ -380,11 +383,11 @@
     var can = mv.t === T_NEU || id === M.BLOCK || id === M.BLOCKLO || (id === M.DUCK && mf >= 3) || (id === M.SLIP && mf >= 12);
     var chain = 0, Dd = defOf(f);
     var cwin = mv.t === T_ATK && f.bb && mf >= mv.s + mv.a - 1 && mf < mv.len - 1;
-    if (f.bb && (can || (cwin && f.hd)) && trySpecial(s, f, o)) return;
+    // a defined combo link beats a special cancel inside the link window (D+P then F+P must not read as D,F+P)
+    if (cwin && Dd) { var cl = Dd._combos; for (var ci = 0; ci < cl.length; ci++) { var cc = cl[ci]; if (cc.from === id && cc.btn === f.bb && (!cc.dir || ((f.bd | dir) & cc.dir))) { chain = cc.to; break; } } }
+    if (f.bb && !chain && (can || (cwin && f.hd)) && trySpecial(s, f, o)) return;
     if (cwin) {
       if (Dd) {
-        var cl = Dd._combos;
-        for (var ci = 0; ci < cl.length; ci++) { var cc = cl[ci]; if (cc.from === id && cc.btn === f.bb && (!cc.dir || ((f.bd | dir) & cc.dir))) { chain = cc.to; break; } }
       } else if (id === M.JAB) chain = f.bb === 1 ? M.CROSS : f.bb === 2 ? M.LKICK : 0;
       else if (id === M.CROSS) chain = f.bb === 1 ? M.HOOK : f.bb === 2 ? M.LKICK : 0;
       if (chain > 0) { f.bb = 0; startAtk(s, f, chain); ev(s, 'chain', f.i, { mv: chain }); return; }
@@ -511,13 +514,13 @@
   }
 
   /* ---------- physics: gravity, landing, teleports, projectiles ---------- */
-  var GRAV = 115;                                   // 0.45 px/frame^2 for an 85 kg body, heavier falls a bit faster
+  var GRAV = 115;                                   // 0.45 px/frame^2 (about 15 m/s^2 at fighter scale: slightly floaty, game-feel)
   function airborne(f) { return f.y > 6 * FX; }
   function inWin(w, mf) { return !!w && mf >= w[0] && mf < w[1]; }
   function physY(s, f, o, sc) {
     if (f.y <= 0 && f.vy <= 0) { f.y = 0; f.vy = 0; return; }
     f.y += sc === 4 ? f.vy : (f.vy * sc / 4) | 0;
-    f.vy -= ((((GRAV * (70 + (f.ms * 30 / 85 | 0))) / 100) | 0) * sc / 4) | 0;
+    f.vy -= ((GRAV * sc / 4) | 0);   // same g for every body; mass shows in launch height (impulse / mass), not in g
     if (f.y <= 0) {
       var vy = f.vy; f.y = 0; f.vy = 0;
       if (f.move === M.AIRHIT) {
@@ -527,6 +530,7 @@
     }
   }
   function teleport(s, f, o, d) {
+    if (s.ecl !== 2 && d * FX < MINSEP + 2 * FX) d = (MINSEP >> 8) + 2;   // reappear clear of their pushbox (no shove); finisher clips may overlap
     var side = o.x >= f.x ? 1 : -1, nx = o.x + side * d * FX;
     if (nx > WALL || nx < -WALL) nx = o.x - side * d * FX;   // no room behind: reappear in front
     f.x = nx; f.face = o.x > f.x ? 1 : -1; f.vx = 0;
@@ -535,12 +539,19 @@
   }
   function spawnProj(s, f, mv) {
     var P = mv.proj; if (hasProj(s, f.i) || s.pj.length >= 4) return;
-    s.pj.push({ o: f.i, m: f.move, x: f.x + f.face * (P.x | 0) * FX, y: P.y | 0, vx: f.face * (P.vx | 0) * 16, life: P.life | 0 || 90 });
+    s.pj.push({ o: f.i, m: f.move, x: f.x + f.face * (P.x | 0) * FX, y: P.y | 0, vx: f.face * (P.vx | 0) * 16, life: P.life | 0 || 90, rt: 0 });
     ev(s, 'proj', f.i, { mv: f.move });
   }
   function projStep(s) {
     var L = s.pj, i, j, a, b;
-    for (i = 0; i < L.length; i++) { L[i].x += L[i].vx; L[i].life--; if (L[i].x > WALL + 40 * FX || L[i].x < -WALL - 40 * FX) L[i].life = 0; }
+    for (i = 0; i < L.length; i++) {
+      var q = L[i], Q = MV[q.m].proj;
+      if (Q.ret && !q.rt && q.life <= ((Q.life | 0 || 90) >> 1)) { q.rt = 1; q.vx = -q.vx; ev(s, 'projret', q.o); }   // tethered / boomerang: turns back at half life
+      q.x += q.vx; q.life--;
+      if (q.rt && q.life < 1) q.life = 1;   // a returning projectile lives until it is caught or leaves the arena
+      if (q.rt && absv(q.x - s.p[q.o].x) < 24 * FX) { q.life = 0; ev(s, 'catch', q.o); }
+      if (q.x > WALL + 40 * FX || q.x < -WALL - 40 * FX) q.life = 0;
+    }
     for (i = 0; i < L.length; i++) for (j = i + 1; j < L.length; j++) {
       a = L[i]; b = L[j];
       if (a.o !== b.o && a.life > 0 && b.life > 0 && absv(a.x - b.x) <= ((MV[a.m].proj.w | 0) + (MV[b.m].proj.w | 0)) * FX) { a.life = 0; b.life = 0; ev(s, 'clash', -1, { x: (a.x + b.x) >> 1, y: (a.y + b.y) >> 1 }); }
@@ -569,6 +580,9 @@
     if (!h) return null;
     ctx.frame = s.frame; ctx.hp = f.hp; ctx.sta = f.sta; ctx.mt = f.mt; ctx.bal = f.bal; ctx.ohp = o.hp; ctx.osta = o.sta;
     ctx.combo = f.cb; ctx.air = airborne(f) ? 1 : 0; ctx.idle = f.idle; ctx.v = f.cv.slice();
+    // spatial context (px): distance to the wall behind / in front, to the opponent, and own height off the floor
+    ctx.wallBack = ((WALL - (-f.face) * f.x) / FX) | 0; ctx.wallFront = ((WALL - f.face * f.x) / FX) | 0;
+    ctx.dist = (absv(o.x - f.x) / FX) | 0; ctx.y = (f.y / FX) | 0; ctx.move = MV[f.move].n; ctx.mf = mfOf(f);
     try { h(ctx); } catch (e) { return null; }
     for (var i = 0; i < 4; i++) f.cv[i] = (ctx.v && ctx.v[i]) | 0;
     return ctx;
@@ -580,17 +594,18 @@
     if (!hold) f.mq += 4;
     if (f.bq < 64) f.bq += 4;
     var mf = mfOf(f);
-    var set = false;
+    var set = false, v0 = f.vx, x0 = f.x;
     if (id === I_WALK) {
       // momentum: accelerate toward the walk speed, brake a bit harder than you accelerate
       var tgt = (f.dir & 1) ? walkSpeed(f, 0) : (f.dir & 2) ? -walkSpeed(f, 1) : 0;
       var cur = f.vx * f.face, acc = f.ac * 16;
       cur = cur < tgt ? (cur + acc > tgt ? tgt : cur + acc) : (cur - acc * 2 < tgt ? tgt : cur - acc * 2);
       f.vx = f.face * cur; set = true;
-    } else if (id === M.DASH) {
-      if (mf < 10) { f.vx = f.face * ((f.wv * 16 * 11 / 4) | 0); set = true; }
-    } else if (id === M.BDASH) {
-      if (mf < 10) { f.vx = -f.face * ((f.wv * 16 * 5 / 2) | 0); set = true; }
+    } else if (id === M.DASH || id === M.BDASH) {
+      // dash: push off and ramp up (<= 1.9 px/f per frame), cruise, then brake; no instant velocity jumps
+      var dv0 = id === M.DASH ? ((f.wv * 16 * 11 / 4) | 0) : -((f.wv * 16 * 5 / 2) | 0), dt0 = mf >= 2 && mf < (id === M.DASH ? 7 : 8) ? dv0 : 0, cv0 = f.vx * f.face, st0 = (FX * 15 / 8) | 0;
+      cv0 = cv0 < dt0 ? Math.min(dt0, cv0 + st0) : Math.max(dt0, cv0 - st0);
+      f.vx = f.face * cv0; set = true;
     } else if (mv.t === T_ATK) {
       if (mv.step && mf <= mv.s && dist(f, o) > MINSEP + 6 * FX) { f.vx = f.face * ((mv.step * FX / (mv.s || 1)) | 0); set = true; }
       if (mv.shot && mf >= 6 && mf < mv.s + mv.a) { f.vx = f.face * (mf < mv.s ? 3 : 6) * FX; set = true; }
@@ -599,11 +614,11 @@
       if (mv.tele && mf === mv.tele) teleport(s, f, o, mv.td || 64);
       if (mv.proj && mf === (mv.proj.at | 0)) spawnProj(s, f, mv);
     }
-    if (f.y > 0 && !set && id !== M.AIRHIT) set = true, f.vx = (f.vx * 31 / 32) | 0;
-    if (id === M.AIRHIT) { set = true; f.vx = (f.vx * 63 / 64) | 0; } else if (id === M.STAG && mf < 22) {
+    if (f.y > 0 && !set) set = true;   // airborne: ballistic, horizontal velocity is conserved until landing
+    if (id === M.AIRHIT) { set = true; } else if (id === M.STAG && mf < 22) {
       // stagger: momentum from the hit (force / mass) bleeds off with friction; the stumbling steps keep at least a shuffle going
       var sv = (f.vx * 7 / 8) | 0, mn = mf < 10 ? FX : FX >> 1;
-      if (-sv * f.face < mn) sv = -f.face * mn;
+      if (sv * f.face <= 0 && -sv * f.face < mn) sv = -f.face * mn;   // (a wall rebound moving them forward is left to bleed off)
       f.vx = sv; set = true;
     } else if (id === M.TDA && mf < 18) {
       f.vx = f.face * 2 * FX; set = true;
@@ -615,6 +630,8 @@
       f.vx = -f.face * 2 * FX; set = true;
     }
     if (!set) f.vx = (f.vx * 13 / 16) | 0;
+    // feet on the floor can't change body speed by more than ~2 px/f in one frame (self-propelled moves ramp; hit impulses are exempt)
+    if (f.y === 0 && f.x === x0 && mv.t !== T_RE && id !== M.KD && id !== M.STAG && id !== M.AIRHIT) f.vx = toward(v0, f.vx, 2 * FX - 64);
 
     physY(s, f, o, 4);
     if (f.cbT > 0) f.cbT--; else f.cb = 0;
@@ -622,7 +639,7 @@
     if (mv.t === T_NEU || mv.t === T_DEF && id !== M.BLOCK) {
       f.idle++;
       if (f.idle > 20) f.sta += ((id === I_WALK ? 3 : 5) * f.md[8] / 100) | 0;
-      f.bal += f.idle > 30 ? 6 : 3;
+      f.bal += f.idle > 30 ? 6 : f.idle > 10 ? 2 : 0;   // balance only comes back when they get a breather
     } else if (mv.t === T_GR || mv.t === T_CL) { if (id !== M.GSCRAM && id !== M.GSHRIMP) f.sta += 1; }
     else if (id === M.BLOCK) f.sta += 1;
     if (f.sta > 1000) f.sta = 1000;
@@ -748,7 +765,10 @@
       var te = ev(s, 'throw', f.i, { mv: mvId, dmg: tdm });
       if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; te.ko = 1; ko(s, f, o, MK); return; } }
       if (mv.throw === 1) takedown(s, f, o, 0);
-      else { o.y = FX; o.vy = 7 * FX; o.vx = f.face * 3 * FX; setMove(o, M.AIRHIT); }
+      else if (mv.throw === 3) {   // over the back (suplex): lands behind the thrower, flat on the floor
+        o.x = clamp(f.x - f.face * (MINSEP + 12 * FX), -WALL, WALL); o.y = 0; o.vy = 0;
+        knockdown(s, f, o, 1); o.vx = -f.face * FX; o.face = f.face; ev(s, 'slam', f.i, { back: 1 });
+      } else { o.y = FX; o.vy = 7 * FX; o.vx = f.face * 3 * FX; setMove(o, M.AIRHIT); }
       s.hs = 8; return;
     }
     if (r === 4) {
@@ -799,10 +819,14 @@
     var force = mv.force || (mv.kb || 2) * 16;                    // 1/16 px/frame imparted to a 100 kg body
     if (mv.body && !pm) force = (force * (f.ms + 100) / 185) | 0;
     var dv = (force * 100 / o.ms) | 0;
-    var e = ev(s, 'hit', f.i, { z: z, dmg: dmg, hv: heavy, ctr: ctr ? 1 : 0, mv: mvId, wpn: mv.wpn | 0, proj: pm ? 1 : 0, dv: dv, sp: mv.sp ? 1 : 0 });
+    var e = ev(s, 'hit', f.i, { z: z, dmg: dmg, hv: heavy, ctr: ctr ? 1 : 0, mv: mvId, wpn: mv.wpn | 0 || (f.move === M.GNP && defOf(f) && defOf(f).weapon ? 1 : 0), proj: pm ? 1 : 0, dv: dv, sp: mv.sp ? 1 : 0 });
     if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; e.ko = 1; ko(s, f, o, MK); return; } }
     if (om.t === T_CL) { setMove(o, M.CHIT, z); return; }
     if (!pm && f.move === M.GNP) { setMove(o, M.GHIT); o.gH++; return; }
+    // armour: the defender's move absorbs up to N hits inside its armor window [from, to, hits] (damage still lands, no reaction)
+    if (om.armor && inWin(om.armor, omf) && o.ah < (om.armor[2] | 0 || 1) && !mv.launch && !mv.kd) {
+      o.ah++; o.bal -= ((dmg + dv) * o.md[12] / 100) | 0; s.hs = 6; ev(s, 'armor', o.i, { by: f.i, n: o.ah }); return;
+    }
     o.vx = f.face * dv * 16;
     o.bal -= (((mv.bal || (dmg * 2 + dv)) | 0) * o.md[12] / 100) | 0;
     if (mv.launch || o.move === M.AIRHIT || airborne(o)) {         // launch / juggle
@@ -812,15 +836,18 @@
       setMove(o, M.AIRHIT, z); o.vy = lv > 2 * FX ? lv : 2 * FX; if (o.y < FX) o.y = FX;
       return;
     }
-    if (mv.pull) { o.x = f.x + f.face * (MINSEP + (mv.pull | 0) * FX); o.vx = 0; setMove(o, M.STAG); ev(s, 'pull', f.i); return; }
-    if (mv.kd) { knockdown(s, f, o, z === 0 ? 0 : 1); return; }
+    if (mv.pull) {   // dragged in: an impulse toward the attacker sized so friction stops them about `pull` px in front (no teleport)
+      var pd = ((o.x - f.x) * f.face) - (MINSEP + (mv.pull | 0) * FX);
+      setMove(o, M.HITHH); o.vx = pd > 0 ? -f.face * ((pd * 3 / 13) | 0) : 0; ev(s, 'pull', f.i); return;
+    }
+    if (mv.kd) { knockdown(s, f, o, z === 0 ? 0 : 1, z === 2); return; }
     if (o.bal <= 0) { o.bal = o.bmx >> 1; ev(s, 'offbalance', o.i); knockdown(s, f, o, z === 1 ? 1 : 0); return; }
     var kdc = -1;
     if (z === 0 && heavy >= 1 && o.hp < 520) kdc = mv.hv * 4 + (ctr ? 7 : 0) + ((520 - o.hp) / 30 | 0) + (o.sta < 200 ? 5 : 0);
     else if (z === 1 && heavy >= 1 && o.sta < 120) kdc = 18;
     else if (z === 2 && o.leg >= 900) kdc = 15;
     if (kdc > 0) kdc = (kdc * o.md[13] / 100) | 0;
-    if (kdc > 0 && rnd(s, 100) < kdc) { knockdown(s, f, o, z === 0 ? 0 : z === 1 ? 1 : 2); return; }
+    if (kdc > 0 && rnd(s, 100) < kdc) { knockdown(s, f, o, z === 0 ? 0 : z === 1 ? 1 : 2, z === 2); return; }
     // reaction scales with impulse vs mass: flinch / snap back / stagger steps
     var lvl = dv < 40 ? 0 : dv < 80 ? 1 : 2;
     if (heavy > lvl && ctr) lvl = heavy > 2 ? 2 : heavy;
@@ -829,9 +856,11 @@
     else setMove(o, M.HITL);
   }
 
-  function knockdown(s, f, o, vr) {
+  // trip = swept / chopped off the feet: a knockdown, but it does not count toward the 3-knockdown TKO
+  function knockdown(s, f, o, vr, trip) {
     setMove(o, M.KD, vr);
-    o.kd++; f.st[KDS]++; o.vx = f.face * 3 * FX;
+    if (!trip) o.kd++;
+    f.st[KDS]++; o.vx = f.face * 3 * FX;
     s.hs = 9;
     ev(s, 'kd', f.i, { n: o.kd });
     if (o.kd >= 3) ko(s, f, o, MTKO);
@@ -840,7 +869,7 @@
   function ko(s, f, o, method) {
     var om = MV[o.move];
     var fd = defOf(f);
-    if (method === MK && fd && fd._fin && !s.train && !airborne(o) && (om.t === T_NEU || om.t === T_ATK || om.t === T_RE || om.t === T_DEF)) {
+    if ((method === MK || method === MTKO) && fd && fd._fin && (!s.train || s.ecp) && !airborne(o) && (om.t === T_NEU || om.t === T_ATK || om.t === T_RE || om.t === T_DEF)) {
       setMove(o, M.DAZED); o.vx = f.face * 2 * FX; s.ecl = 1; s.eclT = 0;     // Eclipse window: the loser is out on their feet
     } else if (method === MK) { setMove(o, M.KO, (om.t === T_GR || o.move === M.TDD) ? 1 : 0); o.vx = f.face * 3 * FX; }
     s.ph = PH.KO; s.phT = 0; s.ts = 1; s.hs = method === MK ? 10 : 6;
@@ -850,36 +879,43 @@
 
   /* ---------- positions ---------- */
   function positions(s, scale) {
-    var a = s.p[0], b = s.p[1], i, f;
+    var a = s.p[0], b = s.p[1], i, f, side0 = b.x >= a.x ? 1 : -1;
     for (i = 0; i < 2; i++) { f = s.p[i]; f.x += scale === 4 ? f.vx : (f.vx * scale / 4) | 0; }
     var ma = MV[a.move], mb = MV[b.move];
     var top = a.ctl ? a : b, bot = top === a ? b : a;
     if (ma.t === T_CL && mb.t === T_CL || (a.move === M.CTRIP || b.move === M.CTRIP)) {
       var mid = (a.x + b.x) >> 1, ctl = a.ctl ? a : b, oth = ctl === a ? b : a;
-      ctl.x = mid - ctl.face * 27 * FX; oth.x = mid + ctl.face * 27 * FX;
+      ctl.x = toward(ctl.x, mid - ctl.face * 27 * FX, 3 * FX); oth.x = toward(oth.x, mid + ctl.face * 27 * FX, 3 * FX);   // bodies are pulled together, not snapped
     } else if ((top.move === M.TDA || MV[top.move].t === T_GR) && (bot.move === M.TDD || MV[bot.move].t === T_GR) && top.ctl) {
       var tx = top.x + top.face * (top.move === M.TDA ? 40 : 46) * FX;
-      bot.x += (tx - bot.x) / 3 | 0;
+      bot.x = toward(bot.x, bot.x + ((tx - bot.x) / 3 | 0), 3 * FX);
     } else {
       var dx = b.x - a.x, ad = absv(dx);
-      var solid = (MV[a.move].t !== T_DN || MV[b.move].t !== T_DN) && absv(a.y - b.y) < 50 * FX;
+      var solid = (MV[a.move].t !== T_DN || MV[b.move].t !== T_DN) && absv(a.y - b.y) < 50 * FX && s.ecl !== 2;   // finisher clips may pass through
       if (ad < MINSEP && solid) {   // pushboxes: the heavier body shoves the lighter one
-        var sg = dx === 0 ? (a.face > 0 ? 1 : -1) : sgn(dx), ov = MINSEP - ad, push = (ov * b.ms / (a.ms + b.ms)) | 0;
+        var sg = dx === 0 ? (a.face > 0 ? 1 : -1) : sgn(dx), ov = MINSEP - ad;
+        if (sg !== side0 && a.y === 0 && b.y === 0 && s.ecl !== 2) { sg = side0; ov = MINSEP + (sgn(dx) === side0 ? -ad : ad); }   // grounded bodies can't tunnel through each other in one frame
+        if (!(standing(a) && standing(b)) && ov > 4 * FX) ov = 4 * FX;   // getting up / grounded bodies ease apart instead of popping
+        var push = (ov * b.ms / (a.ms + b.ms)) | 0;
         a.x -= sg * push; b.x += sg * (ov - push);
       }
     }
     for (i = 0; i < 2; i++) {
       f = s.p[i];
-      var wb = (f.move === M.STAG || f.move === M.HITHH || f.move === M.AIRHIT || f.move === M.KD) && absv(f.vx) > 4 * FX;
+      // any body driven by a hit (reaction / knockdown / airborne) rebounds off the wall at impact speed > 1.5 px/f, restitution 0.5
+      var wb = (MV[f.move].t === T_RE || f.move === M.KD) && absv(f.vx) > (FX * 3 >> 1);
       if (f.x < -WALL) { f.x = -WALL; if (f.vx < 0) { if (wb) { f.vx = (-f.vx / 2) | 0; ev(s, 'wallbounce', f.i); } else f.vx = 0; } }
       if (f.x > WALL) { f.x = WALL; if (f.vx > 0) { if (wb) { f.vx = (-f.vx / 2) | 0; ev(s, 'wallbounce', f.i); } else f.vx = 0; } }
     }
     // a fighter pinned on the cage pushes the other away
     var dx2 = b.x - a.x;
-    if (absv(dx2) < MINSEP && MV[a.move].t !== T_CL && MV[a.move].t !== T_GR && MV[a.move].t !== T_TR && MV[b.move].t !== T_GR && MV[b.move].t !== T_TR) {
+    if (absv(dx2) < MINSEP && absv(a.y - b.y) < 50 * FX && MV[a.move].t !== T_CL && MV[a.move].t !== T_GR && MV[a.move].t !== T_TR && MV[b.move].t !== T_GR && MV[b.move].t !== T_TR) {
       var sg2 = dx2 === 0 ? 1 : sgn(dx2);
-      if (absv(a.x) === WALL) b.x = a.x + sg2 * MINSEP; else a.x = b.x - sg2 * MINSEP;
+      var need = MINSEP - absv(dx2), lim = standing(a) && standing(b) ? need : Math.min(need, 4 * FX);   // airborne / reeling bodies ease out, no snap
+      if (absv(a.x) === WALL) b.x += sg2 * lim; else if (absv(b.x) === WALL) a.x -= sg2 * lim;
+      else { var pa = (lim * b.ms / (a.ms + b.ms)) | 0; a.x -= sg2 * pa; b.x += sg2 * (lim - pa); }   // split by mass
     }
+    for (i = 0; i < 2; i++) { f = s.p[i]; if (f.x > WALL) f.x = WALL; else if (f.x < -WALL) f.x = -WALL; }   // nothing ends up outside the cage
     // facing
     for (i = 0; i < 2; i++) {
       f = s.p[i]; var o = s.p[1 - i], t = MV[f.move].t;
@@ -896,7 +932,8 @@
     if (f.stF) {
       f.stT++;
       if (f.stT >= STEP) {
-        var tgt = (f.stF === 1 ? dL : dR) + ((f.vx * 8) | 0);
+        var ld = (f.vx * 8) | 0, lm = f.sw * FX >> 1;   // stride lead capped at half the stance so fast walkers don't cross their feet
+        var tgt = (f.stF === 1 ? dL : dR) + (ld > lm ? lm : ld < -lm ? -lm : ld);
         if (f.stF === 1) f.fL = tgt; else f.fR = tgt;
         f.stF = 0; f.stT = 0;
         if (f.move === I_WALK) s._step = 1;
@@ -907,13 +944,14 @@
     // the two feet must also stay on their own side of the body
     if ((f.fL - f.x) * f.face < 6 * FX) eL += 40 * FX;
     if ((f.x - f.fR) * f.face < 6 * FX) eR += 40 * FX;
-    var thr = (mv.pl === 1 ? 9 : 26) * FX;
+    var thr = (f.move === I_WALK ? 7 : mv.pl === 1 ? 9 : 26) * FX;
     if (eL > thr || eR > thr) {
-      if (mv.pl === 2 && eL < 34 * FX && eR < 34 * FX) return;
+      var crossed = (f.fL - f.fR) * f.face < 4 * FX;   // lead foot behind the rear foot: always fix
+      if (!crossed && mv.pl === 2 && eL < 34 * FX && eR < 34 * FX) return;
       var moving = f.vx * f.face;   // + forward
       // walking: step the foot that trails furthest behind its rest spot (alternates naturally)
       var bL = (dL - f.fL) * f.face * sgn(moving), bR = (dR - f.fR) * f.face * sgn(moving);
-      var pickL = moving > 64 || moving < -64 ? bL > bR : eL >= eR;
+      var pickL = !crossed && (moving > 64 || moving < -64) ? bL > bR : eL >= eR;
       f.stF = pickL ? 1 : 2; f.stT = 0; f.stA = pickL ? f.fL : f.fR;
     }
   }
@@ -974,12 +1012,17 @@
       if (s.hs > 0) { s.hs--; return; }
       s.phT++;
       if (s.ph === PH.KO && s.ecl) eclipse(s);
-      if (s.ph === PH.KO) s.ts = s.ecl === 1 ? (s.eclT < 30 ? 1 : 4) : s.ecl === 2 ? (s.eclT > 40 && s.eclT < 70 ? 2 : 4) : s.phT < 80 ? 1 : s.phT < 120 ? 2 : 4;
+      if (s.ph === PH.KO) s.ts = s.ecl === 1 ? (s.eclT < 30 ? 1 : 4) : s.ecl === 2 ? (eclSlow(s) ? 2 : 4) : s.ecl >= 5 ? 4 : s.phT < 80 ? 1 : s.phT < 120 ? 2 : 4;
       else s.ts = 4;
       for (k = 0; k < 2; k++) slowAdv(s, s.p[k], s.p[1 - k]);
       positions(s, s.ts);
       feet(s, a); feet(s, b);
-      var koDone = s.ecl === 0 ? s.phT >= 210 : s.ecl === 3 ? s.eclT >= 300 : s.ecl === 4;
+      var koDone = s.ecl === 0 ? s.phT >= 210 : s.ecl === 3 ? s.eclT >= 300 : s.ecl === 4 || s.ecl === 6;
+      if (s.ph === PH.KO && koDone && s.ecp) {   // practice: reset and reopen the window
+        for (k = 0; k < 2; k++) { var pf = s.p[k]; pf.hp = 1000; pf.y = 0; pf.vy = 0; pf.kd = 0; setMove(pf, I_IDLE); }
+        s.ph = PH.FIGHT; s.ecl = 0; s.eclT = 0; s.winner = -1; s.method = 0; s.ts = 4;
+        S.practiceEclipse(s, s.ecp - 1); return;
+      }
       if (s.ph === PH.KO && koDone) {
         s.ph = PH.END; s.phT = 0; s.ts = 4;
         var w = s.p[s.winner];
@@ -1057,35 +1100,74 @@
     }
   };
 
-  // Eclipse: after a standing KO the winner has a few seconds to enter their finisher sequence
-  S.ECL_WINDOW = 200;
+  // Eclipse: after the deciding stoppage the loser stays up, dazed; the winner has S.ECL_WINDOW frames to
+  //   - enter their finisher sequence from within the finisher's range  -> ecl 2 (cinematic) -> 4 (done)
+  //   - or press Block while holding Back (Mercy Bow)                    -> ecl 5 (bow)       -> 6 (done)
+  //   - timeout: the loser collapses                                     -> ecl 3
+  S.ECL_WINDOW = 240;
+  S.ECL_RANGE = { close: 110, mid: 220, far: 1200 };
+  S.ECL_STAMP = 110;   // frames after the finisher animation for the title stamp
+  function eclRange(D) { var r = D && D.finisher && D.finisher.range; return S.ECL_RANGE[r] || (typeof r === 'number' ? r : S.ECL_RANGE.close); }
+  S.eclRange = eclRange;
+  // slow-motion beat of the cinematic, in frames since the input (finisher.slow: [from, to], default [40, 70])
+  function eclSlow(s) { var D = defOf(s.p[s.winner]), sl = (D && D.finisher && D.finisher.slow) || [40, 70]; return s.eclT > sl[0] && s.eclT < sl[1]; }
   function eclipse(s) {
     var w = s.p[s.winner], l = s.p[1 - s.winner], D = defOf(w);
     s.eclT++;
     if (s.ecl === 1) {
-      if (s.eclT > 20 && w.bb && D && D._fin && w.bb === D._fin.btn && seqMatch(s, w, D._fin.seq, 40)) {
+      var inRange = absv(l.x - w.x) <= eclRange(D) * FX;
+      if (s.eclT > 20 && w.bb === 4 && (w.bd & 2)) {   // Mercy Bow
+        w.bb = 0; s.ecl = 5; s.eclT = 0; w.face = l.x > w.x ? 1 : -1;
+        setMove(w, M.MERCY); w.st[MERCY]++; ev(s, 'mercy', w.i, { ch: w.ch });   // steps back off them, then bows
+      } else if (s.eclT > 20 && w.bb && D && D._fin && w.bb === D._fin.btn && inRange && seqMatch(s, w, D._fin.seq, 40)) {
         w.bb = 0; s.ecl = 2; s.eclT = 0;
         w.face = l.x > w.x ? 1 : -1; l.face = -w.face; w.y = 0; w.vy = 0;
         setMove(w, D._fin.move); setMove(l, D._fin.victim >= 0 ? D._fin.victim : M.FINV);
+        w.st[ECLS]++;
         ev(s, 'eclipse', w.i, { ch: w.ch });
       } else if (s.eclT >= S.ECL_WINDOW) { s.ecl = 3; s.eclT = 0; setMove(l, M.KO, 0); ev(s, 'eclipseMiss', w.i); }
     } else if (s.ecl === 2) {
-      var fl = Math.max(MV[w.move].len || 0, 60);
-      if (s.eclT >= fl + 50 || (MV[w.move].t === T_WIN && s.eclT > 60)) s.ecl = 4;
+      var fl = S.eclLen(s);
+      if (s.eclT === fl + 8) ev(s, 'eclipseStamp', w.i, { ch: w.ch });
+      if (s.eclT >= fl + S.ECL_STAMP) s.ecl = 4;
+    } else if (s.ecl === 5) {
+      if (s.eclT === 70) ev(s, 'mercyStamp', w.i, { ch: w.ch });
+      if (s.eclT >= 190) s.ecl = 6;
     }
   }
+  // length of the finisher clip in sim frames (its slow-motion beat runs at half speed)
+  S.eclLen = function (s) {
+    var D = defOf(s.p[s.winner]), F = D && D._fin, len = Math.max((F && MV[F.move] && MV[F.move].len) || 0, 60), sl = (D && D.finisher && D.finisher.slow) || [40, 70];
+    var a = Math.max(0, Math.min(len, sl[0])), b = Math.max(a, sl[1]); return len + Math.min((b - a - 1) >> 1, Math.max(0, len - a));
+  };
+  // training: put the dummy straight into the dazed Eclipse window (repeats after each attempt)
+  S.practiceEclipse = function (s, side) {
+    var w = s.p[side | 0], l = s.p[1 - (side | 0)];
+    s.ecp = (side | 0) + 1; l.hp = 0; w.face = l.x > w.x ? 1 : -1; l.face = -w.face;
+    setMove(w, I_IDLE); ko(s, w, l, MK); s.hs = 0;
+  };
 
   // KO / end phase: animations play out (optionally slowed), no gameplay
   function slowAdv(s, f, o) {
     var id = f.move, mv = MV[id];
-    if (id === M.DAZED || s.ecl === 1 && f.i === s.winner && (id === I_WALK || id === I_IDLE)) { f.mq += s.ts; f.vx = (f.vx * 13 / 16) | 0; physY(s, f, o, s.ts); return; }
+    if (s.ecl === 1 && f.i === s.winner && (id === I_WALK || id === I_IDLE)) {   // the winner has control: walk into range
+      var wt = (f.dir & 1) ? walkSpeed(f, 0) : (f.dir & 2) ? -walkSpeed(f, 1) : 0, wc = f.vx * f.face, wa = f.ac * 16;
+      wc = wc < wt ? Math.min(wt, wc + wa) : Math.max(wt, wc - wa * 2); f.vx = f.face * wc;
+      if (wt && id !== I_WALK) setMove(f, I_WALK); else if (!wt && !wc && id !== I_IDLE) setMove(f, I_IDLE);
+      f.face = o.x > f.x ? 1 : -1; f.mq += s.ts; if (f.bq < 64) f.bq += s.ts; physY(s, f, o, s.ts); return;
+    }
+    if (id === M.DAZED) { f.mq += s.ts; if (f.bq < 64) f.bq += s.ts; f.vx = (f.vx * 13 / 16) | 0; physY(s, f, o, s.ts); return; }   // bq: blend into the dazed pose
     if (s.ecl === 2 && mv.motion) { var mf2 = f.mq >> 2; for (var mi = 0; mi < mv.motion.length; mi++) { var sg = mv.motion[mi]; if (mf2 >= sg[0] && mf2 < sg[1]) f.vx = f.face * (sg[2] | 0) * 16; } }
     physY(s, f, o, s.ts);
+    var mfa = f.mq >> 2;
     f.mq += s.ts;
+    if (s.ecl === 2 && mv.tele && mfa < mv.tele && (f.mq >> 2) >= mv.tele) teleport(s, f, o, mv.td || 64);   // teleports work inside finisher clips
     if (f.bq < 64) f.bq += s.ts;
     f.vx = (f.vx * (s.ts === 4 ? 13 : s.ts === 2 ? 14 : 15) / 16) | 0;
     if (mv.len && (f.mq >> 2) >= mv.len) endMove(s, f, o);
     if (f.move === M.WIN) f.face = o.x > f.x ? 1 : -1;
+    if (f.move === M.MERCY && (f.mq >> 2) < 12 && absv(o.x - f.x) < 130 * FX) f.vx = -f.face * 4 * FX;   // two steps back off them before the bow
+    if (f.move === M.MERCY && (f.mq >> 2) === 62 && f.face === (o.x > f.x ? 1 : -1)) { f.face = -f.face; ev(s, 'turn', f.i); }   // turns away from the spared opponent
     if (s.ph === PH.KO && s.phT === 110 && f.i === s.winner && (f.move === M.GTOP || f.move === M.GNP)) setMove(f, M.GUPT);
   }
 

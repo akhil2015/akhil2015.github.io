@@ -6,6 +6,23 @@
   if (!MMA.chars) return;   // engine not loaded
 
   var FIN = 'linsao.FIN';
+  // upright Thai guard: tall hips, weight on the rear leg, lead heel floating, long high forearm guard, chin tucked
+  var STANCE = { py: 89, sp: 0.04, ch: 0.03, hn: 0.26, tw: 0.1, hw: 0.08, lh: [34, 14], rh: [24, 13], le: -1, re: -1, lp: 0.55, rp: 0.15 };
+  // in-between key: blend two key deltas (missing values = guard+stance) at t, then override. Used to route limbs
+  // through a straight-arm / extended-leg position so the 2-bone IK never flips the elbow or knee between frames.
+  function mid(a, b, t, over) {
+    var G = (MMA.pose && MMA.pose.GUARD) || {}, A = {}, B = {}, o = {}, k;
+    for (k in G) { A[k] = G[k]; B[k] = G[k]; }
+    for (k in STANCE) { A[k] = STANCE[k]; B[k] = STANCE[k]; }
+    if (a) for (k in a) A[k] = a[k];
+    if (b) for (k in b) B[k] = b[k];
+    for (k in B) {
+      if (typeof B[k] === 'number' && typeof A[k] === 'number') o[k] = A[k] + (B[k] - A[k]) * t;
+      else if (B[k] && B[k].length === 2 && A[k] && A[k].length === 2) o[k] = [A[k][0] + (B[k][0] - A[k][0]) * t, A[k][1] + (B[k][1] - A[k][1]) * t];
+    }
+    if (over) for (k in over) o[k] = over[k];
+    return o;
+  }
   function curMove(x) { var mv = MMA.sim.MOVES[x.f.move]; return mv ? mv.n : ''; }
 
   // pra jiad armband on one upper arm, with two short cloth tails that lag behind the motion
@@ -43,10 +60,9 @@
     color: '#e8c23a',
     backstory: 'Lin Sao was raised on the monastery steps, sweeping the courtyard by day and fighting in its lantern-lit coin bouts by night. The monks who ran the circuit kept her winnings and called it tithe, until the night she refused to throw a fight and walked down the mountain with nothing but her armbands. She still bows to the old bell before every bout, because the bell never lied to her. Now she comes back up the steps one opponent at a time, to close the ring for good.',
     weapon: null,
-    stats: { power: 102, speed: 108, reach: 112, stamina: 104, grapple: 96 },
+    stats: { power: 96, speed: 108, reach: 112, stamina: 104, grapple: 96 },
     physics: { mass: 70, height: 106, accel: 7, walk: 45, balance: 880, stance: 22 },
-    // upright Thai guard: tall hips, weight on the rear leg, lead heel floating, long high forearm guard, chin tucked
-    stance: { py: 89, sp: 0.04, ch: 0.03, hn: 0.26, tw: 0.1, hw: 0.08, lh: [34, 14], rh: [24, 13], le: -1, re: -1, lp: 0.55, rp: 0.15 },
+    stance: STANCE,
     gait: { bob: 3.2, sway: 1.8, lean: 0.0 },
     trait: {
       name: 'Conditioned Shins', desc: 'Years of kicking banana trees: takes 25% less leg damage, but her lean frame takes 10% more to the head.',
@@ -122,70 +138,75 @@
       /* ===== normals ===== */
       TEEP: {   // lead-leg push kick: chamber the knee, push the ball of the foot through, lean back, rear arm swings down
         s: 8, a: 3, r: 15, dmg: 40, z: 1, reach: 112, cost: 35, step: 2, hv: 0, force: 95, sd: 40, kick: 1, pl: 2, trail: 'AL',
-        keys: [
-          [0, null],
-          [4, { px: -3, py: 86, sp: 0.02, tw: 0.1, lw: 1, lf: [30, 48], lt: 0.2, lh: [26, 12], rh: [12, 8], rp: 0.55, hn: 0.2 }, 'io'],
-          [8, { px: -7, py: 88, sp: -0.3, ch: -0.05, tw: 0.0, lw: 1, lf: [80, 58], lt: 0.05, lh: [24, 16], rh: [-34, -38], re: 1, rp: 0.9, hn: 0.26 }, 'o'],
-          [11, { px: -7, py: 88, sp: -0.32, ch: -0.05, tw: 0.0, lw: 1, lf: [82, 58], lt: 0.05, lh: [24, 16], rh: [-35, -39], re: 1, rp: 0.9, hn: 0.26 }, 'l'],
-          [17, { px: -3, py: 86, sp: -0.02, lw: 1, lf: [34, 34], lt: 0.2, rh: [8, 2], rp: 0.5 }, 'io'],
-          [26, null, 'io']
-        ]
+        keys: (function () {
+          var a = { px: -10, py: 86, sp: 0.02, tw: 0.1, lw: 1, lf: [24, 48], lt: 0.2, lh: [26, 12], rh: [14, -6], rp: 0, hn: 0.2 },
+              b = { px: -13, py: 87, sp: -0.3, ch: -0.05, tw: 0.0, lw: 1, lf: [74, 58], lt: 0.05, lh: [24, 16], rh: [-36, -50], rp: 0, hn: 0.26 },
+              c = { px: -13, py: 87, sp: -0.32, ch: -0.05, tw: 0.0, lw: 1, lf: [76, 58], lt: 0.05, lh: [24, 16], rh: [-37, -51], rp: 0, hn: 0.26 },
+              d = { px: -14, py: 86, sp: -0.02, lw: 1, lf: [28, 30], lt: 0.2, rh: [14, -8], rp: 0 };
+          var w = { px: -13, py: 87, sp: 0.0, tw: 0.08, lh: [28, 12], rh: [18, 2], rp: 0, lp: 0, hn: 0.22 },
+              e = { px: -13, py: 87, sp: 0.0, lh: [30, 12], rh: [18, 4], rp: 0, lp: 0 };
+          return [[0, null], [2, w, 'io'], [5, mid(w, b, 0.25, { lw: 1, lf: [22, 46], lt: 0.2, rh: [6, -36] }), 'io'], [6, mid(a, b, 0.5, { rh: [-2, -58] }), 'l'], [8, b, 'io'], [11, c, 'l'],
+            [15, mid(c, d, 0.5, { rh: [-2, -58] }), 'io'], [19, d, 'io'], [22, e, 'io'], [26, null, 'io']];
+        })()
       },
       LOW_KICK: {   // rear-leg roundhouse through the thigh: step out, turn the hip over, swing the arm down
         s: 10, a: 3, r: 16, dmg: 50, z: 2, reach: 104, cost: 45, step: 4, hv: 0, kb: 1, leg: 170, kick: 1, pl: 2, trail: 'AR',
-        keys: [
-          [0, null],
-          [4, { px: 4, py: 82, sp: 0.16, tw: 0.35, hw: 0.4, rw: 1, rf: [-20, 16], rt: 0.2, lp: 0.5, rh: [10, -2], hn: 0.22 }, 'io'],
-          [8, { px: 7, py: 86, sp: -0.04, tw: 0.9, hw: 1.1, rw: 1, rf: [34, 40], rt: 0.6, rh: [-18, -30], lh: [22, 12], lp: 0.8 }, 'o'],
-          [10, { px: 7, py: 86, sp: -0.2, tw: 1.15, hw: 1.4, rw: 1, rf: [76, 40], rt: 1, rh: [-30, -44], lh: [18, 14], lp: 1, hn: 0.24 }, 'o'],
-          [13, { px: 7, py: 86, sp: -0.22, tw: 1.2, hw: 1.5, rw: 1, rf: [80, 36], rt: 1, rh: [-31, -45], lh: [18, 14], lp: 1, hn: 0.24 }, 'l'],
-          [20, { px: 5, py: 84, sp: 0.0, tw: 0.7, hw: 0.8, rw: 1, rf: [22, 18], rt: 0.4, rh: [-6, -20], lp: 0.6 }, 'io'],
-          [25, { px: 2, py: 85, sp: 0.1, tw: 0.3, hw: 0.3, rw: 0.6, rf: [-22, 9], rh: [10, 0], lp: 0.15 }, 'io'],
-          [29, null, 'io']
-        ]
+        keys: (function () {
+          var a = { px: 8, py: 84, sp: 0.14, tw: 0.35, hw: 0.4, rp: 0.9, lp: 0, rh: [16, -10], hn: 0.22 },
+              b = { px: 12, py: 86, sp: -0.04, tw: 0.9, hw: 1.1, rw: 1, rf: [34, 40], rt: 0.6, rh: [-30, -54], lh: [22, 12], lp: 0 },
+              c = { px: 12, py: 86, sp: -0.2, tw: 1.15, hw: 1.4, rw: 1, rf: [80, 40], rt: 1, rh: [-40, -52], lh: [18, 14], lp: 0, hn: 0.24 },
+              d = { px: 12, py: 86, sp: -0.22, tw: 1.2, hw: 1.5, rw: 1, rf: [84, 36], rt: 1, rh: [-41, -53], lh: [18, 14], lp: 0, hn: 0.24 },
+              e = { px: 10, py: 85, sp: 0.0, tw: 0.7, hw: 0.8, rw: 1, rf: [12, 22], rt: 0.4, rh: [-24, -56], lp: 0 },
+              g = { px: 4, py: 86, sp: 0.1, tw: 0.3, hw: 0.3, rw: 1, rf: [-24, 10], rh: [14, -8], lp: 0 };
+          return [[0, null], [4, a, 'io'], [6, mid(a, b, 0.5, { rh: [8, -58], rw: 1, rf: [-6, 38], rt: 0.4 }), 'l'], [8, b, 'io'], [10, c, 'l'], [13, d, 'l'], [20, e, 'io'],
+            [23, mid(e, g, 0.5, { rh: [6, -58] }), 'l'], [25, g, 'io'], [29, null, 'io']];
+        })()
       },
       BODY_KICK: {   // te tad: rise on the lead toe, the whole hip turns over, shin lands on the ribs, rear arm whips back
         s: 12, a: 3, r: 19, dmg: 90, z: 1, reach: 114, cost: 65, step: 5, hv: 1, force: 70, sd: 100, kick: 1, pl: 2, trail: 'AR',
-        keys: [
-          [0, null],
-          [5, { px: 3, py: 82, sp: 0.16, tw: 0.38, hw: 0.35, rw: 1, rf: [-18, 22], rt: 0.3, lp: 0.5, rh: [8, -6], hn: 0.22 }, 'io'],
-          [9, { px: 5, py: 88, sp: -0.16, tw: 0.85, hw: 1.1, rw: 1, rf: [36, 68], rt: 0.7, rh: [-26, -36], lh: [18, 14], lp: 0.9 }, 'o'],
-          [12, { px: 6, py: 90, sp: -0.42, ch: -0.06, tw: 1.1, hw: 1.45, rw: 1, rf: [86, 90], rt: 1, rh: [-42, -46], lh: [14, 16], lp: 1, hn: 0.3 }, 'o'],
-          [15, { px: 6, py: 90, sp: -0.44, ch: -0.06, tw: 1.12, hw: 1.5, rw: 1, rf: [88, 88], rt: 1, rh: [-43, -46], lh: [14, 16], lp: 1, hn: 0.3 }, 'l'],
-          [24, { px: 5, py: 87, sp: -0.18, tw: 0.7, hw: 0.9, rw: 1, rf: [28, 44], rt: 0.4, rh: [-10, -24], lp: 0.5 }, 'io'],
-          [30, { px: 1, py: 85, sp: 0.08, tw: 0.3, hw: 0.3, rw: 0.6, rf: [-22, 10], rh: [10, 0], lp: 0.1 }, 'io'],
-          [34, null, 'io']
-        ]
+        keys: (function () {
+          var a = { px: 7, py: 84, sp: 0.14, tw: 0.38, hw: 0.35, rp: 0.9, lp: 0, rh: [16, -10], hn: 0.22 },
+              b = { px: 12, py: 88, sp: -0.16, tw: 0.85, hw: 1.1, rw: 1, rf: [40, 68], rt: 0.7, rh: [-30, -54], lh: [18, 14], lp: 0 },
+              c = { px: 15, py: 89, sp: -0.42, ch: -0.06, tw: 1.1, hw: 1.45, rw: 1, rf: [94, 90], rt: 1, rh: [-48, -48], lh: [14, 16], lp: 0, hn: 0.3 },
+              d = { px: 15, py: 89, sp: -0.44, ch: -0.06, tw: 1.12, hw: 1.5, rw: 1, rf: [96, 88], rt: 1, rh: [-49, -48], lh: [14, 16], lp: 0, hn: 0.3 },
+              e = { px: 11, py: 87, sp: -0.18, tw: 0.7, hw: 0.9, rw: 1, rf: [16, 34], rt: 0.4, rh: [-24, -56], lp: 0 },
+              g = { px: 4, py: 86, sp: 0.08, tw: 0.3, hw: 0.3, rw: 1, rf: [-24, 10], rh: [14, -8], lp: 0 };
+          return [[0, null], [5, a, 'io'], [7, mid(a, b, 0.5, { rh: [8, -58], rw: 1, rf: [-6, 44], rt: 0.5 }), 'l'], [9, b, 'io'], [12, c, 'l'], [15, d, 'l'], [24, e, 'io'],
+            [27, mid(e, g, 0.5, { rh: [6, -58] }), 'l'], [30, g, 'io'], [34, null, 'io']];
+        })()
       },
-      HIGH_KICK: {   // te kan kor: deep load, pivot fully on the lead ball, shin to the neck, carry through
+      HIGH_KICK: {   // te kan kor: deep load, pivot fully on the lead ball, the straight leg swings up in an arc to the neck, carry through
         s: 18, a: 4, r: 24, dmg: 145, z: 0, reach: 116, cost: 95, step: 6, hv: 2, force: 80, kick: 1, pl: 2, trail: 'AR',
-        keys: [
-          [0, null],
-          [7, { px: 0, py: 80, sp: 0.14, tw: 0.32, hw: 0.25, rp: 0.9, rh: [8, -6], lh: [24, 10], hn: 0.22 }, 'io'],
-          [12, { px: 5, py: 86, sp: -0.12, tw: 0.8, hw: 1.0, rw: 1, rf: [14, 62], rt: 0.5, rh: [-26, -36], lh: [18, 14], lp: 0.75 }, 'io'],
-          [18, { px: 6, py: 92, sp: -0.72, ch: -0.1, tw: 1.05, hw: 1.6, rw: 1, rf: [70, 146], rt: 1, rh: [-50, -26], lh: [12, 18], lp: 1, hn: 0.32 }, 'o'],
-          [22, { px: 6, py: 92, sp: -0.74, ch: -0.1, tw: 1.08, hw: 1.65, rw: 1, rf: [74, 144], rt: 1, rh: [-51, -26], lh: [12, 18], lp: 1, hn: 0.32 }, 'l'],
-          [32, { px: 5, py: 87, sp: -0.3, tw: 0.75, hw: 0.9, rw: 1, rf: [36, 62], rt: 0.5, rh: [-16, -26], lp: 0.6 }, 'io'],
-          [40, { px: 1, py: 85, sp: 0.06, tw: 0.35, hw: 0.35, rw: 0.7, rf: [-18, 14], rh: [8, -2], lp: 0.15 }, 'io'],
-          [46, null, 'io']
-        ]
+        keys: (function () {
+          var a = { px: 4, py: 81, sp: 0.14, tw: 0.32, hw: 0.25, rp: 0.9, lp: 0, rh: [16, -10], lh: [24, 10], hn: 0.22 },
+              b = { px: 13, py: 86, sp: -0.12, tw: 0.8, hw: 1.0, rw: 1, rf: [48, 46], rt: 0.5, rh: [-30, -54], lh: [18, 14], lp: 0 },
+              c = { px: 20, py: 90, sp: -0.72, ch: -0.1, tw: 1.05, hw: 1.6, rw: 1, rf: [84, 144], rt: 1, rh: [-54, -34], lh: [12, 18], lp: 0, hn: 0.32 },
+              d = { px: 20, py: 90, sp: -0.74, ch: -0.1, tw: 1.08, hw: 1.65, rw: 1, rf: [88, 142], rt: 1, rh: [-55, -34], lh: [12, 18], lp: 0, hn: 0.32 },
+              e = { px: 14, py: 87, sp: -0.3, tw: 0.75, hw: 0.9, rw: 1, rf: [60, 50], rt: 0.5, rh: [-24, -56], lp: 0 },
+              g = { px: 4, py: 86, sp: 0.06, tw: 0.35, hw: 0.35, rw: 1, rf: [-24, 10], rh: [14, -8], lp: 0 };
+          return [[0, null], [7, a, 'io'], [9, mid(a, b, 0.4, { rh: [10, -56], rw: 1, rf: [0, 40], rt: 0.4 }), 'l'], [12, b, 'io'],
+            [15, mid(b, c, 0.45, { rf: [104, 98] }), 'l'], [18, c, 'io'], [22, d, 'l'],
+            [27, mid(d, e, 0.5, { rf: [106, 96] }), 'io'], [32, e, 'io'], [36, mid(e, g, 0.5, { rh: [6, -58] }), 'l'], [40, g, 'io'], [46, null, 'io']];
+        })()
       },
       STRAIGHT_KNEE: {   // khao trong: reach for the collar, pull the head down, hips drive forward, lean back, up on the toe
         s: 9, a: 4, r: 17, dmg: 85, z: 1, reach: 76, cost: 55, step: 12, hv: 1, kb: 3, up: 1, sd: 70, kick: 1, pl: 2, trail: 'KR',
         keys: [
           [0, null],
-          [4, { px: 3, py: 84, sp: 0.28, tw: 0.35, hw: 0.2, lh: [46, 10], rh: [42, 8], hn: 0.25, rw: 1, rf: [-22, 14], rt: 0.3 }, 'io'],
-          [9, { px: 13, py: 94, sp: -0.36, ch: 0.02, tw: 0.6, hw: 0.85, rw: 1, rf: [30, 74], rt: 0.9, lh: [38, -8], rh: [34, -10], lp: 1, hn: 0.38 }, 'o'],
-          [13, { px: 13, py: 94, sp: -0.38, ch: 0.02, tw: 0.62, hw: 0.88, rw: 1, rf: [32, 76], rt: 0.9, lh: [37, -9], rh: [33, -11], lp: 1, hn: 0.38 }, 'l'],
-          [21, { px: 6, py: 87, sp: 0.04, tw: 0.4, hw: 0.4, rw: 1, rf: [-8, 24], rt: 0.3, lh: [30, 6], rh: [18, 4], lp: 0.3 }, 'io'],
+          [4, { px: 3, py: 84, sp: 0.28, tw: 0.35, hw: 0.2, lh: [46, 10], rh: [42, 8], hn: 0.25, rp: 0.8, lp: 0 }, 'io'],
+          [7, mid({ px: 3, py: 84, sp: 0.28, tw: 0.35, hw: 0.2, lh: [46, 10], rh: [42, 8], hn: 0.25, rp: 0.8, lp: 0 }, { px: 13, py: 94, sp: -0.36, ch: 0.02, tw: 0.6, hw: 0.85, rw: 1, rf: [30, 74], rt: 0.9, lh: [38, -8], rh: [34, -10], lp: 0, hn: 0.38 }, 0.55, { rw: 1, rf: [-6, 68], rt: 0.6 }), 'l'],
+          [9, { px: 13, py: 94, sp: -0.36, ch: 0.02, tw: 0.6, hw: 0.85, rw: 1, rf: [30, 74], rt: 0.9, lh: [38, -8], rh: [34, -10], lp: 0, hn: 0.38 }, 'io'],
+          [13, { px: 13, py: 94, sp: -0.38, ch: 0.02, tw: 0.62, hw: 0.88, rw: 1, rf: [32, 76], rt: 0.9, lh: [37, -9], rh: [33, -11], lp: 0, hn: 0.38 }, 'l'],
+          [21, { px: 6, py: 87, sp: 0.04, tw: 0.4, hw: 0.4, rw: 1, rf: [-14, 20], rt: 0.3, lh: [30, 6], rh: [18, 4], lp: 0 }, 'io'],
+          [23, { px: 3, py: 87, sp: 0.08, tw: 0.25, hw: 0.2, rp: 0.5, lh: [32, 10], rh: [22, 8], lp: 0 }, 'io'],
           [30, null, 'io']
         ]
       },
       CUT_ELBOW: {   // sok tad: rear hand cocks by the ear, then the rear hip and shoulder fire and the elbow slices across
-        s: 8, a: 3, r: 14, dmg: 75, z: 0, reach: 72, cost: 40, step: 12, hv: 1, kb: 3, chip: 6, trail: 'FR',
+        s: 8, a: 3, r: 14, dmg: 75, z: 0, reach: 72, cost: 40, step: 12, hv: 1, kb: 3, chip: 6, pl: 2, trail: 'FR',
         keys: [
           [0, null],
-          [4, { px: -2, py: 87, sp: 0.08, tw: -0.1, hw: -0.05, rh: [-6, 18], re: 1, lh: [30, 14], hn: 0.22, rp: 0.3 }, 'io'],
+          [4, { px: -2, py: 87, sp: 0.08, tw: -0.1, hw: -0.05, rh: [8, 26], re: -1, lh: [30, 14], hn: 0.22, rp: 0.3 }, 'io'],
           [8, { px: 8, py: 84, sp: 0.3, ch: 0.08, tw: 1.3, hw: 0.95, rh: [4, 22], re: -1, lh: [18, 10], rp: 1, hn: 0.3 }, 'o'],
           [11, { px: 9, py: 84, sp: 0.32, ch: 0.08, tw: 1.42, hw: 1.0, rh: [-2, 20], re: -1, lh: [18, 10], rp: 1, hn: 0.32 }, 'l'],
           [18, { px: 4, py: 86, sp: 0.18, tw: 0.6, hw: 0.5, rh: [12, 14], re: -1, rp: 0.5 }, 'io'],
@@ -193,7 +214,7 @@
         ]
       },
       CHOP_ELBOW: {   // sok sab: rise onto the toes with the lead elbow high, then drop the body weight through it
-        s: 13, a: 3, r: 18, dmg: 105, z: 0, reach: 70, cost: 60, step: 10, hv: 2, kb: 3, body: 1, chip: 10, trail: 'FL',
+        s: 13, a: 3, r: 18, dmg: 105, z: 0, reach: 70, cost: 60, step: 10, hv: 2, kb: 3, body: 1, chip: 10, pl: 2, trail: 'FL',
         keys: [
           [0, null],
           [6, { px: -2, py: 92, sp: -0.04, tw: -0.25, hw: -0.1, lh: [4, 40], le: -1, rh: [18, 10], lp: 0.7, rp: 0.8, hn: 0.12 }, 'io'],
@@ -204,10 +225,10 @@
         ]
       },
       SPIKE_ELBOW: {   // sok ngad: dip the knees, rear elbow rises straight up the centre line through the chin
-        s: 9, a: 3, r: 18, dmg: 80, z: 0, reach: 64, cost: 45, step: 8, hv: 1, kb: 3, up: 1, trail: 'FR',
+        s: 9, a: 3, r: 18, dmg: 80, z: 0, reach: 64, cost: 45, step: 8, hv: 1, kb: 3, up: 1, pl: 2, trail: 'FR',
         keys: [
           [0, null],
-          [4, { px: -2, py: 76, sp: 0.32, tw: 0.4, hw: 0.2, rh: [12, -10], re: -1, rr: 0.75, lh: [26, 8], hn: 0.25, rp: 0.4 }, 'io'],
+          [4, { px: -2, py: 76, sp: 0.32, tw: 0.4, hw: 0.2, rh: [22, 2], re: -1, lh: [26, 8], hn: 0.25, rp: 0.4 }, 'io'],
           [9, { px: 6, py: 91, sp: 0.0, ch: -0.08, tw: 1.0, hw: 0.9, rh: [4, 36], re: -1, lh: [22, 10], rp: 1, hn: 0.05 }, 'o'],
           [12, { px: 7, py: 91, sp: -0.02, ch: -0.08, tw: 1.02, hw: 0.92, rh: [0, 38], re: -1, lh: [22, 10], rp: 1, hn: 0.04 }, 'l'],
           [20, { px: 3, py: 88, sp: 0.08, tw: 0.5, hw: 0.4, rh: [14, 18], re: -1, rp: 0.5 }, 'io'],
@@ -217,12 +238,13 @@
 
       /* ===== specials ===== */
       SPIN_ELBOW: {   // sok klap: lead foot steps across, back turns to them, head snaps round, rear elbow whips round
-        s: 15, a: 3, r: 22, dmg: 115, z: 0, reach: 78, cost: 70, step: 16, hv: 2, kb: 4, body: 1, chip: 12, trail: 'FR',
+        s: 15, a: 3, r: 22, dmg: 115, z: 0, reach: 78, cost: 70, step: 16, hv: 2, kb: 4, body: 1, chip: 12, pl: 2, trail: 'FR',
+        phys: { offBalance: [16, 34] },   // the spin over-rotates: she is genuinely off balance until the feet catch up (its punish window)
         keys: [
           [0, null],
-          [5, { px: 4, py: 84, sp: 0.1, tw: -0.8, hw: -0.6, lh: [20, 10], rh: [2, 14], re: 1, rr: 0.8, hn: 0.1, lp: 1, rp: 0.6 }, 'io'],
-          [10, { px: 7, py: 85, sp: 0.02, tw: -1.5, hw: -1.25, lh: [8, 8], rh: [-18, 14], re: 1, rr: 0.6, hn: -0.08, lp: 1, rp: 0.3 }, 'i'],
-          [15, { px: 12, py: 84, sp: 0.3, ch: 0.1, tw: 1.45, hw: 1.05, lh: [12, 8], rh: [4, 22], re: -1, hn: 0.3, rp: 1, lp: 0.2 }, 'o'],
+          [5, { px: 4, py: 84, sp: 0.1, tw: -0.8, hw: -0.6, lh: [20, 10], rh: [6, 30], re: -1, hn: 0.1, lp: 1, rp: 0.6 }, 'io'],
+          [10, { px: 7, py: 85, sp: 0.02, tw: -1.5, hw: -1.25, lh: [8, 8], rh: [-16, 24], re: -1, hn: -0.08, lp: 1, rp: 0.3 }, 'io'],
+          [15, { px: 12, py: 84, sp: 0.3, ch: 0.1, tw: 1.45, hw: 1.05, lh: [12, 8], rh: [4, 22], re: -1, hn: 0.3, rp: 1, lp: 0.2 }, 'io'],
           [18, { px: 13, py: 84, sp: 0.32, ch: 0.1, tw: 1.6, hw: 1.15, lh: [12, 8], rh: [-4, 20], re: -1, hn: 0.32, rp: 1, lp: 0.2 }, 'l'],
           [28, { px: 7, py: 86, sp: 0.18, tw: 0.8, hw: 0.6, rh: [12, 14], re: -1, rp: 0.5 }, 'io'],
           [40, null, 'io']
@@ -230,56 +252,65 @@
       },
       FLY_KNEE: {   // khao loi: crouch, spring off, rear knee leads at head height, arms reach then pull down
         s: 13, a: 6, r: 13, dmg: 120, z: 0, reach: 82, cost: 80, hv: 2, force: 80, kick: 1, pl: 0, trail: 'KR',
-        jump: [7, 76, 66],
+        jump: [7, 76, 66], motion: [[3, 5, 22], [5, 7, 44]],   // run-up ramps into the take-off speed
+        phys: { air: [7, 27] },   // genuinely airborne: COM is over no foot by design
         keys: [
           [0, null],
-          [5, { px: -3, py: 75, sp: 0.38, tw: 0.3, lh: [32, 0], rh: [18, -4], rp: 0.7, hn: 0.28 }, 'io'],
+          [5, { px: -3, py: 75, sp: 0.38, tw: 0.3, lh: [32, 0], rh: [28, 2], rp: 0.7, hn: 0.28 }, 'io'],
           [8, { px: 4, py: 92, sp: 0.02, tw: 0.5, hw: 0.6, lw: 1, lf: [8, 18], lt: 0.8, rw: 1, rf: [8, 46], rt: 0.6, lh: [42, 26], rh: [36, 30], hn: 0.15 }, 'o'],
           [13, { px: 8, py: 96, sp: -0.22, ch: 0.04, tw: 0.75, hw: 0.95, lw: 1, lf: [-18, 42], lt: 0.9, lk: 1, rw: 1, rf: [16, 72], rt: 0.9, lh: [40, 2], rh: [34, 0], hn: 0.35 }, 'o'],
           [19, { px: 8, py: 96, sp: -0.24, ch: 0.04, tw: 0.78, hw: 0.98, lw: 1, lf: [-20, 42], lt: 0.9, rw: 1, rf: [18, 72], rt: 0.9, lh: [36, -8], rh: [30, -10], hn: 0.38 }, 'l'],
-          [26, { px: 2, py: 80, sp: 0.22, tw: 0.3, lw: 0.4, lf: [22, 10], rw: 0.4, rf: [-20, 10], lh: [28, 8], rh: [16, 4], hn: 0.25 }, 'io'],
+          [26, { px: 2, py: 81, sp: 0.22, tw: 0.3, lp: 0, rp: 0.2, lh: [28, 8], rh: [16, 4], hn: 0.25 }, 'io'],
           [32, null, 'io']
         ]
       },
       RISING_KNEE: {   // anti-air: drop, then knee and both arms shoot straight up as she springs off the toes
         s: 7, a: 5, r: 24, dmg: 90, z: 0, reach: 74, cost: 60, hv: 2, kb: 2, up: 1, aa: 1, launch: 90, inv: [1, 10], kick: 1, pl: 0, trail: 'KR',
         jump: [5, 60, 10],
+        phys: { air: [5, 23] },
         keys: [
           [0, null],
-          [3, { px: 0, py: 74, sp: 0.32, tw: 0.3, lh: [24, 14], rh: [14, 10], hn: 0.3, rp: 0.5 }, 'io'],
-          [7, { px: 4, py: 96, sp: -0.2, ch: -0.06, tw: 0.6, hw: 0.8, rw: 1, rf: [22, 86], rt: 0.9, lw: 1, lf: [0, 16], lt: 0.9, lh: [38, 30], rh: [18, 28], le: -1, re: -1, hn: 0.12 }, 'o'],
+          [2, { px: 0, py: 74, sp: 0.32, tw: 0.3, lh: [24, 14], rh: [14, 10], hn: 0.3, rp: 0.5, lp: 0 }, 'io'],
+          [5, mid({ px: 0, py: 74, sp: 0.32, tw: 0.3, lh: [24, 14], rh: [14, 10], hn: 0.3, rp: 0.5 }, { px: 4, py: 96, sp: -0.2, ch: -0.06, tw: 0.6, hw: 0.8, rw: 1, rf: [22, 86], rt: 0.9, lw: 1, lf: [0, 16], lt: 0.9, lh: [38, 30], rh: [18, 28], le: -1, re: -1, hn: 0.12 }, 0.5, { rw: 1, rf: [30, 36], rt: 0.6, lw: 0, lp: 0 }), 'io'],
+          [7, { px: 4, py: 96, sp: -0.2, ch: -0.06, tw: 0.6, hw: 0.8, rw: 1, rf: [22, 86], rt: 0.9, lw: 1, lf: [0, 16], lt: 0.9, lh: [38, 30], rh: [18, 28], le: -1, re: -1, hn: 0.12 }, 'io'],
           [12, { px: 4, py: 96, sp: -0.22, ch: -0.06, tw: 0.62, hw: 0.82, rw: 1, rf: [23, 88], rt: 0.9, lw: 1, lf: [-2, 16], lt: 0.9, lh: [38, 32], rh: [17, 30], le: -1, re: -1, hn: 0.1 }, 'l'],
-          [22, { px: 1, py: 78, sp: 0.24, tw: 0.3, rw: 0.4, rf: [-22, 10], lw: 0.4, lf: [24, 8], lh: [26, 10], rh: [14, 6], hn: 0.25 }, 'io'],
+          [16, { px: 3, py: 90, sp: 0.0, ch: -0.02, tw: 0.5, hw: 0.55, rw: 1, rf: [36, 50], rt: 0.6, lw: 1, lf: [6, 12], lt: 0.5, lh: [32, 22], rh: [16, 20], hn: 0.18 }, 'io'],
+          [22, { px: 1, py: 80, sp: 0.24, tw: 0.3, lp: 0, rp: 0.2, lh: [26, 10], rh: [14, 6], hn: 0.25 }, 'io'],
           [36, null, 'io']
         ]
       },
       TEMPLE_TEEP: {   // skip in, knee to the chest, then the whole body pushes through the sole: launches them into the wall
         s: 16, a: 4, r: 26, dmg: 70, z: 1, reach: 120, cost: 75, step: 10, hv: 2, force: 190, launch: 36, sd: 60, kick: 1, pl: 1, trail: 'AL',
+        phys: { offBalance: [6, 14] },   // skip-teep: the rear foot skips up under her as the lead knee chambers, both feet briefly off the floor
         motion: [[2, 10, 30]],
-        keys: [
-          [0, null],
-          [4, { px: 2, py: 90, sp: 0.06, lh: [26, 10], rh: [14, 8], rp: 0.8, lp: 0.3, hn: 0.2 }, 'io'],
-          [9, { px: 0, py: 88, sp: -0.05, lw: 1, lf: [26, 62], lt: 0.2, lh: [24, 14], rh: [12, 10], rp: 0.7, hn: 0.22 }, 'io'],
-          [16, { px: -5, py: 90, sp: -0.46, ch: -0.1, lw: 1, lf: [92, 66], lt: 0.0, lh: [22, 20], rh: [-36, -34], re: 1, rp: 0.95, hn: 0.3 }, 'o'],
-          [20, { px: -5, py: 90, sp: -0.48, ch: -0.1, lw: 1, lf: [94, 66], lt: 0.0, lh: [22, 20], rh: [-37, -35], re: 1, rp: 0.95, hn: 0.3 }, 'l'],
-          [30, { px: -2, py: 86, sp: -0.06, lw: 1, lf: [38, 30], lt: 0.2, rh: [8, 2], rp: 0.5 }, 'io'],
-          [42, null, 'io']
-        ]
+        keys: (function () {
+          var a = { px: 2, py: 90, sp: 0.06, lh: [26, 10], rh: [14, 8], rp: 0.8, lp: 0.3, hn: 0.2 },
+              b = { px: -12, py: 87, sp: -0.05, lw: 1, lf: [18, 62], lt: 0.2, lh: [24, 14], rh: [14, -8], rp: 0, hn: 0.22 },
+              c = { px: -14, py: 88, sp: -0.46, ch: -0.1, lw: 1, lf: [84, 66], lt: 0.0, lh: [22, 20], rh: [-40, -46], rp: 0, hn: 0.3 },
+              d = { px: -14, py: 88, sp: -0.48, ch: -0.1, lw: 1, lf: [86, 66], lt: 0.0, lh: [22, 20], rh: [-41, -47], rp: 0, hn: 0.3 },
+              e = { px: -12, py: 86, sp: -0.06, lw: 1, lf: [28, 30], lt: 0.2, rh: [14, -8], rp: 0 };
+          var w = { px: 6, py: 88, sp: 0.1, lh: [26, 12], rh: [16, 4], rp: 0.6, lp: 0, hn: 0.2 },   // skip: weight onto the lead foot while the rear foot steps up
+              f = { px: -11, py: 87, sp: 0.0, lh: [30, 12], rh: [18, 4], rp: 0, lp: 0 };
+          return [[0, null], [4, a, 'io'], [6, w, 'io'], [9, b, 'io'], [12, mid(b, c, 0.45, { rh: [-6, -58] }), 'l'], [16, c, 'io'], [20, d, 'l'],
+            [25, mid(d, e, 0.5, { rh: [-6, -58] }), 'io'], [30, e, 'io'], [34, f, 'io'], [42, null, 'io']];
+        })()
       },
 
       /* ===== super ===== */
       EIGHT_LIMBS: {   // cut elbow on the way in, plum clinch, rear knee, lead knee, then a leaping spike elbow down
         hits: [[10, 3], [18, 3], [26, 3], [38, 4]], r: 24, dmg: 62, z: 1, reach: 84, cost: 0, hv: 2, kb: 2, inv: [0, 10], kick: 1, trail: 'FR',
+        phys: { offBalance: [4, 22], air: [31, 43] },   // driving lunge + clinch knees while still travelling (feet keep stepping under her); 31-43 leaping elbow
+        // leaping spike elbow: she springs off both toes and drops her weight through the elbow
         motion: [[2, 10, 72], [10, 38, 26]],
         keys: [
           [0, null],
-          [6, { px: 8, py: 82, sp: 0.32, tw: 0.3, lh: [50, 10], rh: [10, 18], re: 1, rr: 0.75, hn: 0.25, rp: 0.8 }, 'io'],
+          [6, { px: 8, py: 82, sp: 0.32, tw: 0.3, lh: [50, 10], rh: [8, 26], re: -1, hn: 0.25, rp: 0.8 }, 'io'],
           [10, { px: 10, py: 84, sp: 0.3, ch: 0.08, tw: 1.3, hw: 0.95, lh: [44, 6], rh: [4, 22], re: -1, rp: 1, hn: 0.3 }, 'o'],
-          [14, { px: 8, py: 84, sp: 0.3, tw: 0.5, hw: 0.3, lh: [42, -2], rh: [38, -4], hn: 0.3, rp: 0.4 }, 'io'],
-          [18, { px: 12, py: 93, sp: -0.3, tw: 0.6, hw: 0.85, rw: 1, rf: [24, 60], rt: 0.9, lh: [36, -12], rh: [32, -14], lp: 1, hn: 0.38 }, 'o'],
-          [22, { px: 8, py: 85, sp: 0.2, tw: 0.4, rw: 1, rf: [-20, 14], lh: [40, -2], rh: [36, -4], hn: 0.3 }, 'io'],
-          [26, { px: 12, py: 93, sp: -0.3, tw: 0.2, hw: 0.1, lw: 1, lf: [28, 62], lt: 0.9, lh: [34, -12], rh: [30, -14], rp: 1, hn: 0.38 }, 'o'],
-          [31, { px: 6, py: 78, sp: 0.24, tw: 0.4, lw: 1, lf: [24, 8], lh: [30, 14], rh: [10, 18], re: -1, hn: 0.25 }, 'io'],
+          [14, { px: 9, py: 85, sp: 0.3, tw: 0.5, hw: 0.3, lh: [42, -2], rh: [38, -4], hn: 0.3, rp: 0.4, lp: 0 }, 'io'],
+          [18, { px: 13, py: 92, sp: -0.3, tw: 0.6, hw: 0.85, rw: 1, rf: [26, 62], rt: 0.9, lh: [36, -12], rh: [32, -14], lp: 0, hn: 0.38 }, 'o'],
+          [22, { px: 10, py: 85, sp: 0.2, tw: 0.4, rw: 1, rf: [-14, 18], lh: [40, -2], rh: [36, -4], lp: 0, hn: 0.3 }, 'io'],
+          [26, { px: 13, py: 92, sp: -0.32, tw: 0.65, hw: 0.9, rw: 1, rf: [28, 64], rt: 0.9, lh: [34, -12], rh: [30, -14], lp: 0, hn: 0.38 }, 'o'],
+          [31, { px: 6, py: 80, sp: 0.24, tw: 0.4, lp: 0, rp: 0.3, lh: [30, 14], rh: [10, 18], re: -1, hn: 0.25 }, 'io'],
           [35, { px: 8, py: 95, sp: -0.04, ch: -0.06, tw: 0.9, hw: 0.8, lh: [28, 20], rh: [4, 40], re: -1, rp: 1, lp: 1, hn: 0.12 }, 'io'],
           [38, { px: 14, py: 82, sp: 0.38, ch: 0.12, tw: 1.1, hw: 0.9, lh: [20, 8], rh: [10, 16], re: -1, rp: 1, hn: 0.4 }, 'i'],
           [42, { px: 15, py: 80, sp: 0.44, ch: 0.14, tw: 1.15, hw: 0.9, lh: [20, 8], rh: [12, 10], re: -1, rp: 1, hn: 0.44 }, 'l'],
@@ -301,7 +332,8 @@
           [46, { px: 6, py: 85, sp: 0.2, tw: 0.3, lw: 1, lf: [24, 8], lh: [36, 4], rh: [28, 2], hn: 0.25 }, 'io'],
           [56, { px: -6, py: 84, sp: 0.06, tw: 0.2, lh: [28, 12], rh: [14, 8], hn: 0.2 }, 'io'],
           [64, { px: -4, py: 74, sp: 0.4, tw: 0.3, lh: [32, 0], rh: [18, -4], rp: 0.7, hn: 0.28 }, 'io'],
-          [70, { px: 12, py: 96, sp: -0.24, ch: 0.04, tw: 0.75, hw: 0.95, lw: 1, lf: [-14, 30], lt: 0.9, rw: 1, rf: [26, 84], rt: 0.9, lh: [44, 20], rh: [38, 18], lp: 1, hn: 0.35 }, 'o'],
+          [67, mid({ px: -4, py: 74, sp: 0.4, tw: 0.3, lh: [32, 0], rh: [18, -4], rp: 0.7, hn: 0.28 }, { px: 12, py: 96, sp: -0.24, ch: 0.04, tw: 0.75, hw: 0.95, lw: 1, lf: [-14, 30], lt: 0.9, rw: 1, rf: [26, 84], rt: 0.9, lh: [44, 20], rh: [38, 18], lp: 1, hn: 0.35 }, 0.5, { rw: 1, rf: [-6, 46], rt: 0.5, lw: 0.4 }), 'io'],
+          [70, { px: 12, py: 96, sp: -0.24, ch: 0.04, tw: 0.75, hw: 0.95, lw: 1, lf: [-14, 30], lt: 0.9, rw: 1, rf: [26, 84], rt: 0.9, lh: [44, 20], rh: [38, 18], lp: 1, hn: 0.35 }, 'io'],
           [80, { px: 13, py: 96, sp: -0.28, ch: 0.04, tw: 0.78, hw: 0.98, lw: 1, lf: [-16, 30], lt: 0.9, rw: 1, rf: [28, 84], rt: 0.9, lh: [40, 8], rh: [34, 6], lp: 1, hn: 0.38 }, 'l'],
           [92, { px: 8, py: 78, sp: 0.3, tw: 0.4, lw: 0.5, lf: [26, 8], rw: 0.5, rf: [-20, 8], lh: [28, 8], rh: [18, 4], hn: 0.3 }, 'io'],
           [108, { px: 0, py: 88, sp: 0.06, ch: 0.0, tw: 0.2, hw: 0.15, lh: [16, -6], rh: [14, -6], le: -1, re: -1, hn: 0.2, lp: 0.2, rp: 0.2 }, 'io'],
@@ -320,7 +352,8 @@
           [32, { px: -3, py: 78, sp: 0.55, ch: 0.15, hn: 0.45, lh: [18, -28], rh: [8, -32] }, 'io'],
           [38, { px: -2, py: 74, sp: 0.8, ch: 0.25, hn: 0.55, lh: [22, -30], rh: [14, -34] }, 'o'],
           [60, { px: -4, py: 78, sp: 0.4, ch: 0.1, hn: 0.4, lh: [14, -32], rh: [4, -36] }, 'io'],
-          [74, { px: 0, py: 88, sp: -0.4, hn: -0.6, lh: [-6, 30], rh: [-20, 26], le: 1, re: 1, lw: 1, rw: 1, lf: [24, 14], rf: [-14, 8] }, 'o'],
+          [66, mid({ px: -4, py: 78, sp: 0.4, ch: 0.1, hn: 0.4, lh: [14, -32], rh: [4, -36] }, { px: 0, py: 88, sp: -0.4, hn: -0.6, lh: [-6, 30], rh: [-20, 26], le: -1, re: -1, lw: 1, rw: 1, lf: [24, 14], rf: [-14, 8] }, 0.45, { lh: [-2, -66], rh: [-12, -64] }), 'i'],
+          [74, { px: 0, py: 88, sp: -0.4, hn: -0.6, lh: [-6, 30], rh: [-20, 26], le: -1, re: -1, lw: 1, rw: 1, lf: [24, 14], rf: [-14, 8] }, 'o'],
           [100, { px: 0, py: 88, sp: 0, hn: -0.4, lh: [-30, 4], rh: [-40, -4], lw: 1, rw: 1, lf: [26, 12], rf: [-12, 4] }, 'io'],
           [150, { px: 0, py: 88, sp: 0, hn: -0.5, lh: [-34, 0], rh: [-44, -6], lw: 1, rw: 1, lf: [28, 10], rf: [-10, 4] }, 'io']
         ]
