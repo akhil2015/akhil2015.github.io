@@ -230,7 +230,7 @@
       { name: 'Rasteira', input: 'D,D+K', move: 'RASTEIRA', meter: 150, tip: 'Floor sweep that takes the legs out. Block low. Long recovery if it misses.' }
     ],
     super: { name: 'Roda Viva', move: 'RODA_VIVA', meter: 1000, tip: 'Grab + Kick with a full meter: martelo, meia lua and a bencao push kick, all on one leg without touching down.' },
-    finisher: { name: 'Volta ao Mundo', input: 'F,B,F,D+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO: ginga, cartwheel into the dark and an armada that spins them out of the light.' },
+    finisher: { name: 'Volta ao Mundo', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO: ginga, cartwheel into the dark and an armada that spins them out of the light.' },
 
     moves: {
       /* ---------- hands ---------- */

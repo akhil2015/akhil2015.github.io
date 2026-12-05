@@ -76,7 +76,7 @@
   };
   var flashT = null;
   U.flash = function (txt) {
-    if (txt === 'ECLIPSE') return;   // the renderer stamps the Eclipse itself
+    if (txt === 'ECLIPSE' || txt === 'FINISHER COMBO') return;   // the renderer stamps the Eclipse itself
     var f = $('#flash'); f.textContent = txt; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
     clearTimeout(flashT); flashT = setTimeout(function () { f.classList.remove('on'); }, 900);
   };
@@ -419,7 +419,7 @@
     $('#results .panel').style.setProperty('--acc', w >= 0 ? charCol(Dw) : '#ffffff');
     $('.res-sub').textContent = w >= 0 ? lab[w] + ' as ' + names[w] : '';
     var how = ['', 'KO', 'TKO', 'Decision', 'Forfeit', 'Draw'][s.method] || '';
-    if (s.ecl === 4) how = 'Eclipse: ' + (Dw && Dw.finisher ? Dw.finisher.name : '');
+    if (s.ecl === 4) how = 'Finisher Combo: ' + (Dw && Dw.finisher ? Dw.finisher.name : '');
     else if (s.ecl === 6) how = 'Mercy';
     $('.res-how').textContent = (s.method === 5 ? '' : 'by ' + how + ' · ') + 'Round ' + s.endRound + ' · ' + fmt(s.endTime);
     var a = s.p[0].st, b = s.p[1].st, D0 = defAt(s.p[0].ch), D1 = defAt(s.p[1].ch);
@@ -427,7 +427,7 @@
     function ctl(x) { return fmt(x[SI.ctrl]); }
     var rows = [[a[SI.landed] + '/' + a[SI.thrown], 'Strikes landed', b[SI.landed] + '/' + b[SI.thrown]], [acc(a), 'Accuracy', acc(b)],
       [a[SI.sig], 'Significant', b[SI.sig]], [a[SI.td] + '/' + a[SI.tdAtt], 'Takedowns', b[SI.td] + '/' + b[SI.tdAtt]], [a[SI.kd], 'Knockdowns', b[SI.kd]], [ctl(a), 'Control', ctl(b)]];
-    if (SI.eclipse != null) rows.push([a[SI.eclipse] | 0, 'Eclipses', b[SI.eclipse] | 0]);
+    if (SI.eclipse != null) rows.push([a[SI.eclipse] | 0, 'Finisher Combos', b[SI.eclipse] | 0]);
     if (SI.mercy != null && ((a[SI.mercy] | 0) + (b[SI.mercy] | 0)) > 0) rows.push([a[SI.mercy] | 0, 'Mercy bows', b[SI.mercy] | 0]);
     var head = '<tr class="hd"><th style="color:' + charCol(D0) + '">' + esc(names[0]) + '<small>' + esc(lab[0]) + '</small></th><th></th><th style="color:' + charCol(D1) + '">' + esc(names[1]) + '<small>' + esc(lab[1]) + '</small></th></tr>';
     $('.stats').innerHTML = head + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="k">' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('');
@@ -484,8 +484,8 @@
   U.moveListHTML = function (D) {
     if (!D) return '<p>No fighter selected.</p>';
     var h = '<div class="ml">';
-    if (D.finisher) h += '<section class="ml-hero ecl">' + icon('eclipse') + '<div><small>Eclipse finisher · ' + esc(eclRangeLabel(D)) + '</small><b>' + esc(D.finisher.name) + '</b><p>' + esc(D.finisher.tip || 'After a standing KO, while the loser is dazed.') + '</p></div><div class="in">' + U.notation('P+K') + '<small class="ecl-tap">or tap SP</small></div></section>' +
-      '<section class="ml-hero mercy"><svg viewBox="0 0 24 24"><path d="M12 4a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7 21l2-7-3-3 6-1 6 1-3 3 2 7"/></svg><div><small>Mercy · same window</small><b>Mercy Bow</b><p>Spare them instead: hold back and press Block while ECLIPSE THEM is up.</p></div><div class="in"><span class="nt" role="img" aria-label="Back and Block"><span class="ar">←</span><span class="pl">+</span><span class="bt B">B</span></span></div></section>';
+    if (D.finisher) h += '<section class="ml-hero ecl">' + icon('eclipse') + '<div><small>Finisher Combo · ' + esc(eclRangeLabel(D)) + '</small><b>' + esc(D.finisher.name) + '</b><p>' + esc(D.finisher.tip || 'After a standing KO, while the loser is dazed.') + '</p></div><div class="in">' + U.notation('P+K') + '<small class="ecl-tap">or tap SP</small></div></section>' +
+      '<section class="ml-hero mercy"><svg viewBox="0 0 24 24"><path d="M12 4a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7 21l2-7-3-3 6-1 6 1-3 3 2 7"/></svg><div><small>Mercy · same window</small><b>Mercy Bow</b><p>Spare them instead: hold back and press Block while FINISHER COMBO! is up.</p></div><div class="in"><span class="nt" role="img" aria-label="Back and Block"><span class="ar">←</span><span class="pl">+</span><span class="bt B">B</span></span></div></section>';
     if (D.super) h += '<section class="ml-hero sup"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><div><small>Super · full meter</small><b>' + esc(D.super.name) + '</b><p>' + esc(D.super.tip || '') + '</p></div><div class="in">' + U.notation('G+K') + '</div></section>';
     h += '<h4>Specials</h4><table>';
     (D.specials || []).forEach(function (sp) { h += '<tr><td class="n">' + esc(sp.name) + (sp.meter ? ' <small class="cost">' + Math.round(sp.meter / 10) + '% meter</small>' : '') + '</td><td class="i">' + U.notation(sp.input) + '</td><td class="t">' + esc(sp.tip || '') + '</td></tr>'; });

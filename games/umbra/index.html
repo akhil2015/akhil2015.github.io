@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="dark only">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Umbra: silhouette fighting game</title>
-<meta name="description" content="Umbra is a free silhouette fighting game in your browser. Ten backlit fighters, special moves, weapons and Eclipse finishers. Fight the CPU, a friend on the same device, or anyone online.">
+<meta name="description" content="Umbra is a free silhouette fighting game in your browser. Ten backlit fighters, special moves, weapons and Finisher Combos. Fight the CPU, a friend on the same device, or anyone online.">
 <meta name="theme-color" content="#0b0710">
 <meta name="application-name" content="Umbra">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,14 +15,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bluexebra">
 <meta property="og:title" content="Umbra: silhouette fighting">
-<meta property="og:description" content="Ten backlit fighters, specials, weapons and Eclipse finishers. Free in your browser: vs CPU, local 2P or online.">
+<meta property="og:description" content="Ten backlit fighters, specials, weapons and Finisher Combos. Free in your browser: vs CPU, local 2P or online.">
 <meta property="og:image" content="icons/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Two silhouette fighters squaring off against a glowing dusk sky in Umbra">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Umbra: silhouette fighting">
-<meta name="twitter:description" content="Ten backlit fighters, specials, weapons and Eclipse finishers. Free in your browser.">
+<meta name="twitter:description" content="Ten backlit fighters, specials, weapons and Finisher Combos. Free in your browser.">
 <meta name="twitter:image" content="icons/og-image.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
@@ -91,7 +91,7 @@
   <div class="hud-btns">
     <button class="icon-btn" id="pauseBtn" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
     <button class="icon-btn" id="trainMoves" data-act="moves" aria-label="Move list" title="Move list" hidden><svg><use href="#i-list"/></svg></button>
-    <button class="icon-btn" id="trainEcl" data-act="practiceEcl" aria-label="Practice Eclipse" title="Practice Eclipse" hidden><svg><use href="#i-eclipse"/></svg></button>
+    <button class="icon-btn" id="trainEcl" data-act="practiceEcl" aria-label="Practice Finisher Combo" title="Practice Finisher Combo" hidden><svg><use href="#i-eclipse"/></svg></button>
   </div>
 </div>
 <div id="card"><span></span><small></small></div>
@@ -257,15 +257,15 @@
           <div class="hc"><h4>Specials with meter</h4><p>A few specials spend part of the meter. The move list shows the cost next to each one.</p></div>
         </div>
       </article>
-      <article data-pg="Eclipse">
+      <article data-pg="Finisher Combo">
         <div class="ecl-ill"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="44" class="halo"/><circle cx="60" cy="60" r="34" class="sun"/><circle cx="70" cy="54" r="33" class="moon"/></svg>
-          <div><h4>Eclipse finisher</h4><p>Win the deciding round with a standing knockout and your opponent stays up, dazed. <b>ECLIPSE THEM</b> appears with a short countdown.</p></div></div>
+          <div><h4>Finisher Combo</h4><p>Win the deciding round with a standing knockout and your opponent stays up, dazed. <b>FINISHER COMBO!</b> appears with a short countdown.</p></div></div>
         <ol class="steps">
           <li>Move into range. Each finisher lists its range: <b>Close</b>, <b>Mid</b> or <b>Anywhere</b>.</li>
           <li>Press <span class="nt"><span class="bt P">P</span><span class="pl">+</span><span class="bt K">K</span></span> together (on touch, tap <b>SP</b>).</li>
           <li>Or show respect with the <b>Mercy Bow</b>: hold <span class="nt"><span class="ar">&larr;</span><span class="pl">+</span><span class="bt B">B</span></span>.</li>
         </ol>
-        <p class="how-note">Miss the window and they simply collapse. The win counts either way. Eclipses and bows show up on the results screen.</p>
+        <p class="how-note">Miss the window and they simply collapse. The win counts either way. Finisher Combos and bows show up on the results screen.</p>
       </article>
       <article data-pg="Traits">
         <div class="how-cards two">
@@ -295,7 +295,7 @@
     <div class="actions col">
       <button class="btn primary" data-act="resume"><svg><use href="#i-play"/></svg><span>Resume</span></button>
       <button class="btn" data-act="moves"><svg><use href="#i-list"/></svg><span>Move list</span></button>
-      <button class="btn" data-act="practiceEcl" id="pEcl" hidden><svg><use href="#i-eclipse"/></svg><span>Practice Eclipse</span></button>
+      <button class="btn" data-act="practiceEcl" id="pEcl" hidden><svg><use href="#i-eclipse"/></svg><span>Practice Finisher Combo</span></button>
       <button class="btn" data-act="restart"><svg><use href="#i-redo"/></svg><span>Restart</span></button>
       <button class="btn" data-act="change"><svg><use href="#i-swap"/></svg><span>Change fighter</span></button>
       <div class="row2"><button class="btn" data-act="settings"><svg><use href="#i-gear"/></svg><span>Settings</span></button><button class="btn" data-act="quit"><svg><use href="#i-home"/></svg><span>Quit</span></button></div>

@@ -132,7 +132,7 @@
       { name: 'Temple Teep', input: 'B,F+K', move: 'TEMPLE_TEEP', meter: 200, tip: 'Skipping push kick that blasts them off their feet and off the wall. Costs a fifth of a bar.' }
     ],
     super: { name: 'Eight Limbs', move: 'EIGHT_LIMBS', meter: 1000, tip: 'Grab + Kick with a full meter: elbow, two clinch knees and a leaping spike elbow.' },
-    finisher: { name: 'Ninth Bell', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO: plum clinch, two knees, then the flying knee under a black bell.' },
+    finisher: { name: 'Ninth Bell', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO: plum clinch, two knees, then the flying knee under a black bell.' },
 
     moves: {
       /* ===== normals ===== */

@@ -32,12 +32,15 @@
     requestAnimationFrame(loop);
   }
 
+  var lastTap = 0;
   function bindInput() {
     var cv = S.world.renderer.domElement;
     cv.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
       e.preventDefault();
       S.audio.unlock();
+      var now = performance.now(), quick = now - lastTap < 250; lastTap = now;
+      if (quick) return;                       // rapid double tap: ignore the second
       S.game.tap();
     });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });

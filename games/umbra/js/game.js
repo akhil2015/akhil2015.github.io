@@ -162,7 +162,7 @@
   G.setInput = function (player, bits) { G.inject[player] = bits == null ? null : bits & 255; };
 
   /* ---------- events ---------- */
-  var MUSEV = { roundStart: 1, fight: 1, roundEnd: 1, ko: 1, eclipse: 1, eclipseStamp: 1, eclipseMiss: 1, mercy: 1, end: 1 };
+  var MUSEV = { roundStart: 1, fight: 1, roundEnd: 1, ko: 1, eclipse: 1, eclipseStamp: 1, eclipseMiss: 1, eclipseHit: 1, mercy: 1, end: 1 };
   function onEvent(e, s) {
     var t = e.t || e.type;
     if (R.fx) R.fx(e, s);
@@ -181,7 +181,8 @@
       case 'sprawl': A.sfx('grab'); A.sfx('roar', { v: 0.4, d: 1 }); if (G.mode !== 'demo') UI.flash('SPRAWL'); break;
       case 'slam': A.sfx('slam'); break;
       case 'special': case 'super': if (G.mode === 'train' && UI.logSpecial) UI.logSpecial(SIM.moveName(e.mv).split('.').pop().replace(/_/g, ' ')); if (t === 'super') A.sfx('roar', { v: 0.5, d: 1 }); break;
-      case 'eclipse': A.sfx('boom'); if (A.duck) (MMA.music && MMA.music.event ? 0 : A.duck(0.8, 2500)); break;   // the music's eclipse stinger comes via MMA.music.event below                                // cut to black, boom, silence; the renderer draws the cinematic
+      case 'eclipse': A.sfx('hush'); if (A.duck) (MMA.music && MMA.music.event ? 0 : A.duck(0.8, 2500)); break;   // hard cut to black and silence; the boom lands on the main blow (eclipseHit)
+      case 'eclipseHit': if (e.main) { A.sfx('boom'); if (A.duck) A.duck(0.85, 1400); } else A.sfx('slam'); break;   // Finisher Combo blows
       case 'eclipseStamp': A.sfx('stamp'); A.sfx('roar', { v: 1.2, d: 4 }); break;
       case 'eclipseMiss': A.sfx('kd'); break;
       case 'mercy': A.sfx('bow'); break;

@@ -85,7 +85,7 @@
     ],
     super: { name: 'Bar Brawl', move: 'BAR_BRAWL', meter: 1000, tip: 'Grab + Kick with a full meter: lunging bar-stool smash that launches.' },
     finisher: {
-      name: 'Last Call', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', range: 'close', tip: 'After the deciding KO, while they are dazed. Close range.',
+      name: 'Last Call', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', range: 'close', tip: 'P+K after the deciding KO, while they are dazed. Close range.',
       slow: [46, 84],   // the lift and the slam through the table play at half speed
       // cinematic camera, in frames since the input: zoom (x fit), pan (0 = between them, 1 = on the victim), tilt (rad), shake (px)
       cam: [[0, { zoom: 1.15, pan: 0 }], [16, { zoom: 1.35, pan: 0.25 }], [46, { zoom: 1.45, pan: 0.1, tilt: -0.035 }], [70, { zoom: 1.6, pan: 0.45, tilt: 0.02, shake: 12 }],

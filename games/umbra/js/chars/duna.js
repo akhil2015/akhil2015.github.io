@@ -113,7 +113,7 @@
       { name: 'Sprawl Guard', input: 'D,D+G', move: 'SPRAWL_GUARD', meter: 0, tip: 'Counter stance. A strike into it is snapped down into the ground game. Loses to throws.' }
     ],
     super: { name: 'Cellar Carousel', move: 'CELLAR_CAROUSEL', meter: 1000, tip: 'Grab + Kick with full meter: invulnerable lunge, lift, full spin and hurl. A throw: cannot be blocked, misses airborne targets.' },
-    finisher: { name: 'Undertow', input: 'F,B,D,F+G', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO: lift them overhead and sit out into the shadow below the cellar floor.' },
+    finisher: { name: 'Undertow', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO: lift them overhead and sit out into the shadow below the cellar floor.' },
 
     moves: {
       /* ---------------- normals ---------------- */

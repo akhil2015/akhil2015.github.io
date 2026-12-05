@@ -173,10 +173,14 @@
   // shapes in hand space: origin at the hand joint, +x along the forearm, +y = back of the hand
   var HAND = {
     fist: [[-6.2, -3.3], [-6.2, 3.5], [-2.6, 4.9], [5.6, 5.8], [7.4, 5.2], [8.3, 3.4], [8.3, -3.2], [7.2, -5.2], [3.2, -6.1], [-1.2, -5.4], [-4, -4.3]],
-    palm: [[-6.2, -3.2], [-6.2, 3.4], [-2.2, 5.2], [-0.6, 12.4], [1.2, 15.4], [4, 15.6], [5.8, 13.2], [5.6, 4.4], [6.4, -0.6], [4.8, -3.8], [0, -4.6]],
-    open: [[-6.2, -3.2], [-6.2, 3.4], [0, 4.4], [6, 4.1], [12.4, 2.9], [14.3, 1.3], [13.6, -0.7], [7.6, -1.5], [4.6, -2.4], [8.6, -6.4], [7.4, -7.9], [2.2, -5.4], [-2, -4.6]],
-    knife: [[-6.2, -3.2], [-6.2, 3.4], [0, 4.2], [12.6, 3], [15, 1.4], [14.6, -0.9], [2, -3.8]],
-    claw: [[-6.2, -3.2], [-6.2, 3.4], [0, 4.6], [7.6, 4.4], [11.6, 3], [13.4, 0], [12.4, -3.4], [10.6, -2], [10, 0.2], [6.4, -1.6], [8, -5.6], [6.4, -6.6], [2, -5], [-2, -4.6]],
+    // palm: wrist bent back, fingers up (+y) in a fanned mitten, heel of the hand forward, thumb out from the heel
+    palm: [[-6.2, -3.2], [-6.2, 3.4], [-3.8, 5.4], [-2.8, 9.4], [-2.4, 13.6], [-1.6, 16.6], [-0.2, 15.2], [1.2, 17.2], [2.4, 15.4], [3.8, 16.8], [4.8, 15], [5.9, 15.6], [6.4, 12.4], [6.2, 9.2], [8.6, 10.2], [10.2, 9], [9.6, 6.8], [7.4, 3.8], [7.4, 0.6], [6, -2.6], [3.4, -4.6], [-1, -4.8], [-3.6, -4.4]],
+    // open: broad palm, four fingers as a slightly fanned mitten with short notches and a relaxed curl, thumb off the palm base
+    open: [[-6.2, -3.2], [-6.2, 3.4], [-1, 5], [4.5, 5.4], [9, 5.2], [12.6, 4.4], [14.6, 3.4], [13.3, 2.5], [15.2, 1.4], [13.8, 0.5], [14.9, -0.6], [13.4, -1.2], [13.6, -2.2], [11.4, -2.9], [8.4, -2.6], [6.6, -3.2], [8.4, -5.4], [8.8, -7.4], [7.2, -8.4], [5.2, -7.2], [1.8, -5.4], [-2.6, -4.8]],
+    // knife: fingers together and straight (the blade of the hand), blunt rounded tips, thumb tucked along the palm
+    knife: [[-6.2, -3.2], [-6.2, 3.4], [-1, 4.8], [4.5, 5], [12.4, 4.6], [14.8, 3.8], [15.7, 1.6], [15, -0.4], [12.6, -1.3], [6.6, -1.7], [5.4, -2.6], [6.2, -3.8], [5, -5.2], [1.6, -5.6], [-0.8, -5], [-3, -4.5]],
+    // claw: fingers hooked over toward the palm (grappling hook), tips notched, thumb opposed below
+    claw: [[-6.2, -3.2], [-6.2, 3.4], [-1, 5], [4, 5.4], [8.2, 5.1], [11.2, 4.2], [13.2, 2.4], [14, -0.2], [13.6, -2.4], [12.4, -4.2], [11.6, -3.2], [10.8, -4.6], [10, -3.4], [10.4, -1.8], [9.4, -0.6], [7.4, -0.8], [5.4, -2.4], [6.8, -5.4], [6.2, -7.6], [4.2, -8], [2.2, -6], [-0.4, -5], [-3, -4.6]],
     glove: [[-6.4, -4.4], [-6.4, 4.4], [-2, 7], [5, 7.4], [9.6, 5], [10.4, 0], [9, -5], [5, -7.2], [0, -6.6], [-3, -5.4]]
   };
   function handPath(c, pts, sharp) {
@@ -189,7 +193,7 @@
     if (Math.cos(ang) < -0.2) c.scale(1, -1);        // keep the back of the hand on top when the forearm points backwards
     c.scale(sc, sc);
     if (st === 'mma' && shape === 'fist') c.scale(1.08, 1.1);
-    var pts = HAND[shape], sharp = shape === 'fist' || shape === 'palm';
+    var pts = HAND[shape], sharp = shape === 'fist';
     c.lineJoin = 'round'; handPath(c, pts, sharp); c.fill();
     if (colr) {
       var band = HS.band || colr.band || colr.glove;
@@ -214,9 +218,13 @@
         c.beginPath(); c.moveTo(-0.8, -4.6); c.quadraticCurveTo(4.5, -4.4, 7.1, -1.4); c.stroke();             // thumb wrapped across
         c.globalAlpha = 0.3; c.beginPath(); c.moveTo(6.2, 2.6); c.lineTo(8, 2.4); c.moveTo(6.4, 0.2); c.lineTo(8.1, 0); c.stroke();  // finger splits
         c.beginPath(); c.moveTo(3.4, 5.2); c.quadraticCurveTo(6.4, 5.9, 7.6, 4.2); c.stroke();                 // knuckle ridge
-      } else if (shape === 'open' || shape === 'claw') {
-        c.globalAlpha = 0.35; c.lineWidth = 0.6 / sc;
-        c.beginPath(); c.moveTo(6.5, 2.2); c.lineTo(12.6, 1.7); c.moveTo(6.5, 0.4); c.lineTo(12.2, 0.2); c.stroke();
+      } else if (shape !== 'glove') {   // finger splits running back from the notches; thumb crease
+        c.globalAlpha = 0.35; c.lineWidth = 0.6 / sc; c.beginPath();
+        if (shape === 'open') { c.moveTo(10, 2.5); c.lineTo(13, 2.5); c.moveTo(10.4, 0.6); c.lineTo(13.5, 0.5); c.moveTo(10, -1.1); c.lineTo(13.1, -1.2); }
+        else if (shape === 'knife') { c.moveTo(7.5, 1.5); c.lineTo(14, 1.5); c.moveTo(1.2, -3.4); c.quadraticCurveTo(4, -3.2, 5.4, -4); }
+        else if (shape === 'palm') { c.moveTo(0, 12.2); c.lineTo(-0.1, 15); c.moveTo(2.4, 12.4); c.lineTo(2.4, 15.2); c.moveTo(4.6, 12.2); c.lineTo(4.7, 14.8); }
+        else if (shape === 'claw') { c.moveTo(7, 2.6); c.quadraticCurveTo(12.2, 2.6, 12.3, -2.6); }
+        c.stroke();
       }
       c.globalAlpha = 0.75; c.lineWidth = 0.75 / sc; handPath(c, pts, sharp); c.stroke();
       c.globalAlpha = 1;
@@ -745,6 +753,16 @@
       var cx = e.x != null ? e.x / FX : s.p[e.p >= 0 ? e.p : 0].x / FX, cy = e.y != null ? e.y : 110;
       flashes.push({ x: cx, y: cy, t: 0, life: 0.22, r: 34, dir: 1, block: 1 }); shake = Math.max(shake, 6);
       for (var ci = 0; ci < 14; ci++) { var ca = Math.random() * PI * 2, cs = 120 + Math.random() * 240; parts.push({ x: cx, y: cy, vx: cos(ca) * cs, vy: sin(ca) * cs, life: 0.3 + Math.random() * 0.3, t: 0, r: 1.2 + Math.random() * 1.5, kind: 0 }); }
+    } else if (e.t === 'eclipseHit') {   // Finisher Combo blows: a blade's main blow throws a bigger splash (flies off, never marks), others a dust burst
+      f = s.p[e.p]; var vo = s.p[1 - e.p], Dw2 = R.defOf(f), wk = Dw2 && Dw2.weapon && Dw2.weapon.kind, fmv = Dw2 && Dw2._fin && SIM.MOVES[Dw2._fin.move];
+      var bl2 = (wk === 'twin' || wk === 'hatchet' || wk === 'cane') && !(fmv && fmv.nowpn), vx0 = vo.x / FX, dir2 = f.face;
+      flashes.push({ x: vx0, y: 100, t: 0, life: e.main ? 0.3 : 0.16, r: e.main ? 60 : 28, dir: dir2, block: 0 });
+      if (bl2 && e.main && R.blood !== false) {
+        for (var b2 = 0; b2 < 64; b2++) { var a2 = (dir2 > 0 ? 0 : PI) + (Math.random() - 0.4) * 2.2 * dir2, v2 = 160 + Math.random() * 520; parts.push({ x: vx0 + cos(a2) * v2 * 0.04, y: 80 + Math.random() * 50 + Math.abs(sin(a2)) * v2 * 0.02, vx: cos(a2) * v2, vy: Math.abs(sin(a2)) * v2 * 0.6 + 100 + Math.random() * 260, life: 0.45 + Math.random() * 0.55, t: 0, r: 1.5 + Math.random() * 3, kind: 2 }); }
+        for (b2 = 0; b2 < 10; b2++) parts.push({ x: vx0, y: 100, vx: dir2 * (40 + Math.random() * 140), vy: 30 + Math.random() * 120, life: 0.25 + Math.random() * 0.2, t: 0, r: 7 + Math.random() * 7, kind: 2, mist: 1 });
+      } else if (e.main) { dust(vx0, 26); smoke(vx0, 60, 14); }
+      else if (bl2 && R.blood !== false && !eclAfterMain(s, e)) { for (var b3 = 0; b3 < 14; b3++) { var a3 = (dir2 > 0 ? 0 : PI) + (Math.random() - 0.4) * 1.4 * dir2, v3 = 140 + Math.random() * 300; parts.push({ x: vx0, y: 100, vx: cos(a3) * v3, vy: Math.abs(sin(a3)) * v3 * 0.5 + 80, life: 0.35 + Math.random() * 0.4, t: 0, r: 1.3 + Math.random() * 2.2, kind: 2 }); } }
+      else dust(vx0, 8);
     } else if (e.t === 'teleport' || e.t === 'eclipse') {
       f = s.p[e.p]; smoke(f.x / FX, 90, e.t === 'eclipse' ? 30 : 16);
       if (e.t === 'eclipse') { flashAmt = 1; zoomKick = Math.max(zoomKick, 0.12); crowdEx = 1; }
@@ -753,7 +771,7 @@
   /* ---------------- Eclipse: setup card, cinematic camera, stamp (all keyed to s.ecl / s.eclT: rollback re-renders it) ---------------- */
   function hashN(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
   function sm(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
-  var CAM0 = [[0, { zoom: 1.25, pan: 0 }], [24, { zoom: 1.55, pan: 0.25, tilt: -0.02 }], [55, { zoom: 1.7, pan: 0.45, tilt: 0.015, shake: 4 }], [80, { zoom: 1.45, pan: 0.2 }], [140, { zoom: 1.3, pan: 0 }]];
+  var CAM0 = [[0, { zoom: 1.12, pan: 0 }], [6, { zoom: 1.14, pan: 0 }], [42, { zoom: 1.62, pan: 0.25, tilt: -0.03 }], [70, { zoom: 1.78, pan: 0.45, tilt: 0.03, shake: 5 }], [100, { zoom: 1.48, pan: 0.2, tilt: -0.01 }], [150, { zoom: 1.3, pan: 0 }]];
   // finisher cam keys: [[frame, {zoom, pan, tilt, shake}], ...]; zoom x fit, pan = fraction of the way toward the victim (negative = behind the winner), tilt rad, shake px
   function camAt(keys, T) {
     var o = { zoom: 1, pan: 0, tilt: 0, shake: 0 }, i, a, b;
@@ -764,6 +782,67 @@
     return o;
   }
   R.eclipseCamAt = camAt;
+  // the latest Finisher Combo impact beat at or before eclT, with its age in rendered frames (the main blow's freeze counts down s.hs,
+  // so the flash and shockwave keep moving while the sim stands still). Pure function of the state: rollback re-renders it.
+  function eclImpact(s, ET) {
+    var H = SIM.eclHits ? SIM.eclHits(s) : [], h = null, i;
+    for (i = 0; i < H.length; i++) if (H[i].T <= ET) h = H[i];
+    if (!h) return null;
+    var fz = SIM.ECL_FREEZE || 5, age = h.main ? (ET === h.T ? fz - Math.max(0, s.hs | 0) : ET - h.T + fz) : ET - h.T;
+    return { h: h, age: age, main: h.main };
+  }
+  R.eclImpact = eclImpact;
+  function eclAfterMain(s, e) { var H = SIM.eclHits ? SIM.eclHits(s) : [], m = -1; for (var i = 0; i < H.length; i++) if (H[i].main) m = H[i].n; return m >= 0 && e.n > m; }   // a beat after the main blow is the body landing, not a cut
+  // black sun: a black disc with a corona in the winner's colour, rising behind the victim as the stamp lands
+  function blackSun(c, x, y, r, col, u, T) {
+    if (u <= 0) return;
+    c.save(); c.globalAlpha = Math.min(1, u);
+    var g = c.createRadialGradient(x, y, r * 0.9, x, y, r * 2.6);
+    g.addColorStop(0, col); g.addColorStop(0.18, 'rgba(255,243,224,0.55)'); g.addColorStop(0.45, 'rgba(0,0,0,0)');
+    c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(x - r * 2.7, y - r * 2.7, r * 5.4, r * 5.4);
+    c.strokeStyle = col; c.lineWidth = Math.max(1, r * 0.025);
+    for (var i = 0; i < 14; i++) {   // slow corona rays
+      var a = i / 14 * PI * 2 + T * 0.004, l = r * (1.25 + 0.55 * hashN(i * 3.7 + 1));
+      c.globalAlpha = Math.min(1, u) * (0.25 + 0.3 * hashN(i * 9.1 + ((T >> 3) % 5)));
+      c.beginPath(); c.moveTo(x + cos(a) * r * 1.04, y + sin(a) * r * 1.04); c.lineTo(x + cos(a) * l, y + sin(a) * l); c.stroke();
+    }
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = Math.min(1, u);
+    c.fillStyle = '#000'; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill();
+    c.strokeStyle = 'rgba(255,243,224,0.85)'; c.lineWidth = Math.max(1, r * 0.02); c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.stroke();
+    c.restore();
+  }
+  // shockwave ring + screen crack lines from the main blow (seeded by the beat frame: same on every machine)
+  function shockAndCracks(c, x, y, k, I, col) {
+    var age = I.age, seed = I.h.T * 13.7 + 1;
+    if (age < 36) {
+      var u = age / 36, e = 1 - Math.pow(1 - u, 3), rr = k * (18 + (I.main ? 460 : 160) * e);
+      c.save(); c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = 'rgba(255,243,224,' + (1 - u) * (I.main ? 0.95 : 0.5) + ')'; c.lineWidth = k * ((I.main ? 16 : 6) * (1 - u) + 1);
+      c.beginPath(); c.ellipse(x, y, rr, rr * 0.82, 0, 0, PI * 2); c.stroke();
+      if (I.main && age > 3) { var r2 = k * (14 + 300 * (1 - Math.pow(1 - Math.max(0, (age - 3) / 33), 3))); c.strokeStyle = col; c.globalAlpha = (1 - u) * 0.8; c.lineWidth = k * 5 * (1 - u) + 1; c.beginPath(); c.ellipse(x, y, r2, r2 * 0.82, 0, 0, PI * 2); c.stroke(); }
+      c.restore();
+    }
+    if (!I.main || age >= 64) return;
+    var grow = Math.min(1, (age + 1) / 3), fade = age < 40 ? 1 : 1 - (age - 40) / 24, L = Math.max(W, H) * 0.75;
+    c.save(); c.lineJoin = 'miter'; c.lineCap = 'butt';
+    for (var pass = 0; pass < 2; pass++) {
+      c.strokeStyle = pass ? 'rgba(255,248,236,' + 0.9 * fade + ')' : 'rgba(0,0,0,' + 0.7 * fade + ')'; c.lineWidth = pass ? 1.3 : 3.4;
+      c.beginPath();
+      for (var i = 0; i < 9; i++) {
+        var a = i / 9 * PI * 2 + (hashN(seed + i) - 0.5) * 0.5, px = x, py = y, segs = 6;
+        c.moveTo(px, py);
+        for (var j = 1; j <= segs; j++) {
+          var d = L * grow * j / segs * (0.55 + 0.45 * hashN(seed + i * 7 + 3)), aj = a + (hashN(seed + i * 31 + j) - 0.5) * 0.55;
+          var nx = x + cos(aj) * d, ny = y + sin(aj) * d;
+          c.lineTo(nx, ny);
+          if (j === 2 && hashN(seed + i * 5) > 0.4) { var ab = aj + (hashN(seed + i * 11) > 0.5 ? 0.7 : -0.7); c.lineTo(nx + cos(ab) * L * 0.12 * grow, ny + sin(ab) * L * 0.12 * grow); c.moveTo(nx, ny); }
+          px = nx; py = ny;
+        }
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
   // the stamp and setup card use the display font: make sure the canvas has it even if no DOM text used that weight yet
   // (the stylesheet loads async, so keep asking until the face is ready)
   var fontOk = false, fontAsk = -9;
@@ -781,11 +860,22 @@
     if (T < 0) return;
     var u = sm(T / 8), big = Math.round(Math.min(W * 0.16, H * 0.2)), cx = W / 2, cy = H * 0.42;
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle';
-    // slam: comes down from 2.2x, overshoots a touch, settles
-    var scl = T < 8 ? 2.2 - 1.25 * u : 1 + Math.max(0, 0.05 - (T - 8) * 0.01);
-    c.save(); c.translate(cx, cy); c.scale(scl, scl);
     c.font = '800 ' + big + 'px "Barlow Condensed", sans-serif';
     var tw = c.measureText(title).width;
+    if (tw > W * 0.88) { big = Math.floor(big * W * 0.88 / tw); c.font = '800 ' + big + 'px "Barlow Condensed", sans-serif'; tw = c.measureText(title).width; }
+    // the name card is cut in by a slash: a bright diagonal sweeps across and the title exists only behind it
+    var sx = -W * 0.25 + W * 1.5 * sm(T / 7), sk = H * 0.35;
+    if (T < 12) {
+      c.save(); c.globalAlpha = T < 7 ? 1 : 1 - (T - 7) / 5; c.globalCompositeOperation = 'lighter';
+      c.fillStyle = '#fff3e0'; c.beginPath(); c.moveTo(sx - 3 + sk, cy - big); c.lineTo(sx + 5 + sk, cy - big); c.lineTo(sx + 5 - sk, cy + big); c.lineTo(sx - 3 - sk, cy + big); c.fill();
+      c.fillStyle = col; c.globalAlpha *= 0.5; c.fillRect(-10, cy - 2, Math.max(0, sx + 10), 4);
+      c.restore();
+    }
+    // settles from a slight overscale after the cut
+    var scl = T < 8 ? 1.12 - 0.12 * u : 1 + Math.max(0, 0.04 - (T - 8) * 0.01);
+    c.save();
+    if (T < 7) { c.beginPath(); c.moveTo(-10, cy - big * 1.2); c.lineTo(sx + sk * 1.2, cy - big * 1.2); c.lineTo(sx - sk * 1.2, cy + big * 1.2); c.lineTo(-10, cy + big * 1.2); c.closePath(); c.clip(); }
+    c.translate(cx, cy); c.scale(scl, scl);
     c.fillStyle = 'rgba(0,0,0,0.6)'; c.fillText(title, 4, 6);
     var sw = (T * 0.035) % 1.6 - 0.3;   // colour sweep across the letters
     var g = c.createLinearGradient(-tw / 2, 0, tw / 2, 0);
@@ -793,8 +883,8 @@
     c.globalAlpha = Math.min(1, T / 4); c.fillStyle = g; c.fillText(title, 0, 0);
     c.lineWidth = 2; c.strokeStyle = col; c.globalAlpha *= 0.7; c.strokeText(title, 0, 0);
     c.restore();
-    if (T > 18 && sub1) { c.globalAlpha = sm((T - 18) / 12); c.fillStyle = col; c.font = '700 ' + Math.round(big * 0.32) + 'px "Barlow Condensed", sans-serif'; c.fillText(sub1, cx, cy + big * 0.62); }
-    if (T > 34 && sub2) { c.globalAlpha = sm((T - 34) / 12); c.fillStyle = '#fff3e0'; c.font = '600 ' + Math.round(big * 0.2) + 'px "Barlow", sans-serif'; c.fillText(sub2, cx, cy + big * 0.98); }
+    if (T > 18 && sub1) { c.globalAlpha = sm((T - 18) / 12); c.fillStyle = col; c.font = '700 ' + Math.round(Math.max(big * 0.32, Math.min(W, H) * 0.045)) + 'px "Barlow Condensed", sans-serif'; c.fillText(sub1, cx, cy + big * 0.62 + Math.min(W, H) * 0.01); }
+    if (T > 34 && sub2) { var su = sm((T - 34) / 10); c.globalAlpha = su; c.fillStyle = '#fff3e0'; c.font = '600 ' + Math.round(Math.max(big * 0.2, Math.min(W, H) * 0.03)) + 'px "Barlow", sans-serif'; c.fillText(sub2, cx + (1 - su) * W * 0.35, cy + Math.max(big * 0.98, big * 0.62 + Math.min(W, H) * 0.06)); }
     c.restore();
   }
   function letterbox(c, u) { var bar = H * 0.11 * u; c.fillStyle = '#000'; c.fillRect(-20, -20, W + 40, bar + 20); c.fillRect(-20, H - bar, W + 40, bar + 20); }
@@ -813,9 +903,10 @@
         var a = sm((T - 6) / 10), cy = H * 0.2, fs = Math.round(Math.min(W * 0.085, H * 0.11));
         c.save(); c.globalAlpha = a; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.font = '800 ' + fs + 'px "Barlow Condensed", sans-serif';
-        var pulse = 1 + 0.03 * sin(T * 0.25); c.translate(W / 2, cy); c.scale(pulse, pulse);
-        c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillText('ECLIPSE THEM', 3, 4);
-        c.fillStyle = '#fff3e0'; c.fillText('ECLIPSE THEM', 0, 0);
+        var ptw = c.measureText('FINISHER COMBO!').width, pf = ptw > W * 0.9 ? W * 0.9 / ptw : 1;
+        var pulse = (1 + 0.03 * sin(T * 0.25)) * pf; c.translate(W / 2, cy); c.scale(pulse, pulse);
+        c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillText('FINISHER COMBO!', 3, 4);
+        c.fillStyle = '#fff3e0'; c.fillText('FINISHER COMBO!', 0, 0);
         c.restore();
         // countdown bar
         var left = Math.max(0, 1 - T / SIM.ECL_WINDOW), bw = Math.min(W * 0.4, 420), bh = Math.max(5, H * 0.012);
@@ -828,8 +919,15 @@
     }
     if (ecl === 2 || ecl === 4) {
       var fl = SIM.eclLen ? SIM.eclLen(s) : 120, TT = ecl === 4 ? fl + SIM.ECL_STAMP : T;
-      letterbox(c, sm(TT / 10));
-      if (TT >= fl + 8) stamp(c, TT - fl - 8, 'ECLIPSE', ((Dw && Dw.finisher && Dw.finisher.name) || '').toUpperCase(), wn + ' WINS', col);
+      var I = ecl === 2 ? eclImpact(s, T) : null;
+      if (I) {
+        shockAndCracks(c, toX(l.x / FX), toY(100), k, I, col);
+        if (I.main && I.age < 2) { c.save(); c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(-20, -20, W + 40, H + 40); c.restore(); }   // inverted silhouette frame
+        else if (I.main && I.age < 6) { c.fillStyle = 'rgba(255,248,236,' + (0.65 * (6 - I.age) / 4) + ')'; c.fillRect(-20, -20, W + 40, H + 40); }
+        else if (!I.main && I.age < 2) { c.fillStyle = 'rgba(255,248,236,' + (I.age ? 0.12 : 0.3) + ')'; c.fillRect(-20, -20, W + 40, H + 40); }
+      }
+      letterbox(c, TT < 4 ? 1.18 * sm(TT / 4) : 1 + 0.18 * Math.max(0, 1 - (TT - 4) / 4));   // slams in, overshoots, settles
+      if (TT >= fl + 8) stamp(c, TT - fl - 8, 'FINISHER COMBO', ((Dw && Dw.finisher && Dw.finisher.name) || '').toUpperCase(), wn + ' WINS', col);
       return;
     }
     if (ecl === 5 || ecl === 6) {
@@ -895,6 +993,8 @@
       var wF = s.p[s.winner], lF = s.p[1 - s.winner], Dc = R.defOf(wF), fl0 = SIM.eclLen ? SIM.eclLen(s) : 120;
       var ck = camAt(Dc && Dc.finisher && Dc.finisher.cam, E === 4 ? fl0 + SIM.ECL_STAMP : ET);
       var wx0 = wF.x / FX, lx0 = lF.x / FX, cm = (wx0 + lx0) / 2;
+      var I0 = E === 2 ? eclImpact(s, ET) : null, dec = I0 ? Math.exp(-I0.age / 7) : 0;
+      if (I0) { ck.zoom *= 1 + (I0.main ? 0.14 : 0.06) * dec; ck.shake = (ck.shake || 0) + (I0.main ? 18 : 7) * dec; ck.tilt = (ck.tilt || 0) + (I0.main ? 0.06 : 0.025) * dec * (I0.h.n % 2 ? -1 : 1); }   // zoom punch, shake, dutch tilt
       k = kFit * ck.zoom; cxw = cm + (lx0 - cm) * ck.pan;
       cam = { x: cxw, k: k, fy: Math.max(fy, H * (portrait ? 0.44 : 0.5) + 88 * k), crowd: 0 };   // keep the fighters' middle (about 88px up) near screen centre
       shx = ck.shake ? (hashN(ET * 3.1) - 0.5) * ck.shake * 2 : 0; shy = ck.shake ? (hashN(ET * 7.7) - 0.5) * ck.shake * 2 : 0;
@@ -905,14 +1005,17 @@
     ctx.translate(shx, shy);
     if (tilt) { ctx.translate(W / 2, H / 2); ctx.rotate(tilt); ctx.translate(-W / 2, -H / 2); }
     var AR = MMA.arenas, arOk = false;
-    if (cine && ET < 2 && E === 2) { ctx.fillStyle = '#000'; ctx.fillRect(-40, -40, W + 80, H + 80); ctx.restore(); R.cam = cam; return; }   // hard cut to black
+    if (cine && ET < 4 && E === 2) { ctx.fillStyle = '#000'; ctx.fillRect(-40, -40, W + 80, H + 80); ctx.restore(); R.cam = cam; return; }   // hard cut to black
     if (cine) {   // the world drops away: near-black backdrop, the winner's colour as a low rim of light, light flicker
       var acc = accent(R.defOf(s.p[s.winner]), R.colors[s.winner] && R.colors[s.winner].rim), flick = 0.75 + 0.25 * (hashN((ET >> 2) * 5.3) > 0.82 ? 0.2 : 1);
       ctx.fillStyle = '#060509'; ctx.fillRect(-40, -40, W + 80, H + 80);
       var bg = ctx.createRadialGradient(W / 2 + (s.p[s.winner].x / FX - cam.x) * k, cam.fy, 0, W / 2 + (s.p[s.winner].x / FX - cam.x) * k, cam.fy, Math.max(W, H) * 0.7);
       bg.addColorStop(0, acc); bg.addColorStop(0.45, 'rgba(0,0,0,0)');
-      ctx.globalAlpha = 0.35 * flick; ctx.fillStyle = bg; ctx.fillRect(-40, -40, W + 80, H + 80); ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(-40, cam.fy, W + 80, 2);
+      var rimU = E === 4 ? 1 : sm((ET - 4) / 26);   // only the rim lights come back out of the black
+      ctx.globalAlpha = 0.35 * flick * rimU; ctx.fillStyle = bg; ctx.fillRect(-40, -40, W + 80, H + 80); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,255,255,' + 0.05 * rimU + ')'; ctx.fillRect(-40, cam.fy, W + 80, 2);
+      var TTs = E === 4 ? fl0 + SIM.ECL_STAMP : ET, sunU = sm((TTs - fl0 + 6) / 22);
+      if (sunU > 0) { var lsx = W / 2 + (lF.x / FX - cam.x) * k, rise = 40 + 120 * sm((TTs - fl0 + 6) / 30); blackSun(ctx, lsx, cam.fy - rise * k, Math.min(W, H) * 0.16, acc, sunU, TTs); }
       arOk = true;
     } else if (AR && AR.length) { try { AR[((s.arena | 0) % AR.length + AR.length) % AR.length].draw(ctx, cam, rt, W, H, { flash: flashAmt, ko: ko ? 1 : 0, shake: shake }); arOk = true; } catch (err) { if (!R._arErr) { R._arErr = 1; console.warn('arena draw failed', err); } } }
     if (!arOk) drawArena(ctx, cam, rt, (s.arena | 0) % 3);

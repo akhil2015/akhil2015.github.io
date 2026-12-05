@@ -148,7 +148,7 @@
       { name: 'Whirlwind Guard', input: 'D,B+P', move: 'WHIRLWIND', meter: 0, tip: 'Spinning staff parries strikes and swallows projectiles, then answers with a spinning crack. Loses to throws.' }
     ],
     super: { name: 'Kaldera Avalanche', move: 'AVALANCHE', meter: 1000, tip: 'Grab + Kick with a full meter: advancing whirl of four staff strikes that pops them up.' },
-    finisher: { name: 'Last Light on the Pass', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO, while they are dazed.' },
+    finisher: { name: 'Last Light on the Pass', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO, while they are dazed.' },
 
     moves: {
       // ---------------- normals ----------------

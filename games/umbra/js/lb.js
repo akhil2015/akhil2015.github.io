@@ -41,6 +41,23 @@
       return timeout(fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
         .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? j : null; }).catch(function () { return null; }), 12000);
     },
+    /* this player's real position on the board: { rank, score, total } or null (not on the board / offline) */
+    rank: function (mode) {
+      if (!this.ready || !SB) return Promise.resolve(null);
+      var base = SB + '/rest/v1/scores?game=eq.' + encodeURIComponent(GAME) + '&mode=eq.' + encodeURIComponent(mode);
+      var cnt = function (q) {
+        return fetch(base + '&select=player_id' + q, { headers: Object.assign({ Prefer: 'count=exact', Range: '0-0' }, sbH) })
+          .then(function (r) { var m = /\/(\d+)/.exec(r.headers.get('content-range') || ''); return r.ok && m ? +m[1] : null; });
+      };
+      return timeout(fetch(base + '&select=best,updated&player_id=eq.' + encodeURIComponent(pid), { headers: sbH })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+          var me = rows && rows[0]; if (!me || !(me.best > 0)) return null;
+          var ahead = '&or=' + encodeURIComponent('(best.gt.' + me.best + ',and(best.eq.' + me.best + ',updated.lt."' + me.updated + '"))');
+          return Promise.all([cnt(ahead), cnt('&best=gt.0')]).then(function (c) {
+            return c[0] == null ? null : { rank: c[0] + 1, score: +me.best, total: c[1] || 0 };
+          });
+        }).catch(function () { return null; }), 12000);
+    },
     top: function (mode, limit) {
       if (!this.ready) return Promise.resolve(null);
       var key = mode + ':' + (limit || 50);

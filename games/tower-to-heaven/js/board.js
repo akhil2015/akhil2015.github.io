@@ -3,7 +3,7 @@
    or the Claude artifact database (scores/<viewer id>: { name, classic, zen, gale, t }). */
 (function (S) {
   'use strict';
-  var B = S.board = { state: 'connecting' }; // connecting | online | offline | readonly
+  var B = S.board = { state: 'connecting', SHOW: 10 }; // connecting | online | offline | readonly
   var db = null, uid = null, mine = null, cache = {}, writing = Promise.resolve();
 
   function withTimeout(p, ms) {
@@ -66,16 +66,17 @@
   /* top 50 for a mode; cb(rows|null, myRank) */
   B.top = function (mode, cb) {
     if (sheet) {
-      window.LB.top(mode, 50).then(function (rows) {
+      Promise.all([window.LB.top(mode, B.SHOW), window.LB.rank(mode)]).then(function (res) {
+        var rows = res[0], me = res[1];
         if (!rows) { cb(null); return; }
         var out = rows.map(function (r) { return { id: r.id, name: r.name, floors: r.score }; });
         var rk = 0; rows.forEach(function (r, i) { if (r.me && !rk) rk = i + 1; });
-        cb(out, rk);
+        cb(out, rk || (me && me.rank) || 0, me ? { rank: rk || me.rank, floors: me.score, total: me.total } : null);
       });
       return;
     }
     if (B.state !== 'online' && B.state !== 'readonly') { cb(null); return; }
-    if (cache[mode] && Date.now() - cache[mode].at < 15000) { cb(cache[mode].rows, rank(cache[mode].rows)); return; }
+    if (cache[mode] && Date.now() - cache[mode].at < 15000) { var c = cache[mode].rows, k = rank(c); cb(c.slice(0, B.SHOW), k, k ? { rank: k, floors: c[k - 1].floors, total: 0 } : null); return; }
     withTimeout(db.collection('scores').orderBy(mode, 'desc').limit(50).get(), 10000).then(function (snap) {
       if (!snap) { cb(null); return; }
       var rows = [];
@@ -84,7 +85,7 @@
         if (f > 0) rows.push({ id: d.id, name: clean(v.name) || 'Builder', floors: f });
       });
       cache[mode] = { rows: rows, at: Date.now() };
-      cb(rows, rank(rows));
+      var rk = rank(rows); cb(rows.slice(0, B.SHOW), rk, rk ? { rank: rk, floors: rows[rk - 1].floors, total: 0 } : null);
     }).catch(function () { cb(null); });
   };
   function rank(rows) { for (var i = 0; i < rows.length; i++) if (rows[i].id === uid) return i + 1; return 0; }

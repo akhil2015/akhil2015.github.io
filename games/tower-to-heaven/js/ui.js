@@ -300,7 +300,7 @@
     }
     note.textContent = st === 'readonly' ? 'You can view the board, but this link does not let you post scores.' : 'Loading the top builders...';
     skeleton(list);
-    S.board.top(mode, function (rows, myRank) {
+    S.board.top(mode, function (rows, myRank, mine) {
       if (req !== rkReq) return;
       list.innerHTML = '';
       if (!rows) {
@@ -308,12 +308,18 @@
         list.appendChild(rkEmpty('Can\'t reach the board', 'Check your connection and try again.', 'Retry', function () { renderRanks(); }));
         return;
       }
-      note.textContent = rows.length ? (myRank ? 'You are #' + myRank + ' of ' + rows.length + ' in ' + S.MODES[mode].name + '.' : 'Top builders in ' + S.MODES[mode].name + '.') :
+      var total = mine && mine.total || 0;
+      note.textContent = rows.length ? (myRank ? 'You are #' + myRank + (total ? ' of ' + total : '') + ' in ' + S.MODES[mode].name + '.' : 'Top ' + rows.length + ' builders in ' + S.MODES[mode].name + '.') :
         'No towers yet. Play a run and claim the top spot.';
       var me = S.board.me();
       if (!rows.length) list.appendChild(rkEmpty('No towers yet', 'Be the first name on the ' + S.MODES[mode].name + ' board.', 'Play ' + S.MODES[mode].name, function () { S.game.start(mode); }));
       rows.forEach(function (r, i) { list.appendChild(rkRow(i + 1, r.name, r.floors, r.id === me)); });
-      if (!myRank && myBest > 0 && rows.length) list.appendChild(rkRow('–', you, myBest, true));
+      var inTop = rows.some(function (r) { return r.id === me; });
+      if (!inTop && rows.length && (mine || myBest > 0)) {
+        var gap = document.createElement('li'); gap.className = 'rk-gap'; gap.textContent = '⋯'; list.appendChild(gap);
+        list.appendChild(rkRow(mine ? mine.rank : '–', you, mine ? Math.max(mine.floors, myBest) : myBest, true));
+        var yr = list.lastChild; setTimeout(function () { try { yr.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { } }, 350);
+      }
     });
   }
   function skeleton(list) {

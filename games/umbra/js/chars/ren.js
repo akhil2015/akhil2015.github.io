@@ -505,7 +505,7 @@
       { name: 'Crook Trip', input: 'B,F+G', move: 'CROOK_TRIP', meter: 0, tip: 'Hooks an ankle with the crook from cane range and drops them. Slow to come out.' }
     ],
     super: { name: 'Hundred Petals', move: 'PETALS', meter: 1000, tip: 'Grab + Kick with a full meter: a gliding flurry of five cuts that ends in a resheathing click.' },
-    finisher: { name: 'The Moment After', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO, while they are dazed. One draw nobody sees.' },
+    finisher: { name: 'The Moment After', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO, while they are dazed. One draw nobody sees.' },
     gnp: 'GNP_CANE',
     clinch: { P: 'CLINCH_CROOK', K: 'CLINCH_BAR' },
     moves: MOVES

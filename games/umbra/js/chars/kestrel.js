@@ -6,7 +6,7 @@
   if (!MMA.chars) return;   // engine not loaded
 
   var THROW = 'kestrel.BLADE_THROW', FIN = 'kestrel.FIN';
-  var GRIP = Math.PI + 0.6;     // rear hand, reverse grip: blade leaves the pinky side and angles out below the forearm
+  var GRIP = Math.PI + 0.15;    // rear hand, reverse grip: blade leaves the pinky side and lies back along the forearm, edge out
   var GRIP_F = -0.3;            // lead hand, forward grip: blade leaves the thumb side, point up and toward the opponent
 
   var BL = 46;                  // blade length (tip to grip), px
@@ -85,7 +85,7 @@
     stats: { power: 98, speed: 116, reach: 98, stamina: 106, grapple: 86 },
     physics: { mass: 64, height: 96, accel: 8, walk: 48, balance: 940, stance: 26 },
     // light, bladed guard on the balls of the feet: both fists high by the face, blades lying down the forearms
-    stance: { py: 84, sp: 0.12, ch: 0.05, hn: 0.2, tw: 0.24, hw: 0.22, lh: [27, 8], le: -1, rh: [13, 5], re: -1, lp: 0, rp: 0.15 },
+    stance: { py: 84, sp: 0.12, ch: 0.05, hn: 0.2, tw: 0.24, hw: 0.22, lh: [36, -2], le: -1, rh: [14, 6], re: -1, lp: 0, rp: 0.15 },
     gait: { bob: 2.8, sway: 1.5, lean: 0.03 },
     trait: { name: 'Light Feet', desc: 'Walks 8% faster and attacks cost 8% less stamina, but she takes 4% more damage.', mods: { walk: 108, cost: 92, dmgTaken: 104 } },
     passive: {
@@ -159,7 +159,7 @@
       { name: 'Swallow Guard', input: 'D,D+P', move: 'SWALLOW_GUARD', meter: 150, tip: 'Crossed-blade counter stance: catch a strike and spin-cut back. Loses to throws.' }
     ],
     super: { name: 'Neon Rush', move: 'NEON_RUSH', meter: 1000, tip: 'Grab + Kick with a full meter: five-cut running flurry that ends in a rising X.' },
-    finisher: { name: 'Last Delivery', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO: rising X-cut, then she turns her back before they fall.' },
+    finisher: { name: 'Last Delivery', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO: rising X-cut, then she turns her back before they fall.' },
 
     moves: {
       // ---------------- normals ----------------
@@ -178,10 +178,10 @@
         s: 8, a: 3, r: 15, dmg: 66, z: 0, reach: 106, cost: 40, step: 10, hv: 1, kb: 2, chip: 6, wpn: 1, trail: 'W', hands: 'grip', pl: 2,
         keys: [
           [0, null],
-          [4, { px: -4, py: 85, sp: 0.04, ch: -0.04, tw: -0.2, hw: -0.1, rh: [-14, 30], lh: [20, 4], rp: 0.15, hn: 0.2, bA: -10, w1: -1.60, bB: 120, w2: 2.04 }, 'io'],
-          [8, { px: 8, py: 82, sp: 0.34, ch: 0.1, tw: 1.0, hw: 0.85, rh: [58, 16], lh: [10, -14], rp: 0.15, hn: 0.28, bA: -40, w1: -0.89, bB: -8, w2: 1.53 }, 'io'],
-          [11, { px: 9, py: 81, sp: 0.4, ch: 0.12, tw: 1.15, hw: 0.95, rh: [46, -28], lh: [10, -14], rp: 0.15, hn: 0.3, bA: -40, w1: -0.84, bB: -65, w2: 1.01 }, 'l'],
-          [18, { px: 4, py: 84, sp: 0.22, tw: 0.6, rh: [22, -16], lh: [22, 0], rp: 0.15, bA: 20, w1: -0.52, bB: -75, w2: 0.56 }, 'io'],
+          [4, { px: -4, py: 85, sp: 0.04, ch: -0.04, tw: -0.2, hw: -0.1, rh: [-14, 30], lh: [20, 4], rp: 0.15, hn: 0.2, bA: -10, w1: -1.60, bB: 120, w2: 2.49 }, 'io'],
+          [8, { px: 8, py: 82, sp: 0.34, ch: 0.1, tw: 1.0, hw: 0.85, rh: [58, 16], lh: [10, -14], rp: 0.15, hn: 0.28, bA: -40, w1: -0.89, bB: -8, w2: 1.98 }, 'io'],
+          [11, { px: 9, py: 81, sp: 0.4, ch: 0.12, tw: 1.15, hw: 0.95, rh: [46, -28], lh: [10, -14], rp: 0.15, hn: 0.3, bA: -40, w1: -0.84, bB: -65, w2: 1.46 }, 'l'],
+          [18, { px: 4, py: 84, sp: 0.22, tw: 0.6, rh: [22, -16], lh: [22, 0], rp: 0.15, bA: 20, w1: -0.52, bB: -75, w2: 1.01 }, 'io'],
           [26, null, 'io']
         ]
       },
@@ -211,10 +211,10 @@
         s: 9, a: 4, r: 20, dmg: 80, z: 0, reach: 84, cost: 48, step: 6, up: 1, aa: 1, launch: 60, hv: 1, kb: 2, wpn: 1, trail: 'W', hands: 'grip', pl: 2,
         keys: [
           [0, null],
-          [4, { px: -2, py: 74, sp: 0.36, ch: 0.1, tw: 0.1, lh: [26, -30], rh: [16, -34], hn: 0.32, rp: 0.15, bA: -35, w1: -0.48, bB: -40, w2: 1.89 }, 'io'],
-          [9, { px: 13, py: 92, sp: 0.02, ch: -0.06, tw: -0.2, lh: [42, 22], rh: [34, 18], hn: -0.22, lp: 0.15, rp: 0.15, bA: 38, w1: -0.44, bB: 32, w2: 1.90 }, 'io'],
-          [13, { px: 12, py: 92, sp: -0.02, ch: -0.08, tw: -0.22, lh: [32, 44], rh: [26, 40], hn: -0.25, lp: 0.15, rp: 0.15, bA: 80, w1: 0.09, bB: 76, w2: 2.52 }, 'l'],
-          [22, { px: 5, py: 86, sp: 0.1, lh: [28, 16], rh: [16, 12], rp: 0.15, bA: -55, w1: -2.22, bB: -45, w2: -0.05 }, 'io'],
+          [4, { px: -2, py: 74, sp: 0.36, ch: 0.1, tw: 0.1, lh: [26, -30], rh: [16, -34], hn: 0.32, rp: 0.15, bA: -35, w1: -0.48, bB: -40, w2: 2.34 }, 'io'],
+          [9, { px: 13, py: 92, sp: 0.02, ch: -0.06, tw: -0.2, lh: [42, 22], rh: [34, 18], hn: -0.22, lp: 0.15, rp: 0.15, bA: 38, w1: -0.44, bB: 32, w2: 2.35 }, 'io'],
+          [13, { px: 12, py: 92, sp: -0.02, ch: -0.08, tw: -0.22, lh: [32, 44], rh: [26, 40], hn: -0.25, lp: 0.15, rp: 0.15, bA: 80, w1: 0.09, bB: 76, w2: 2.97 }, 'l'],
+          [22, { px: 5, py: 86, sp: 0.1, lh: [28, 16], rh: [16, 12], rp: 0.15, bA: -55, w1: -2.22, bB: -45, w2: 0.40 }, 'io'],
           [33, null, 'io']
         ]
       },
@@ -312,9 +312,9 @@
           [8, { px: 0, py: 94, sp: 0.3, rot: -0.5, lw: 1, rw: 1, lf: [16, 36], rf: [-8, 32], lt: 0.7, rt: 0.7, lh: [30, 20], rh: [20, 18], hn: 0.2 }, 'io'],
           [13, { px: 0, py: 108, sp: 0.5, ch: 0.2, rot: -2.8, lw: 1, rw: 1, lf: [24, 62], rf: [12, 58], lh: [24, -10], rh: [16, -14], hn: 0.5 }, 'l'],
           [14, { px: 0, py: 108, sp: 0.5, ch: 0.2, rot: -3.3, lw: 1, rw: 1, lf: [24, 62], rf: [12, 58], lh: [24, -10], rh: [16, -14], hn: 0.5 }, 'l'],
-          [18, { px: 0, py: 100, sp: 0.25, rot: -5.3, lw: 1, rw: 1, lf: [24, 48], rf: [-6, 42], lh: [28, 30], rh: [20, 28], hn: 0.3, bA: -60, w1: -3.33, bB: -65, w2: -1.34 }, 'l'],
-          [21, { px: 4, py: 94, sp: 0.45, ch: 0.12, rot: 0, spin: -1, lw: 1, rw: 1, lf: [26, 40], rf: [-14, 30], lh: [40, -16], rh: [32, -20], hn: 0.4, bA: -75, w1: -1.52, bB: -80, w2: 0.71 }, 'io'],
-          [25, { px: 4, py: 92, sp: 0.48, ch: 0.12, lw: 1, rw: 1, lf: [26, 34], rf: [-16, 26], lh: [40, -24], rh: [32, -26], hn: 0.4, bA: -85, w1: -1.47, bB: -88, w2: 0.75 }, 'l'],
+          [18, { px: 0, py: 100, sp: 0.25, rot: -5.3, lw: 1, rw: 1, lf: [24, 48], rf: [-6, 42], lh: [28, 30], rh: [20, 28], hn: 0.3, bA: -60, w1: -3.33, bB: -65, w2: -0.89 }, 'l'],
+          [21, { px: 4, py: 94, sp: 0.45, ch: 0.12, rot: 0, spin: -1, lw: 1, rw: 1, lf: [26, 40], rf: [-14, 30], lh: [40, -16], rh: [32, -20], hn: 0.4, bA: -75, w1: -1.52, bB: -80, w2: 1.16 }, 'io'],
+          [25, { px: 4, py: 92, sp: 0.48, ch: 0.12, lw: 1, rw: 1, lf: [26, 34], rf: [-16, 26], lh: [40, -24], rh: [32, -26], hn: 0.4, bA: -85, w1: -1.47, bB: -88, w2: 1.20 }, 'l'],
           [32, { px: 0, py: 72, sp: 0.5, lw: 1, rw: 1, lf: [28, 7], rf: [-26, 7], lh: [36, -30], rh: [24, -34], hn: 0.35 }, 'io'],
           [39, { px: 0, py: 80, sp: 0.3, lw: 1, rw: 1, lf: [25, 7], rf: [-27, 7], lh: [26, 2], rh: [14, 0] }, 'io']
         ]
@@ -328,7 +328,7 @@
           [6, { px: 4, py: 77, sp: 0.5, ch: 0.1, tw: 0.0, hw: 0.0, lh: [30, 4], rh: [24, 2], hn: 0.38, lp: 0.15, rp: 0.15, w3: 1, w2: -1.2 }, 'l'],   // spins the double blade on the run
           [9, { px: 8, py: 76, sp: 0.56, ch: 0.1, tw: -0.4, hw: -0.3, lh: [46, -2], rh: [40, -4], lp: 0.15, rp: 0.15, hn: 0.4, w3: 1, w2: -4.0 }, 'l'],
           [12, { px: 10, py: 74, sp: 0.6, ch: 0.1, tw: -0.6, hw: -0.4, lh: [42, -10], rh: [36, -12], lp: 0.15, rp: 0.15, hn: 0.4, w3: 1, w2: -6.6 }, 'l'],
-          [15, { px: -2, py: 70, sp: 0.42, tw: -0.8, hw: -0.4, lh: [44, -14], rh: [-20, -6], rp: 0.15, hn: 0.3, bB: -60, w2: 2.36, bA: -30, w1: -1.08 }, 'io'],
+          [15, { px: -2, py: 70, sp: 0.42, tw: -0.8, hw: -0.4, lh: [44, -14], rh: [-20, -6], rp: 0.15, hn: 0.3, bB: -60, w2: 2.81, bA: -30, w1: -1.08 }, 'io'],
           [24, { px: 0, py: 80, sp: 0.25, tw: -0.2, lh: [30, 4], rp: 0.15, bA: -65, w1: -2.26 }, 'io'],
           [32, null, 'io']
         ]
@@ -337,8 +337,8 @@
         type: 'stance', len: 34, cost: 20, counter: { w: [3, 24], riposte: 'SWALLOW_CUT' }, hands: 'grip',
         keys: [
           [0, null],
-          [4, { px: -6, py: 80, sp: 0.0, ch: -0.04, tw: 0.05, hw: 0.1, lh: [28, 10], rh: [14, 12], hn: 0.3, lp: 0.15, rp: 0.1, bA: 125, w1: 0.93, bB: 58, w2: 1.72 }, 'o'],
-          [24, { px: -7, py: 79, sp: 0.02, ch: -0.04, tw: 0.05, hw: 0.1, lh: [27, 11], rh: [13, 13], hn: 0.32, lp: 0.15, rp: 0.1, bA: 127, w1: 0.91, bB: 60, w2: 1.71 }, 'l'],
+          [4, { px: -6, py: 80, sp: 0.0, ch: -0.04, tw: 0.05, hw: 0.1, lh: [28, 10], rh: [14, 12], hn: 0.3, lp: 0.15, rp: 0.1, bA: 125, w1: 0.93, bB: 58, w2: 2.17 }, 'o'],
+          [24, { px: -7, py: 79, sp: 0.02, ch: -0.04, tw: 0.05, hw: 0.1, lh: [27, 11], rh: [13, 13], hn: 0.32, lp: 0.15, rp: 0.1, bA: 127, w1: 0.91, bB: 60, w2: 2.16 }, 'l'],
           [34, null, 'io']
         ]
       },
@@ -346,10 +346,10 @@
         s: 4, a: 3, r: 16, dmg: 100, z: 0, reach: 100, cost: 0, hv: 2, kb: 3, wpn: 1, trail: 'W', hands: 'grip',
         keys: [
           [0, null],
-          [2, { px: -3, py: 80, sp: 0.1, tw: 0.8, hw: 0.6, lh: [-2, 14], rh: [-8, 8], hn: 0.3, bA: 150, w1: 0.55, bB: 140, w2: 1.64 }, 'io'],
-          [5, { px: 10, py: 78, sp: 0.42, ch: 0.1, tw: -0.8, hw: -0.6, lh: [56, 12], rh: [34, -12], lp: 0.15, rp: 0.15, hn: 0.32, bA: -2, w1: -0.78, bB: -20, w2: 1.94 }, 'io'],
-          [7, { px: 11, py: 78, sp: 0.44, ch: 0.1, tw: -0.95, hw: -0.7, lh: [48, -8], rh: [36, -18], lp: 0.15, rp: 0.15, hn: 0.32, bA: -50, w1: -1.58, bB: -55, w2: 1.63 }, 'l'],
-          [15, { px: 4, py: 84, sp: 0.2, tw: -0.2, lh: [34, 8], rh: [16, 4], rp: 0.15, bA: -65, w1: -2.25, bB: -50, w2: 0.33 }, 'io'],
+          [2, { px: -3, py: 80, sp: 0.1, tw: 0.8, hw: 0.6, lh: [-2, 14], rh: [-8, 8], hn: 0.3, bA: 150, w1: 0.55, bB: 140, w2: 2.09 }, 'io'],
+          [5, { px: 10, py: 78, sp: 0.42, ch: 0.1, tw: -0.8, hw: -0.6, lh: [56, 12], rh: [34, -12], lp: 0.15, rp: 0.15, hn: 0.32, bA: -2, w1: -0.78, bB: -20, w2: 2.39 }, 'io'],
+          [7, { px: 11, py: 78, sp: 0.44, ch: 0.1, tw: -0.95, hw: -0.7, lh: [48, -8], rh: [36, -18], lp: 0.15, rp: 0.15, hn: 0.32, bA: -50, w1: -1.58, bB: -55, w2: 2.08 }, 'l'],
+          [15, { px: 4, py: 84, sp: 0.2, tw: -0.2, lh: [34, 8], rh: [16, 4], rp: 0.15, bA: -65, w1: -2.25, bB: -50, w2: 0.78 }, 'io'],
           [23, null, 'io']
         ]
       },
@@ -362,19 +362,19 @@
           [0, null],
           [6, { px: -6, py: 76, sp: 0.42, ch: 0.1, tw: 0.5, lh: [-2, 14], rh: [0, 4], hn: 0.36, rp: 0.15, bA: 150, w1: 0.44 }, 'io'],
           [10, { px: 8, py: 78, sp: 0.5, tw: -0.7, hw: -0.4, lh: [54, 10], rh: [0, -4], lp: 0.15, rp: 0.15, hn: 0.35, bA: -4, w1: -0.82 }, 'io'],
-          [13, { px: 6, py: 80, sp: 0.45, tw: 0.1, lh: [22, 4], rh: [-10, 24], hn: 0.3, bA: -60, w1: -2.21, bB: 120, w2: 1.96 }, 'l'],
-          [15, { px: 8, py: 78, sp: 0.5, tw: 1.0, hw: 0.8, rh: [56, 12], lh: [6, 6], rp: 0.15, hn: 0.35, bA: -70, w1: -2.36, bB: -6, w2: 1.54 }, 'io'],
-          [18, { px: 6, py: 80, sp: 0.4, tw: 0.3, lh: [-2, 18], rh: [16, -12], hn: 0.3, bA: 150, w1: 0.33, bB: -70, w2: 0.55 }, 'io'],
+          [13, { px: 6, py: 80, sp: 0.45, tw: 0.1, lh: [22, 4], rh: [-10, 24], hn: 0.3, bA: -60, w1: -2.21, bB: 120, w2: 2.41 }, 'l'],
+          [15, { px: 8, py: 78, sp: 0.5, tw: 1.0, hw: 0.8, rh: [56, 12], lh: [6, 6], rp: 0.15, hn: 0.35, bA: -70, w1: -2.36, bB: -6, w2: 1.99 }, 'io'],
+          [18, { px: 6, py: 80, sp: 0.4, tw: 0.3, lh: [-2, 18], rh: [16, -12], hn: 0.3, bA: 150, w1: 0.33, bB: -70, w2: 1.00 }, 'io'],
           [20, { px: 8, py: 76, sp: 0.55, tw: -0.8, hw: -0.5, lh: [52, -16], rh: [-6, 0], lp: 0.15, rp: 0.15, hn: 0.38, bA: -25, w1: -0.83 }, 'io'],
-          [23, { px: 6, py: 80, sp: 0.4, tw: 0.2, lh: [20, 6], rh: [-10, 28], hn: 0.3, bA: -65, w1: -2.38, bB: 130, w2: 2.17 }, 'io'],
-          [25, { px: 8, py: 78, sp: 0.5, tw: 1.1, hw: 0.9, rh: [54, 24], lh: [4, 4], rp: 0.15, hn: 0.3, bB: 12, w2: 1.77 }, 'io'],
+          [23, { px: 6, py: 80, sp: 0.4, tw: 0.2, lh: [20, 6], rh: [-10, 28], hn: 0.3, bA: -65, w1: -2.38, bB: 130, w2: 2.62 }, 'io'],
+          [25, { px: 8, py: 78, sp: 0.5, tw: 1.1, hw: 0.9, rh: [54, 24], lh: [4, 4], rp: 0.15, hn: 0.3, bB: 12, w2: 2.22 }, 'io'],
           [28, { px: -2, py: 76, sp: 0.4, tw: 0.0, lh: [22, 8], rh: [18, 6], hn: 0.32, rp: 0.15, w3: 1, w2: 0.4 }, 'io'],   // snaps the tanto together at the pommels
           [30, { px: 3, py: 84, sp: 0.15, ch: 0, lh: [28, 16], rh: [22, 12], lp: 0.15, rp: 0.15, hn: 0.1, w3: 1, w2: 2.0 }, 'io'],
           [31, { px: 6, py: 92, sp: -0.12, ch: -0.06, lw: 1, lf: [34, 18], lh: [34, 30], rh: [28, 26], lp: 0.6, rp: 0.15, hn: -0.2, w3: 1, w2: 3.8 }, 'l'],   // twirling double blade
           [35, { px: 6, py: 92, sp: -0.14, ch: -0.08, lw: 1, lf: [28, 7], lh: [30, 40], rh: [26, 34], lp: 0.3, rp: 0.15, hn: -0.25, w3: 1, w2: 6.9 }, 'o'],
           [40, { px: 5, py: 89, sp: -0.02, lw: 1, lf: [28, 7], lh: [28, 30], rh: [26, 22], rp: 0.15, hn: 0.0, w3: 1, w2: 7.85 }, 'io'],
-          [41, { px: 5, py: 88, sp: 0.02, lw: 1, lf: [28, 7], lh: [32, 24], rh: [20, 18], rp: 0.15, hn: 0.05, bA: 70, w1: 0.00, bB: -70, w2: -0.46 }, 'io'],   // splits them back
-          [47, { px: 4, py: 86, sp: 0.1, lw: 1, lf: [28, 7], lh: [28, 14], rh: [16, 10], rp: 0.15, bA: -60, w1: -2.28, bB: -45, w2: -0.01 }, 'io'],
+          [41, { px: 5, py: 88, sp: 0.02, lw: 1, lf: [28, 7], lh: [32, 24], rh: [20, 18], rp: 0.15, hn: 0.05, bA: 70, w1: 0.00, bB: -70, w2: -0.01 }, 'io'],   // splits them back
+          [47, { px: 4, py: 86, sp: 0.1, lw: 1, lf: [28, 7], lh: [28, 14], rh: [16, 10], rp: 0.15, bA: -60, w1: -2.28, bB: -45, w2: 0.44 }, 'io'],
           [57, null, 'io']
         ]
       },
@@ -396,9 +396,9 @@
         base: { px: 6, py: 84, sp: 0.3, ch: 0.1, tw: 0.5, hw: 0.3, hn: 0.3, lh: [41, -3], rh: [38, -5], rp: 0.4 },
         keys: [
           [0, null],
-          [3, { tw: -0.1, hw: 0.1, rh: [-8, 38], ru: 0.9, sp: 0.18, hn: 0.15, bB: -40, w2: -0.40 }, 'io'],
-          [7, { tw: 1.1, hw: 0.7, rh: [40, 2], sp: 0.45, px: 10, rp: 0.15, hn: 0.4, bB: -75, w2: -0.03 }, 'io'],
-          [9, { tw: 1.15, hw: 0.7, rh: [42, -4], sp: 0.47, px: 10, rp: 0.15, hn: 0.42, bB: -82, w2: -0.00 }, 'l'],
+          [3, { tw: -0.1, hw: 0.1, rh: [-8, 38], ru: 0.9, sp: 0.18, hn: 0.15, bB: -40, w2: 0.05 }, 'io'],
+          [7, { tw: 1.1, hw: 0.7, rh: [40, 2], sp: 0.45, px: 10, rp: 0.15, hn: 0.4, bB: -75, w2: 0.42 }, 'io'],
+          [9, { tw: 1.15, hw: 0.7, rh: [42, -4], sp: 0.47, px: 10, rp: 0.15, hn: 0.42, bB: -82, w2: 0.45 }, 'l'],
           [22, null, 'io']
         ]
       },
@@ -422,11 +422,11 @@
           [0, null],
           [12, { px: 2, py: 80, sp: 0.25, tw: 0.3, lh: [24, 10], rh: [14, 8], hn: 0.3 }, 'io'],
           [26, { px: -4, py: 66, sp: 0.55, ch: 0.12, tw: 0.5, hw: 0.3, lh: [12, -22], rh: [0, -28], hn: 0.4, lp: 0.15, rp: 0.15 }, 'io'],
-          [32, { px: 8, py: 96, sp: -0.12, ch: -0.08, tw: -0.3, lh: [38, 50], rh: [30, 46], bA: 78, w1: 0.32, bB: 72, w2: 2.80, hn: -0.3, lp: 0.15, rp: 0.15 }, 'io'],
-          [46, { px: 8, py: 95, sp: -0.14, ch: -0.08, tw: -0.32, lh: [36, 54], rh: [28, 50], bA: 78, w1: 0.48, bB: 72, w2: 2.74, hn: -0.32, lp: 0.15, rp: 0.15 }, 'l'],
-          [62, { px: 0, py: 84, sp: 0.05, tw: -0.8, hw: -0.6, lh: [12, -34], rh: [-30, -36], bA: -92, w1: -0.68, bB: -95, w2: 1.91, hn: 0.1, lp: 0.15, rp: 0.15 }, 'io'],
-          [84, { px: -2, py: 88, sp: 0.02, ch: 0.0, tw: -0.6, hw: -0.5, lh: [16, -44], rh: [-8, -44], bA: -92, w1: -0.70, bB: -95, w2: 1.43, hn: 0.3, lp: 0, rp: 0.1 }, 'io'],
-          [130, { px: -2, py: 88, sp: 0.02, ch: 0.0, tw: -0.6, hw: -0.5, lh: [16, -45], rh: [-8, -45], bA: -92, w1: -0.68, bB: -95, w2: 1.46, hn: 0.34, lp: 0, rp: 0.1 }, 'l']
+          [32, { px: 8, py: 96, sp: -0.12, ch: -0.08, tw: -0.3, lh: [38, 50], rh: [30, 46], bA: 78, w1: 0.32, bB: 72, w2: 3.25, hn: -0.3, lp: 0.15, rp: 0.15 }, 'io'],
+          [46, { px: 8, py: 95, sp: -0.14, ch: -0.08, tw: -0.32, lh: [36, 54], rh: [28, 50], bA: 78, w1: 0.48, bB: 72, w2: 3.19, hn: -0.32, lp: 0.15, rp: 0.15 }, 'l'],
+          [62, { px: 0, py: 84, sp: 0.05, tw: -0.8, hw: -0.6, lh: [12, -34], rh: [-30, -36], bA: -92, w1: -0.68, bB: -95, w2: 2.36, hn: 0.1, lp: 0.15, rp: 0.15 }, 'io'],
+          [84, { px: -2, py: 88, sp: 0.02, ch: 0.0, tw: -0.6, hw: -0.5, lh: [16, -44], rh: [-8, -44], bA: -92, w1: -0.70, bB: -95, w2: 1.88, hn: 0.3, lp: 0, rp: 0.1 }, 'io'],
+          [130, { px: -2, py: 88, sp: 0.02, ch: 0.0, tw: -0.6, hw: -0.5, lh: [16, -45], rh: [-8, -45], bA: -92, w1: -0.68, bB: -95, w2: 1.91, hn: 0.34, lp: 0, rp: 0.1 }, 'l']
         ]
       },
       FIN_VICTIM: {

@@ -181,12 +181,12 @@
       { name: 'Timberline', input: 'D,F+K', move: 'TIMBERLINE', meter: 200, tip: 'Armoured advance: strikes that land on his shell are shrugged off and answered with a felling chop. Throws beat it.' }
     ],
     super: { name: 'Widowmaker', move: 'WIDOWMAKER', meter: 1000, tip: 'Grab + Kick with a full meter: two-handed overhead chop with his whole weight. Knocks down.' },
-    finisher: { name: 'Timber', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO: one low felling cut, and they go down like a pine.' },
+    finisher: { name: 'Timber', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO: one low felling cut, and they go down like a pine.' },
 
     moves: {
       // ---------- normals ----------
       PAW: {   // open-hand lead shove-jab: long arm, heavy palm
-        s: 6, a: 2, r: 13, dmg: 40, z: 0, reach: 86, cost: 28, hv: 0, kb: 2, trail: 'FL',
+        s: 6, a: 2, r: 13, dmg: 40, z: 0, reach: 86, cost: 28, hv: 0, kb: 2, trail: 'FL', hands: { L: 'palm' },
         keys: [
           [0, null],
           [3, { px: -2, py: 84, sp: 0.14, tw: 0.28, hw: 0.22, lh: [28, 2], hn: 0.22, rp: 0.35 }, 'io'],

@@ -1128,7 +1128,41 @@
   function eclRange(D) { var r = D && D.finisher && D.finisher.range; return S.ECL_RANGE[r] || (typeof r === 'number' ? r : S.ECL_RANGE.close); }
   S.eclRange = eclRange;
   // slow-motion beat of the cinematic, in frames since the input (finisher.slow: [from, to], default [40, 70])
-  function eclSlow(s) { var D = defOf(s.p[s.winner]), sl = (D && D.finisher && D.finisher.slow) || [40, 70]; return s.eclT > sl[0] && s.eclT < sl[1]; }
+  // Finisher Combo impact beats, in finisher-clip frames: [frame, power] (2 = the main blow: freeze frame, shockwave, slow-mo after it).
+  // A character can override with finisher.hits; the numbers below were read off each FIN / FIN_VICTIM clip.
+  S.FIN_HITS = {
+    brakka: [[15, 1], [58, 2]], hask: [[52, 2], [106, 1]], kestrel: [[31, 2], [126, 1]], linsao: [[23, 1], [37, 1], [70, 2]],
+    duna: [[16, 1], [42, 2]], rook: [[90, 2]], mara: [[50, 1], [78, 2]], jinx: [[42, 1], [60, 2]], ren: [[27, 1], [128, 2]], sable: [[26, 1], [104, 2]]
+  };
+  S.ECL_FREEZE = 5;   // hitstop frames on the main blow (eclT holds still; render runs its flash off s.hs)
+  function finHitsClip(D) {
+    var h = D && ((D.finisher && D.finisher.hits) || S.FIN_HITS[D.id]);
+    if (h && h.length) return h;
+    var len = (D && D._fin && MV[D._fin.move] && MV[D._fin.move].len) || 120;
+    return [[Math.round(len * 0.45), 2]];
+  }
+  function finSlow(D) {   // half-speed window in eclT frames: the character's own, else the beat right after the main blow
+    if (D && D.finisher && D.finisher.slow) return D.finisher.slow;
+    var h = finHitsClip(D), m = h[0][0];
+    for (var i = 0; i < h.length; i++) if (h[i][1] >= 2) m = h[i][0];
+    return [m - 2, m + 40];
+  }
+  // impact beats mapped to eclT: [{T, pw, n, last}] (eclT runs 1:1, clip frames at half speed inside the slow window)
+  var hitCache = {};
+  S.eclHits = function (s) {
+    var D = defOf(s.p[s.winner]); if (!D) return [];
+    if (hitCache[D.id]) return hitCache[D.id];
+    var h = finHitsClip(D), sl = finSlow(D), out = [], mq = 0, T = 0, j = 0;
+    for (T = 0; T < 600 && j < h.length; T++) {
+      mq += T > sl[0] && T < sl[1] ? 2 : 4;
+      while (j < h.length && (mq >> 2) >= h[j][0]) { out.push({ T: T, pw: h[j][1] | 0, n: j }); j++; }
+    }
+    var main = -1; for (j = 0; j < out.length; j++) if (out[j].pw >= 2) main = j;
+    if (main < 0 && out.length) main = out.length - 1;
+    for (j = 0; j < out.length; j++) out[j].main = j === main ? 1 : 0;
+    return (hitCache[D.id] = out);
+  };
+  function eclSlow(s) { var sl = finSlow(defOf(s.p[s.winner])); return s.eclT > sl[0] && s.eclT < sl[1]; }
   function eclipse(s) {
     var w = s.p[s.winner], l = s.p[1 - s.winner], D = defOf(w);
     s.eclT++;
@@ -1145,7 +1179,18 @@
         ev(s, 'eclipse', w.i, { ch: w.ch });
       } else if (s.eclT >= S.ECL_WINDOW) { s.ecl = 3; s.eclT = 0; setMove(l, M.KO, 0); ev(s, 'eclipseMiss', w.i); }
     } else if (s.ecl === 2) {
-      var fl = S.eclLen(s);
+      var fl = S.eclLen(s), H = S.eclHits(s);
+      for (var hi = 0; hi < H.length; hi++) if (H[hi].T === s.eclT) {
+        ev(s, 'eclipseHit', w.i, { n: H[hi].n, main: H[hi].main, pw: H[hi].pw, ch: w.ch, x: l.x });
+        if (H[hi].main) s.hs = S.ECL_FREEZE;   // the world stops on the blow
+      }
+      // skip: after 1 s any fresh button press from either player jumps to the stamp
+      if (s.eclT >= 60 && s.eclT < fl + 8 && !s.ecp && ((w.bb && w.bt === 8) || (l.bb && l.bt === 8))) {
+        w.bb = 0; l.bb = 0; s.eclT = fl + 8; s.hs = 0;
+        if (w.move === D._fin.move) setMove(w, M.WIN);
+        setMove(l, M.KO, 1); l.mq = 60 * 4; l.vx = 0;
+        ev(s, 'eclipseSkip', w.i);
+      }
       if (s.eclT === fl + 8) ev(s, 'eclipseStamp', w.i, { ch: w.ch });
       if (s.eclT >= fl + S.ECL_STAMP) s.ecl = 4;
     } else if (s.ecl === 5) {
@@ -1155,7 +1200,7 @@
   }
   // length of the finisher clip in sim frames (its slow-motion beat runs at half speed)
   S.eclLen = function (s) {
-    var D = defOf(s.p[s.winner]), F = D && D._fin, len = Math.max((F && MV[F.move] && MV[F.move].len) || 0, 60), sl = (D && D.finisher && D.finisher.slow) || [40, 70];
+    var D = defOf(s.p[s.winner]), F = D && D._fin, len = Math.max((F && MV[F.move] && MV[F.move].len) || 0, 60), sl = finSlow(D);
     var a = Math.max(0, Math.min(len, sl[0])), b = Math.max(a, sl[1]); return len + Math.min((b - a - 1) >> 1, Math.max(0, len - a));
   };
   // training: put the dummy straight into the dazed Eclipse window (repeats after each attempt)

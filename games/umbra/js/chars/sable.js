@@ -216,7 +216,7 @@
       { name: 'Shadow Snare', input: 'D,F+G', move: 'SHADOW_SNARE', meter: 0, tip: 'Low slide into a command grab that heaves them over. Cannot be blocked; badly punishable on a whiff.' }
     ],
     super: { name: 'Umbral Requiem', move: 'UMBRAL_REQUIEM', meter: 1000, tip: 'Grab + Kick with a full meter: vanishes, reappears behind and strikes four times with her shadows.' },
-    finisher: { name: 'Undertow', input: 'B,F,B,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO, while they are dazed: her shadow pulls them down through the floor.' },
+    finisher: { name: 'Undertow', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO, while they are dazed: her shadow pulls them down through the floor.' },
 
     moves: {
       // ---------- normals ----------

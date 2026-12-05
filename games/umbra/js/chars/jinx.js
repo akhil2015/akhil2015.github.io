@@ -155,7 +155,7 @@
       { name: 'Debt Collector', input: 'D,F+P', move: 'COLLECTOR', meter: 250, tip: 'Slides in with a liver shot into a rising uppercut that launches. Costs a quarter bar.' }
     ],
     super: { name: 'Signal Red', move: 'SIGNAL_RED', meter: 1000, tip: 'Grab + Kick with a full meter: a figure-eight chain storm that ends in a launching downward crack.' },
-    finisher: { name: 'Last Bet', input: 'F,B,F,D+P', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO, while they are dazed.' },
+    finisher: { name: 'Last Bet', input: 'P+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'P+K after a standing KO, while they are dazed.' },
 
     moves: {
       /* ---------- normals ---------- */

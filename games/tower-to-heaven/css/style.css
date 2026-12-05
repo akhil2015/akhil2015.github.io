@@ -847,3 +847,5 @@ body { font-family: var(--sans); }
 
 /* gust warning icon removed (user request); gusts still happen */
 #gust { display: none !important; }
+
+.rk-gap { list-style: none; text-align: center; color: var(--mist); opacity: .6; letter-spacing: 4px; padding: 0 0 2px; line-height: 1; }
