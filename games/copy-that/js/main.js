@@ -16,7 +16,13 @@
   function buildComposer() {
     if (!THREE.EffectComposer || !THREE.RenderPass || !THREE.UnrealBloomPass) return;
     try {
-      composer = new THREE.EffectComposer(r);
+      let rt;
+      if (r.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) {
+        const pr = r.getPixelRatio();
+        rt = new THREE.WebGLMultisampleRenderTarget(innerWidth * pr, innerHeight * pr, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat });
+        rt.samples = 4;
+      }
+      composer = new THREE.EffectComposer(r, rt);
       renderPass = new THREE.RenderPass(scene || new THREE.Scene(), cam || new THREE.PerspectiveCamera());
       composer.addPass(renderPass);
       bloom = new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .75, .45, .76);

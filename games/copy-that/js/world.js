@@ -1457,7 +1457,7 @@
       const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L;
       for (let s = 0; s + dl <= L; s += dl + gl) { const mx = x0 + ux * (s + dl / 2), mz = z0 + uz * (s + dl / 2); MG.flat(MARK, mx, MY, mz, ux ? dl : w, ux ? w : dl, col); }
     };
-    const solid = (x0, z0, x1, z1, w, col) => { const hzz = z0 === z1; MG.flat(MARK, (x0 + x1) / 2, MY, (z0 + z1) / 2, hzz ? Math.abs(x1 - x0) : w, hzz ? w : Math.abs(z1 - z0), col); };
+    const solid = (x0, z0, x1, z1, w, col, y) => { const hzz = z0 === z1; MG.flat(MARK, (x0 + x1) / 2, y || MY, (z0 + z1) / 2, hzz ? Math.abs(x1 - x0) : w, hzz ? w : Math.abs(z1 - z0), col); };
     for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) {
       for (const hzE of [true, false]) {
         if (hzE ? i >= NX : j >= NZ) continue;
@@ -1480,7 +1480,7 @@
           for (const off of [-.035, .035]) { const [x0, z0] = P(s0, off), [x1, z1] = P(s1, off); solid(x0, z0, x1, z1, .022, '#f0b830'); }
           for (const off of [-.36, .36]) { const [x0, z0] = P(s0, off), [x1, z1] = P(s1, off); dashLine(x0, z0, x1, z1, .02, '#e8e8e0', .2, .2); }
           for (const off of [-.64, .64]) { const [x0, z0] = P(s0 - .1, off), [x1, z1] = P(s1 + .1, off); solid(x0, z0, x1, z1, .016, '#c8c8c0'); }
-          for (const [u, sg] of [[s0, 1], [s1, -1]]) { const [x0, z0] = P(u - sg * .02, sg * .35), [x1, z1] = P(u + sg * .02, sg * .35); MG.flat(MARK, (x0 + x1) / 2, MY, (z0 + z1) / 2, hzE ? .04 : .62, hzE ? .62 : .04, '#e8e8e0'); }
+          for (const [u, sg] of [[s0, 1], [s1, -1]]) { const [x0, z0] = P(u - sg * .02, sg * .35), [x1, z1] = P(u + sg * .02, sg * .35); MG.flat(MARK, (x0 + x1) / 2, .015, (z0 + z1) / 2, hzE ? .04 : .62, hzE ? .62 : .04, '#e8e8e0'); }
         } else {
           const [x0, z0] = P(s0 + .05, 0), [x1, z1] = P(s1 - .05, 0); dashLine(x0, z0, x1, z1, .022, '#d8c890', .16, .24);
         }
@@ -1495,7 +1495,7 @@
       const crossHalf = hzE ? halfW('v' + i + ',' + Math.min(j, NZ - 1)) : halfW('h' + Math.min(i, NX - 1) + ',' + j);
       if (TH.cross && !alley.has(e) && (isAveI(i) || isAveJ(j)) && rng() < Math.min(1, TH.cross + .3) && !(RB >= 0 && d.z && (d.z > 0 ? j === RB : j === RB + 1))) {
         const off = crossHalf + .05, wid = halfW(e) * 2 - .06;
-        crossB.add(gx(i) + d.x * off, .012, gz(j) + d.z * off, d.x ? Math.PI / 2 : 0, wid, 1, .18);
+        crossB.add(gx(i) + d.x * off, .021, gz(j) + d.z * off, d.x ? Math.PI / 2 : 0, wid, 1, .18);
       }
       if (d.x > 0 || d.z > 0) openEdges.push({ x: (gx(i) + gx(i + d.x)) / 2, z: (gz(j) + gz(j + d.z)) / 2, hz: hzE, river: RB >= 0 && d.z > 0 && j === RB, alley: alley.has(e), ave: isAve(e), i, j });
     }
@@ -2036,9 +2036,9 @@
             const lane = (RHT ? 1 : -1) * (e.hz ? 1 : -1) * dir * .2, at = dir > 0 ? a1 - 1.25 : a0 + 1.25;
             if ((a1 - a0) < 3) continue;
             const ux = e.hz ? dir : 0, uz = e.hz ? 0 : dir, px = e.hz ? at : c + lane, pz = e.hz ? c - lane : at, wx = e.hz ? 0 : .025, wz = e.hz ? .025 : 0;
-            MG.quad(MARK, [px - ux * .14 - wx, .013, pz - uz * .14 - wz], [px - ux * .14 + wx, .013, pz - uz * .14 + wz], [px + wx, .013, pz + wz], [px - wx, .013, pz - wz], 0, 1, 0, [0, 0, 1, 1], '#e8e8e0');
+            MG.quad(MARK, [px - ux * .14 - wx, .018, pz - uz * .14 - wz], [px - ux * .14 + wx, .018, pz - uz * .14 + wz], [px + wx, .018, pz + wz], [px - wx, .018, pz - wz], 0, 1, 0, [0, 0, 1, 1], '#e8e8e0');
             const hx = px + ux * .09, hz2 = pz + uz * .09, bx2 = e.hz ? 0 : .06, bz2 = e.hz ? .06 : 0;
-            MG.quad(MARK, [px - bx2, .013, pz - bz2], [px + bx2, .013, pz + bz2], [hx, .013, hz2], [hx, .013, hz2], 0, 1, 0, [0, 0, 1, 1], '#e8e8e0');
+            MG.quad(MARK, [px - bx2, .018, pz - bz2], [px + bx2, .018, pz + bz2], [hx, .018, hz2], [hx, .018, hz2], 0, 1, 0, [0, 0, 1, 1], '#e8e8e0');
           }
         }
       }
@@ -2048,8 +2048,8 @@
         for (const e of openEdges) {
           if (!e.ave || e.river) continue;
           const a0 = (e.hz ? gx(e.i) : gz(e.j)) + .45, a1 = (e.hz ? gx(e.i + 1) : gz(e.j + 1)) - .45, c = e.hz ? gz(e.j) : gx(e.i);
-          for (const r of rails) { if (e.hz) solid(a0, c + r, a1, c + r, .012, '#8a9098'); else solid(c + r, a0, c + r, a1, .012, '#8a9098'); }
-          for (const r of slot) { if (e.hz) solid(a0, c + r, a1, c + r, .008, '#08090b'); else solid(c + r, a0, c + r, a1, .008, '#08090b'); }
+          for (const r of rails) { if (e.hz) solid(a0, c + r, a1, c + r, .012, '#8a9098', .009); else solid(c + r, a0, c + r, a1, .012, '#8a9098', .009); }
+          for (const r of slot) { if (e.hz) solid(a0, c + r, a1, c + r, .008, '#08090b', .0075); else solid(c + r, a0, c + r, a1, .008, '#08090b', .0075); }
         }
       }
       /* ---------- overhead wires: Indian cities and Tokyo back streets ---------- */
@@ -2093,7 +2093,7 @@
         const bb = new THREE.Mesh(W.planeG, bm); bb.scale.set(2.2, .55, 1); bb.position.set(L0.x, L0.h + .45, L0.z + .2); city.add(bb);
         box('#2b2f3a', L0.x - .7, L0.h + .1, L0.z + .15, .04, .3, .04); box('#2b2f3a', L0.x + .7, L0.h + .1, L0.z + .15, .04, .3, .04);
         const bg = dynGlow(TH.bill, 2.6, .18, L0.x, L0.h + .45, L0.z + .3), ph = rng() * 9;
-        ticks.push((dt, t) => { const f = Math.sin(t * 17 + ph) > .97 ? .55 : 1; bm.opacity = f; bg.material.opacity = .18 * f; });
+        void ph;   // steady: no glitch blink
       }
     }
     for (let k = 0; k < (TH.search || 0); k++) {

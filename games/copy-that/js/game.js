@@ -33,6 +33,8 @@
   let tut = -1, hintT = 0, tutPauseT = 0, highlightCop = null, crash = null, resultDone = false;
   let fitLook = new THREE.Vector3(), fitDist = 30, amb = null; const la = { x: 0, z: 0 };
   const cam = { lx: 0, ly: 0, lz: 0, dist: 30, elev: ELEV, yaw: 0, fov: FOV };
+  /* shadow light basis (light shines along (7,-16,-5)): right + up axes of its view, for texel snapping */
+  const SH_F = new THREE.Vector3(7, -16, -5).normalize(), SH_R = new THREE.Vector3().crossVectors(SH_F, new THREE.Vector3(0, 1, 0)).normalize(), SH_U = new THREE.Vector3().crossVectors(SH_R, SH_F);
   const camFrom = Object.assign({}, cam);
   const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -900,8 +902,14 @@
       camera.position.x += a * n1; camera.position.y += a * n2; camera.position.z += a * n3 * .6; tmpV2.x += a * n2 * .3; tmpV2.z += a * n1 * .3;
     }
     camera.lookAt(tmpV2);
-    moon.target.position.set(cam.lx, 0, cam.lz); moon.position.set(cam.lx - 7, 16, cam.lz + 5);
-    if (Math.abs(camera.fov - cam.fov) > .01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+    {   // snap the shadow camera to its texel grid (in light space) so shadows don't shimmer while following
+      const tex = 2 * moon.shadow.camera.right / moon.shadow.mapSize.x, a = cam.lx * SH_R.x + cam.lz * SH_R.z, b = cam.lx * SH_U.x + cam.lz * SH_U.z;
+      const da = Math.round(a / tex) * tex - a, db = Math.round(b / tex) * tex - b;
+      const sx = cam.lx + SH_R.x * da + SH_U.x * db, sy = SH_U.y * db, sz = cam.lz + SH_R.z * da + SH_U.z * db;
+      moon.target.position.set(sx, sy, sz); moon.position.set(sx - 7, sy + 16, sz + 5);
+    }
+    const nearW = Math.min(2, Math.max(.2, cam.dist * .08));
+    if (Math.abs(camera.fov - cam.fov) > .01 || Math.abs(camera.near - nearW) > nearW * .04) { camera.fov = cam.fov; camera.near = nearW; camera.updateProjectionMatrix(); }
     shake = Math.max(0, shake - rdt * 1.2);
   }
 
