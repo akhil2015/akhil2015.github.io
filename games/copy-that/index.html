@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="dark only">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#06080f">
 <title>Copy That</title>
@@ -69,10 +70,15 @@
 <!-- garage -->
 <section class="scr off" id="garage" aria-label="Garage">
   <div class="gar ui">
-    <div class="ph"><button class="back" data-go="start" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><h2 data-k="// 02 · PAINT SHOP">Garage</h2></div>
-    <div class="gsel">
+    <div class="ph"><button class="back" data-go="start" aria-label="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button><h2 data-k="// 02 · MOTOR POOL">Garage</h2></div>
+    <div class="gsel gmod" id="gmod">
+      <button class="back" id="gmPrev" aria-label="Previous model"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+      <div><div class="glab" id="gmLab">MODEL</div><div class="gname" id="gmName"></div><div class="gstat" id="gmTag"></div><div class="pips" id="gmPips"></div></div>
+      <button class="back" id="gmNext" aria-label="Next model"><svg class="i" aria-hidden="true"><use href="#i-fwd"/></svg></button>
+    </div>
+    <div class="gsel gpaint">
       <button class="back" id="gPrev" aria-label="Previous paint"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
-      <div><div class="gname" id="gName"></div><div class="gstat" id="gStat"></div></div>
+      <div><div class="glab">PAINT</div><div class="gname" id="gName"></div><div class="gstat" id="gStat"></div></div>
       <button class="back" id="gNext" aria-label="Next paint"><svg class="i" aria-hidden="true"><use href="#i-fwd"/></svg></button>
     </div>
     <div class="dots" id="gDots"></div>
@@ -130,8 +136,8 @@
 
 <!-- pause -->
 <section class="scr off ov" id="pause" aria-label="Paused">
+  <h2 class="ribbon" data-k="// SYS.HALT · CHASE FROZEN">Paused</h2>
   <div class="card modal ui">
-    <h2 class="ribbon" data-k="// SYS.HALT · CHASE FROZEN">Paused</h2>
     <p class="lbl">The cops are waiting too.</p>
     <div class="acts">
       <button class="gicon sec" id="pQuit"><span class="coin"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg></span><span class="gl">Home</span></button>
@@ -143,8 +149,8 @@
 
 <!-- busted -->
 <section class="scr off ov" id="busted" aria-label="Busted">
+  <h2 class="ribbon busted" data-k="// SIGNAL LOST · UNIT LOCK">BUSTED</h2>
   <div class="card modal ui">
-    <h2 class="ribbon busted" data-k="// SIGNAL LOST · UNIT LOCK">BUSTED</h2>
     <div class="lbl" id="xWho"></div>
     <div class="take" id="xTake">$0</div>
     <span class="nb" id="xNew" hidden>New record!</span>
@@ -160,8 +166,8 @@
 
 <!-- cleared -->
 <section class="scr off ov" id="cleared" aria-label="Level clear">
+  <h2 class="ribbon cleared" data-k="// JOB COMPLETE · TRACE CLEAN">CLEAN GETAWAY</h2>
   <div class="card modal ui">
-    <h2 class="ribbon cleared" data-k="// JOB COMPLETE · TRACE CLEAN">CLEAN GETAWAY</h2>
     <div class="lbl" id="cName"></div>
     <div class="stars" id="cStars"></div>
     <div class="take" id="cTake">$0</div>

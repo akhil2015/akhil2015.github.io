@@ -317,3 +317,48 @@ button{font:inherit;color:inherit}
 
 /* mini-map: bottom-left, above the nitro bar */
 #mmap{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(52px + env(safe-area-inset-bottom));pointer-events:none;background:rgba(6,10,22,.72);box-shadow:inset 0 0 0 1px rgba(0,240,255,.45),0 0 14px rgba(0,240,255,.15);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+
+/* result/pause overlays: title sits outside (above) the card */
+.ov>h2[data-k]::before{content:attr(data-k);display:block;margin-bottom:8px;font:400 11px/1 var(--mono);letter-spacing:.24em;color:var(--cy);text-shadow:0 0 6px rgba(0,240,255,.6)}
+.ov>.ribbon{position:relative;z-index:1;margin:0 0 4px;filter:drop-shadow(0 4px 18px rgba(0,0,0,.8))}
+.ov>.ribbon.busted{font-size:clamp(64px,20vw,110px)}
+/* landscape phones/tablets: let the scene show, title top, menu as a wide strip along the bottom */
+@media (orientation:landscape) and (max-height:820px){
+  #pause.ov,#busted.ov,#cleared.ov{justify-content:space-between;background:linear-gradient(rgba(3,4,10,.55),rgba(3,4,10,.1) 35%,rgba(3,4,10,.15) 55%,rgba(3,4,10,.85));padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  #pause.ov>.ribbon,#busted.ov>.ribbon,#cleared.ov>.ribbon{font-size:clamp(40px,11vh,84px)}
+  #pause .card.modal,#busted .card.modal,#cleared .card.modal{width:min(900px,96vw);grid-template-columns:auto minmax(0,1fr) auto;grid-auto-flow:row dense;align-items:center;column-gap:18px;row-gap:6px;padding:12px 16px}
+  #pause .card.modal>*,#busted .card.modal>*,#cleared .card.modal>*{grid-column:2}
+  #busted .take,#cleared .take{grid-column:1;grid-row:1 / span 3;font-size:clamp(38px,9vh,60px)}
+  #busted .card.modal>.acts,#cleared .card.modal>.acts,#pause .card.modal>.acts{grid-column:3;grid-row:1 / span 3;flex-wrap:nowrap;width:auto;margin:0}
+  #busted .acts .gbtn.hero,#cleared .acts .gbtn.hero,#pause .acts .gbtn.hero{order:0;flex:0 0 auto;min-width:150px}
+  #pause .card.modal{grid-template-columns:minmax(0,1fr) auto}
+  #pause .card.modal>.lbl{grid-column:1}
+  #pause .card.modal>.acts{grid-column:2;grid-row:1}
+  .stats b{font-size:20px}.stats div{padding:6px 4px 5px}
+}
+
+/* garage: model + paint selectors */
+.glab{font:400 10px/1 var(--mono);letter-spacing:.24em;color:#6a7594;margin-bottom:5px}
+.gmod .gname{font-size:34px;color:#fff}
+.gpaint .gname{font-size:22px}
+.gpaint .gsel .back,.gpaint .back{width:44px;height:44px}
+.gpaint{grid-template-columns:44px minmax(0,1fr) 44px}
+.gstat.lk{color:var(--yl)}
+.gmod.lk .gname{opacity:.55}
+.pips{display:flex;gap:4px;justify-content:center;margin-top:8px}
+.pips span{width:14px;height:4px;background:rgba(0,240,255,.25)}
+.pips span.lock{background:rgba(106,117,148,.25)}
+.pips span.on{background:var(--yl);box-shadow:0 0 8px var(--yl)}
+#garage .gar{gap:10px}
+@media (orientation:landscape) and (max-height:600px){
+  #garage{align-items:flex-end;justify-content:center;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+  #garage .gar{width:min(400px,46vw);gap:6px;padding:10px 14px 12px}
+  #garage .ph h2{font-size:24px}
+  #garage .gmod .gname{font-size:26px}
+  #garage .gpaint .gname{font-size:19px}
+  #garage .gsel{grid-template-columns:44px minmax(0,1fr) 44px}
+  #garage .gsel .back{width:44px;height:44px}
+  #garage .glab{margin-bottom:3px}
+  #garage .pips{margin-top:5px}
+  #garage #gUse{min-height:44px}
+}

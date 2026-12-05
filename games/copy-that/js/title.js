@@ -141,7 +141,7 @@
     // parked car
     if (!inter && k % 4 === 1) {
       const s = k % 2 ? 1 : -1;
-      const pc = HT.cars.make('thief', { color: ['#3a3f4a', '#5a1e1e', '#1e3a5a', '#4a4a3a', '#2a2a2e'][k % 5], spoiler: false });
+      const pc = HT.cars.make('thief', { color: ['#3a3f4a', '#5a1e1e', '#1e3a5a', '#4a4a3a', '#2a2a2e'][k % 5], spoiler: false, model: ['amby', 'bug', 'pickup', 'hatch', 'gbox'][k % 5] });
       pc.userData.setLights(false); pc.position.set(s * 1.38, 0, 1.6); pc.rotation.y = rng() * .06 - .03; g.add(pc);
     }
     scene.add(g);
@@ -159,7 +159,7 @@
     h.grn = W.glow('#2aff6a', .7, .9); h.grn.position.set(.3, -.1, 0); h.g.add(h.grn);
     h.strobe = W.glow('#ffffff', 1.4, 0); h.strobe.position.set(0, -.2, -1.3); h.g.add(h.strobe);
     scene.add(h.g);
-    const beamTex = canvasTex(4, 128, (g, w, hh) => { const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.6, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,.12)'); g.fillStyle = gr; g.fillRect(0, 0, w, hh); });
+    const beamTex = HT.world.alphaTex(4, 128, (x, y) => HT.world.ramp(y / 128, [[0, 1], [.6, .35], [1, .12]]));
     const cg = new THREE.CylinderGeometry(.06, .95, 1, 24, 1, true);
     h.cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ map: beamTex, color: '#bcd4ff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: .13, side: THREE.DoubleSide }));
     scene.add(h.cone);
@@ -207,7 +207,7 @@
     const ground = new THREE.Mesh(W.planeG, new THREE.MeshStandardMaterial({ color: '#0a0d15', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.scale.set(80, 80, 1); ground.position.set(0, -.01, 5); scene.add(ground);
     for (let k = 0; k < NSEG; k++) segs.push(makeSegment(k, rng));
 
-    hero = HT.cars.make('thief', { skin: HT.save.skin || 0 }); scene.add(hero);
+    hero = HT.cars.make('thief', { skin: HT.save.skin || 0, model: HT.save.model || 0 }); scene.add(hero); dimHero();
     hero.userData.headlight.visible = true;
     S.hx = .3; S.hvx = 0; S.lane = 2; S.laneT = 2; S.hz = .6; S.hist = [];
     for (let i = 0; i < 3; i++) {
@@ -217,7 +217,7 @@
     }
     const TC = ['#5d6470', '#7a2a24', '#2a4f7a', '#c9c3b0', '#344034', '#6a5a8a'];
     for (let i = 0; i < 3; i++) {
-      const c = HT.cars.make('thief', { color: TC[i * 2 % TC.length], spoiler: false }); scene.add(c);
+      const c = HT.cars.make('thief', { color: TC[i * 2 % TC.length], spoiler: false, model: ['amby', 'van', 'hatch'][i] }); scene.add(c);
       traffic.push({ m: c, x: LANES[i], z: 8 + i * 9, v: V * rand(.38, .52), on: true });
     }
     heli = makeHeli();
@@ -238,12 +238,16 @@
     screen = sc || 'start';
     if (prevScreen !== screen || !S.entered) { S.from.p.copy(camera.position); S.from.l.copy(S.camL); S.blend = S.entered ? 0 : 1; S.shot = 0; S.shotT = 0; S.prev = -1; }
     S.entered = true;
+    if (hero.userData.setModel) hero.userData.setModel(HT.save.model || 0); dimHero();
     if (hero.userData.setSkin) hero.userData.setSkin(HT.save.skin || 0);
     fitCam(HT.view ? HT.view.w : innerWidth, HT.view ? HT.view.h : innerHeight);
     HT.mode = 'title';
     HT.setView(scene, camera);
   };
   T.setSkin = function (i) { if (!inited) T.init(); hero.userData.setSkin(i); };
+  T.setModel = function (m) { if (!inited) T.init(); if (hero.userData.setModel) hero.userData.setModel(m); dimHero(); };
+  /* close menu/garage camera looks straight into the headlights: hide the beam cone and soften the glows */
+  function dimHero() { const u = hero && hero.userData; if (!u) return; if (u.beam) u.beam.material.opacity = Math.min(u.beam.material.opacity, .05); (u.heads || []).forEach(sp => { sp.material.opacity = .28; sp.scale.set(.32, .32, 1); }); }
 
   /* ---------- simulation helpers ---------- */
   function blocked(x, z0, z1, ignore) {
@@ -372,5 +376,8 @@
     camera.position.copy(S.camP);
     if (shake > .002) camera.position.add(_v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(shake * (garage ? .3 : 1)));
     camera.lookAt(S.camL);
+    /* wide screens: the garage panel sits on the right, so shift the car into the left half */
+    const vw = HT.view ? HT.view.w : innerWidth, vh = HT.view ? HT.view.h : innerHeight, off = garage && vw > vh * 1.15 && vh <= 600 ? .22 : 0, vk = off + ':' + vw + 'x' + vh;
+    if (vk !== S.vKey) { S.vKey = vk; if (off) camera.setViewOffset(vw, vh, vw * off, 0, vw, vh); else camera.clearViewOffset(); }
   };
 })(window.HT);

@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const U = HT.ui = {};
   const SCREENS = ['start', 'levels', 'garage', 'settings', 'ranks', 'pause', 'busted', 'cleared'];
-  let level = 0, gi = 0, resetArm = 0, lastMoney = -1, bannerT = null;
+  let level = 0, gi = 0, mi = 0, resetArm = 0, lastMoney = -1, bannerT = null;
 
   function show(id) { SCREENS.forEach(s => $(s).classList.toggle('off', s !== id)); if (id) { clearTimeout(bannerT); $('banner').classList.remove('on'); } }
   function hud(on) { $('hud').classList.toggle('off', !on); if (!on) { U.hint(null); $('banner').classList.remove('on'); } }
@@ -16,7 +16,7 @@
     if (HT.title && HT.title.enter) HT.title.enter(s);
     if (s === 'start') renderStart();
     if (s === 'levels') renderLevels();
-    if (s === 'garage') { gi = HT.save.skin; renderGarage(); }
+    if (s === 'garage') { gi = HT.save.skin | 0; mi = HT.save.model | 0; renderGarage(); }
     if (s === 'settings') renderSettings();
     if (s === 'ranks') renderRanks();
     HT.audio.startMusic('title'); HT.audio.setLayer(3);
@@ -24,6 +24,7 @@
   };
   U.play = function (k) {
     level = k; show(null); hud(true); lastMoney = -1;
+    if (HT.title && HT.title.setModel) HT.title.setModel(HT.save.model | 0);
     if (HT.title && HT.title.setSkin) HT.title.setSkin(HT.save.skin);
     HT.mode = 'game'; HT.game.start(k);
     HT.audio.startMusic('game'); HT.audio.setLayer(1);
@@ -85,7 +86,7 @@
       el.hidden = false; el.onclick = () => { rkMode = mode; if (HT.game.quit) HT.game.quit(); U.go('ranks'); };
     });
   }
-  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.closest('#garage') && HT.title.setSkin) HT.title.setSkin(HT.save.skin); U.go(b.dataset.go); });
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.closest('#garage') && HT.title.setSkin) { if (HT.title.setModel) HT.title.setModel(HT.save.model | 0); HT.title.setSkin(HT.save.skin); } U.go(b.dataset.go); });
 
   /* ---------- levels ---------- */
   const SVGNS = 'http://www.w3.org/2000/svg';
@@ -211,17 +212,31 @@
   };
 
   /* ---------- garage ---------- */
+  /* model + paint are picked separately; EQUIP saves both (only when both are unlocked) */
   function renderGarage() {
-    const s = HT.SKINS[gi], have = HT.totalStars(), lock = have < s.stars, eq = HT.save.skin === gi;
+    const s = HT.SKINS[gi], md = HT.MODELS[mi], have = HT.totalStars(), lock = have < s.stars, mlock = have < md.stars;
+    const eq = HT.save.skin === gi && (HT.save.model | 0) === mi;
+    $('gmLab').textContent = 'MODEL ' + String(mi + 1).padStart(2, '0') + '/' + String(HT.MODELS.length).padStart(2, '0');
+    $('gmName').textContent = md.name;
+    $('gmTag').textContent = mlock ? 'Needs ' + md.stars + ' ★ (you have ' + have + ')' : md.tag;
+    $('gmTag').classList.toggle('lk', mlock); $('gmod').classList.toggle('lk', mlock);
     $('gName').textContent = s.name;
-    $('gStat').textContent = lock ? 'Needs ' + s.stars + ' stars (you have ' + have + ')' : eq ? 'Equipped' : 'Unlocked';
-    $('gUse').disabled = lock || eq; $('gUse').textContent = eq ? 'EQUIPPED' : lock ? 'LOCKED' : 'EQUIP';
+    $('gStat').textContent = lock ? 'Needs ' + s.stars + ' ★ (you have ' + have + ')' : md.fixed ? 'Fixed livery · trim only' : HT.save.skin === gi ? 'Equipped' : 'Unlocked';
+    $('gStat').classList.toggle('lk', lock);
+    $('gUse').disabled = lock || mlock || eq; $('gUse').textContent = eq ? 'EQUIPPED' : (lock || mlock) ? 'LOCKED' : 'EQUIP';
     $('gDots').innerHTML = HT.SKINS.map((k, i) => '<span class="' + (i === gi ? 'on ' : '') + (have < k.stars ? 'lock' : '') + '" style="background:' + k.body + '"></span>').join('');
+    $('gmPips').innerHTML = HT.MODELS.map((k, i) => '<span class="' + (i === mi ? 'on ' : '') + (have < k.stars ? 'lock' : '') + '"></span>').join('');
+    if (HT.title && HT.title.setModel) HT.title.setModel(mi);
     if (HT.title && HT.title.setSkin) HT.title.setSkin(gi);
   }
   $('gPrev').onclick = () => { gi = (gi + HT.SKINS.length - 1) % HT.SKINS.length; renderGarage(); HT.audio.tone(500, .05, 'triangle', .05); };
   $('gNext').onclick = () => { gi = (gi + 1) % HT.SKINS.length; renderGarage(); HT.audio.tone(600, .05, 'triangle', .05); };
-  $('gUse').onclick = () => { HT.save.skin = gi; HT.persist(); renderGarage(); HT.audio.tone(880, .1, 'square', .05); HT.audio.tone(1320, .14, 'square', .05, null, .08); HT.buzz(15); };
+  $('gmPrev').onclick = () => { mi = (mi + HT.MODELS.length - 1) % HT.MODELS.length; renderGarage(); HT.audio.tone(440, .06, 'triangle', .05); };
+  $('gmNext').onclick = () => { mi = (mi + 1) % HT.MODELS.length; renderGarage(); HT.audio.tone(540, .06, 'triangle', .05); };
+  $('gUse').onclick = () => {
+    if (HT.totalStars() < Math.max(HT.SKINS[gi].stars, HT.MODELS[mi].stars)) return;
+    HT.save.skin = gi; HT.save.model = mi; HT.persist(); renderGarage(); HT.audio.tone(880, .1, 'square', .05); HT.audio.tone(1320, .14, 'square', .05, null, .08); HT.buzz(15);
+  };
 
   /* ---------- settings ---------- */
   function renderSettings() {
@@ -238,7 +253,7 @@
   });
   $('bReset').onclick = () => {
     if (Date.now() - resetArm > 3000) { resetArm = Date.now(); $('bReset').lastChild.textContent = 'Tap again to erase all'; uiSfx('locked'); return; }
-    HT.save = { open: 1, stars: [], best: 0, skin: 0, tut: false, cash: 0 }; HT.persist(); resetArm = 0; renderSettings();
+    HT.save = { open: 1, stars: [], best: 0, skin: 0, model: 0, tut: false, cash: 0 }; HT.persist(); resetArm = 0; renderSettings(); if (HT.title.setModel) HT.title.setModel(0);
     $('bReset').lastChild.textContent = 'Progress erased'; if (HT.title.setSkin) HT.title.setSkin(0);
   };
 

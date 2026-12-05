@@ -15,22 +15,22 @@ window.HT = {};
   HT.settings = Object.assign({ music: true, sfx: true, haptics: true }, store.get('settings', {}));
   HT.settings.quality = 'high';   // always full graphics: no quality setting
   HT.saveSettings = () => store.set('settings', HT.settings);
-  HT.save = Object.assign({ open: 1, stars: [], best: 0, skin: 0, tut: false, cash: 0 }, store.get('save', {}));
+  HT.save = Object.assign({ open: 1, stars: [], best: 0, skin: 0, model: 0, tut: false, cash: 0 }, store.get('save', {}));
   HT.persist = () => store.set('save', HT.save);
   HT.totalStars = () => HT.save.stars.reduce((a, b) => a + (b || 0), 0);
   HT.buzz = ms => { if (!HT.settings.haptics) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
   HT.LEVELS = [
-    { name: 'Downtown', theme: 'downtown', blurb: 'Wide streets. Learn the trade.', nx: 5, nz: 8, cut: 0, goal: 5, pat: 0, seed: 11 },
-    { name: 'Harbor Row', theme: 'harbor', blurb: 'A few roads closed for repairs.', nx: 5, nz: 8, cut: 5, goal: 6, pat: 1, seed: 23 },
-    { name: 'Old Town', theme: 'oldtown', blurb: 'Crooked lanes and dead ends.', nx: 6, nz: 8, cut: 9, goal: 7, pat: 1, seed: 37 },
-    { name: 'Night Market', theme: 'market', blurb: 'Tight blocks, two patrols.', nx: 5, nz: 7, cut: 9, goal: 7, pat: 2, seed: 41 },
-    { name: 'Uptown', theme: 'uptown', blurb: 'Bigger map, longer runs.', nx: 6, nz: 9, cut: 13, goal: 8, pat: 2, seed: 53 },
-    { name: 'The Docks', theme: 'docks', blurb: 'Small and crowded. Fast hands.', nx: 4, nz: 7, cut: 5, goal: 8, pat: 2, seed: 67 },
-    { name: 'The Projects', theme: 'projects', blurb: 'A maze of closed streets.', nx: 6, nz: 9, cut: 17, goal: 9, pat: 3, seed: 71 },
-    { name: 'Financial District', theme: 'financial', blurb: 'Three patrols from the start.', nx: 5, nz: 8, cut: 14, goal: 10, pat: 3, seed: 83 },
-    { name: 'Bridges', theme: 'bridges', blurb: 'Long, narrow and watched.', nx: 6, nz: 10, cut: 20, goal: 10, pat: 3, seed: 97 },
-    { name: 'Kingpin', theme: 'kingpin', blurb: 'The last job. Everything at once.', nx: 6, nz: 10, cut: 22, goal: 12, pat: 4, seed: 101 }
+    { name: 'New York', theme: 'downtown', blurb: 'Wide avenues. Learn the trade.', nx: 5, nz: 8, cut: 0, goal: 5, pat: 0, seed: 11 },
+    { name: 'Mumbai', theme: 'harbor', blurb: 'Monsoon roadworks by the sea.', nx: 5, nz: 8, cut: 5, goal: 6, pat: 1, seed: 23 },
+    { name: 'Paris', theme: 'oldtown', blurb: 'Crooked rues and dead ends.', nx: 6, nz: 8, cut: 9, goal: 7, pat: 1, seed: 37 },
+    { name: 'Delhi', theme: 'market', blurb: 'Tight bazaars, two patrols.', nx: 5, nz: 7, cut: 9, goal: 7, pat: 2, seed: 41 },
+    { name: 'London', theme: 'uptown', blurb: 'Bigger map, longer runs.', nx: 6, nz: 9, cut: 13, goal: 8, pat: 2, seed: 53 },
+    { name: 'Kolkata', theme: 'docks', blurb: 'Small and crowded. Fast hands.', nx: 4, nz: 7, cut: 5, goal: 8, pat: 2, seed: 67 },
+    { name: 'Berlin', theme: 'projects', blurb: 'A maze of closed streets.', nx: 6, nz: 9, cut: 17, goal: 9, pat: 3, seed: 71 },
+    { name: 'Tokyo', theme: 'financial', blurb: 'Neon maze. Three patrols from the start.', nx: 5, nz: 8, cut: 14, goal: 10, pat: 3, seed: 83 },
+    { name: 'San Francisco', theme: 'bridges', blurb: 'Long, narrow, few bridges.', nx: 6, nz: 10, cut: 20, goal: 10, pat: 3, seed: 97 },
+    { name: 'Rome', theme: 'kingpin', blurb: 'The last job. All roads lead here.', nx: 6, nz: 10, cut: 22, goal: 12, pat: 4, seed: 101 }
   ];
   HT.LEVELS.forEach((L, i) => { L.par = Math.round(L.goal * 3.6 + 10); L.cash = L.goal * 200; L.quick = Math.max(1.8, 2.4 - i * .06); L.base = 3.9 + i * .05; });
   HT.ENDLESS = { name: 'Endless heat', blurb: 'No safehouse. No end.', nx: 5, nz: 8, cut: 6, goal: Infinity, pat: 1, seed: 0, quick: 2.2, base: 3.9 };
@@ -45,6 +45,21 @@ window.HT = {};
     { name: 'Blackout', body: '#15171c', stars: 24, neon: '#ff3d8b' },
     { name: 'Kingpin Gold', body: '#e0b040', stars: 30, metal: true, neon: '#ffe08a' }
   ];
+  /* car bodies (built in cars.js by key); paint comes from SKINS unless the model has a fixed livery */
+  HT.MODELS = [
+    { key: 'muscle', name: "Muscle '69", tag: '60s fastback', stars: 0 },
+    { key: 'bug', name: 'Bug', tag: '60s air-cooled beetle', stars: 0 },
+    { key: 'taxi', name: 'Kaali-Peeli', tag: 'Bombay cab · fixed livery', stars: 0, fixed: true },
+    { key: 'hatch', name: 'Hatch GT', tag: '80s hot hatch', stars: 4 },
+    { key: 'amby', name: 'Ambassador', tag: '50s Indian sedan', stars: 7 },
+    { key: 'pickup', name: 'Pickup', tag: 'American workhorse', stars: 10 },
+    { key: 'van', name: 'Bubble Van', tag: '60s split-screen bus', stars: 13 },
+    { key: 'rally', name: 'Rally 4x4', tag: '80s rally box', stars: 16 },
+    { key: 'gbox', name: 'G-Box', tag: 'boxy luxury off-roader', stars: 20 },
+    { key: 'wedge', name: 'Wedge', tag: '80s wedge supercar', stars: 25 }
+  ];
+  if (!(HT.save.model >= 0 && HT.save.model < HT.MODELS.length)) HT.save.model = 0;
+  HT.save.model |= 0;
 
   /* ---------------- audio ----------------
      Everything is synthesized with Web Audio — no files.
@@ -56,7 +71,7 @@ window.HT = {};
        cash, whoosh, nitro, screech, crash, stinger(name, delay), intro(len), go, heatUp, chopperIn, spotted,
        badge, safehouse, jewelSpawn, jewel, jewelLost, copNear(dist, pan), chopper(level, pan), loopsOff, duck,
        ui('click'|'back'|'select'|'locked'|'hover'|'toggle')                                                      */
-  const A = HT.audio = { ctx: null, layer: 1, mode: null, mood: null, wantMusic: null, tOff: 0, queued: 0, seqTimer: null };
+  const A = HT.audio = { ctx: null, layer: 1, lv: 1, gSteps: 0, mode: null, mood: null, wantMusic: null, tOff: 0, queued: 0, seqTimer: null };
   const clamp = HT.clamp, mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   const LOOK = .16, TICK = 25;
   A.t = () => A.ctx.currentTime + A.tOff;
@@ -107,7 +122,7 @@ window.HT = {};
     A.dly.connect(dlp); dlp.connect(fb); fb.connect(A.dly); dlp.connect(P(.0, G(.5, A.musIn)));
     A.dlyIn = G(1, A.dly);
     A.grp = {};
-    ['drums', 'hats', 'bass', 'pad', 'arp', 'lead'].forEach(k => { A.grp[k] = G(0, A.musIn); });
+    ['drums', 'hats', 'bass', 'pad', 'arp', 'lead', 'drone', 'rise', 'str'].forEach(k => { A.grp[k] = G(0, A.musIn); });
     A.pump = G(1, A.grp.pad);           /* pad + bass sidechain "pump" on kicks */
     A.pumpB = G(1, A.grp.bass);
     A.apply(); A.mixTo(true);
@@ -205,7 +220,7 @@ window.HT = {};
   /* ================= MUSIC =================
      A-minor heist groove, i–VI–iv–V (Am F Dm E), 8-bar loop of 16ths.
      mode 'title' : 92 bpm, pads + sub + soft arp, drums creep in later in the loop
-     mode 'game'  : 112 bpm (116 at max heat), layers 1..4 add drums/hats/arp/lead
+     mode 'game'  : separate suspense score (see GAME SCORE below), 114..126 bpm by heat layer
      mood 'after' : after busted / clear — drums drop out, just pads + bass   */
   const PROG = [
     { r: 33, ch: [57, 60, 64] },   // Am
@@ -223,15 +238,16 @@ window.HT = {};
   const MIX = {
     title: { drums: .5, hats: .45, bass: .8, pad: 1, arp: .6, lead: 0, lp: 2600 },
     after: { drums: 0, hats: 0, bass: .7, pad: 1, arp: .25, lead: 0, lp: 1100 },
-    1: { drums: .75, hats: .6, bass: .95, pad: .9, arp: 0, lead: 0, lp: 2600 },
-    2: { drums: .95, hats: .8, bass: 1, pad: .75, arp: .5, lead: 0, lp: 4500 },
-    3: { drums: 1, hats: .9, bass: 1, pad: .65, arp: .75, lead: 0, lp: 8000 },
-    4: { drums: 1, hats: 1, bass: 1, pad: .6, arp: .7, lead: .65, lp: 14000 }
+    /* game layers (suspense score): groups missing here are 0 */
+    1: { drums: .8, hats: .6, bass: .9, arp: .75, drone: 1, rise: 0, str: 0, lead: 0, lp: 1700 },
+    2: { drums: .9, hats: .75, bass: 1, arp: .85, drone: .9, rise: .6, str: .7, lead: 0, lp: 3200 },
+    3: { drums: 1, hats: .85, bass: 1, arp: .85, drone: .8, rise: .85, str: .9, lead: .4, lp: 6500 },
+    4: { drums: 1, hats: 1, bass: 1, arp: .9, drone: .75, rise: 1, str: 1, lead: .85, lp: 12000 }
   };
   A.mixKey = () => A.mood === 'after' ? 'after' : A.mode === 'title' ? 'title' : A.layer;
   A.mixTo = function (now) {
     if (!A.ctx) return; const m = MIX[A.mixKey()] || MIX[1], t = A.t(), tc = now ? .01 : .7;
-    for (const k in A.grp) A.grp[k].gain.setTargetAtTime(m[k], t, tc);
+    for (const k in A.grp) A.grp[k].gain.setTargetAtTime(m[k] || 0, t, tc);
     A.musLP.frequency.setTargetAtTime(m.lp, t, now ? .01 : 1.2);
   };
 
@@ -290,6 +306,158 @@ window.HT = {};
     return lfo;
   }
 
+  /* ================= GAME SCORE: suspense / chase =================
+     E phrygian with a harmonic-minor turn (same pitch set as the A-minor menu, so stingers + 'after' still fit).
+     8-bar loop, 2 bars per section:  Em | C/E | F (bII) | B dim7 (V tension) -> back to Em.
+     Heat layers fade parts in/out over ~1 bar (A.lv glides toward A.layer one step at a time):
+       1 calm heist : low drone pad, muffled 8th pulse bass, clock tick-tock, sparse dissonant plucks
+       2 noticed    : 16th ostinato, heartbeat sub-kick, minor-2nd / tritone stabs, phrase-end noise riser
+       3 chase      : 4-on-floor kick, half-time snare, 3-3-2 staccato string stabs, shepard riser, 16th hats
+       4 max heat   : 126 bpm, alarm klaxon motif (m2 + tritone), claps, snare rolls, open hats, denser stabs
+     Voices are capped (CAP) — non-essential hits are skipped when the scheduler is already busy. */
+  const SEC = [
+    { r: 40, dr: [52, 59, 67], st: [64, 67, 71], pl: [71, 72, 76, 79] },   // Em
+    { r: 36, dr: [52, 60, 67], st: [64, 67, 72], pl: [72, 71, 76, 79] },   // C/E
+    { r: 41, dr: [53, 60, 65], st: [65, 69, 72], pl: [72, 77, 76, 69] },   // F  (phrygian bII)
+    { r: 35, dr: [51, 57, 66], st: [63, 66, 69], pl: [75, 74, 78, 69] }    // B dim (D# F# A) -> Em
+  ];
+  const OST = [0, 0, 12, 0, 0, 0, 1, 0, 0, 0, 12, 0, 0, 1, 0, 0];   // root / octave / minor-2nd flick
+  const ACC = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0];      // 3-3-2 accents
+  const PLK1 = { 6: [0, 0], 11: [1, 0], 22: [2, 0], 23: [2, 1], 29: [3, 0] };   // [chord idx, semitone rub] over 2 bars
+  const PLK2 = { 2: [3, 0], 14: [1, 1], 18: [0, 0], 26: [3, 6] };
+  const TBG = [0, 114, 118, 122, 126];
+  const CAP = 26; let vox = [];
+  function room(end, prio) {
+    const now = A.t();
+    if (vox.length > 10) vox = vox.filter(e => e > now);
+    if (vox.length >= CAP && !prio) return false;
+    vox.push(end); return true;
+  }
+  A.voices = () => { const now = A.t(); return vox.filter(e => e > now).length; };
+
+  function drone(t, notes, dur, v) {
+    const end = t + dur + 2.6; if (!room(end, 1)) return;
+    const g = G(0, A.grp.drone), f = F('lowpass', 520, .9, g);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 1.4); g.gain.setTargetAtTime(.0001, t + dur, .6);
+    O('sine', .09 + Math.random() * .05, t, end, G(170, f.frequency));      // slow breathing filter
+    notes.forEach((m, i) => { O(i ? 'triangle' : 'sawtooth', mtof(m), t, end, f).detune.value = (i - 1) * 6; });
+    O('sine', mtof(notes[0] - 12), t, end, G(.9, g));
+    g.connect(G(.7, A.revIn));
+  }
+  function pulse(t, m, dur, v, cut) {
+    const end = t + dur + .08; if (!room(end, 1)) return;
+    const g = G(0, A.pumpB), f = F('lowpass', cut * 2.6, 6, g);
+    f.frequency.setValueAtTime(cut * 2.6, t); f.frequency.exponentialRampToValueAtTime(cut, t + .07);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .005); g.gain.setTargetAtTime(.0001, t + dur * .6, .03);
+    O('sawtooth', mtof(m), t, end, f);
+    O('sine', mtof(m - 12), t, end, G(.8, g));
+  }
+  function tick(t, v, hi, pan) {
+    if (!room(t + .05)) return;
+    const g = G(0, P(pan, A.grp.hats)), f = F('bandpass', hi ? 3400 : 2500, 9, g);
+    O('square', hi ? 1700 : 1250, t, E(g, t, v, .028, .001), f);
+  }
+  function pluck(t, m, v, cut, len) {
+    len = len || .55; const end = t + len + .05; if (!room(end)) return;
+    const g = G(0, A.grp.arp), f = F('lowpass', cut, 4, g);
+    f.frequency.setValueAtTime(cut * 2.5, t); f.frequency.exponentialRampToValueAtTime(cut * .5, t + len);
+    E(g, t, v, len, .002);
+    O('triangle', mtof(m), t, end, f); O('sawtooth', mtof(m), t, end, G(.35, f)).detune.value = 7;
+    g.connect(G(.6, A.dlyIn)); g.connect(G(.5, A.revIn));
+  }
+  function stab(t, notes, dur, v, cut) {
+    const end = t + dur + .14; if (!room(end)) return;
+    const g = G(0, A.grp.str), f = F('lowpass', cut, 1.5, g);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.setTargetAtTime(.0001, t + dur, .03);
+    notes.forEach((m, i) => { O('sawtooth', mtof(m), t, end, f).detune.value = i & 1 ? 7 : -7; });
+    g.connect(G(.35, A.revIn));
+  }
+  function heart(t, v) {
+    if (!room(t + .36, 1)) return;
+    const g = G(0, A.grp.drums), end = E(g, t, v, .3, .004), o = O('sine', 78, t, end, g);
+    o.frequency.exponentialRampToValueAtTime(38, t + .2);
+    const o2 = O('triangle', 150, t, end, G(.22, g)); o2.frequency.exponentialRampToValueAtTime(70, t + .12);   // audible on phone speakers
+  }
+  function riser(t, dur, v) {
+    const end = t + dur + .05; if (!room(end, 1)) return;
+    const g = G(0, A.grp.rise), f = F('bandpass', 300, 2.5, g);
+    f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(6000, t + dur);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur * .95); g.gain.linearRampToValueAtTime(.0001, t + dur + .03);
+    Nz(t, end, f, true);
+    g.connect(G(.5, A.revIn));
+  }
+  /* shepard riser: one voice per bar, each glides 4 octaves over 4 bars under a bell envelope -> endless climb */
+  function shep(t, dur, v) {
+    const end = t + dur + .05; if (!room(end, 1)) return;
+    const g = G(0, A.grp.rise), f0 = mtof(40), o = O('triangle', f0, t, end, g);
+    o.frequency.exponentialRampToValueAtTime(f0 * 16, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur * .5); g.gain.linearRampToValueAtTime(0, t + dur);
+    g.connect(G(.4, A.revIn));
+  }
+  function alarm(t, m, dur, v) {
+    const end = t + dur + .1; if (!room(end)) return;
+    const g = G(0, A.grp.lead), f = F('bandpass', 1500, 2, g);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.setTargetAtTime(.0001, t + dur * .8, .03);
+    const o = O('square', mtof(m - .5), t, end, f); o.frequency.exponentialRampToValueAtTime(mtof(m), t + .06);
+    g.connect(G(.3, A.dlyIn));
+  }
+  function impact(t, v) {
+    if (!room(t + 1.3, 1)) return;
+    const g = G(0, A.grp.drums), o = O('sine', 90, t, E(g, t, v, 1.2, .003), g); o.frequency.exponentialRampToValueAtTime(30, t + .9);
+    const ng = G(0, A.grp.drums); Nz(t, E(ng, t, v * .35, .5, .002), F('lowpass', 900, .5, ng));
+    g.connect(G(.5, A.revIn)); ng.connect(G(.5, A.revIn));
+  }
+
+  function playGame(s, t, spb) {
+    const bar = s >> 4, st = s & 15, sec = (bar >> 1) & 3, S = SEC[sec], L = A.layer;
+    if (A.lvSnap) { A.lvSnap = false; A.lv = L; }
+    A.lv += clamp(L - A.lv, -1 / 16, 1 / 16);                 // ~1 bar crossfade per layer step
+    const on = k => clamp(A.lv - k + 1, 0, 1), o2 = on(2), o3 = on(3), o4 = on(4);
+    A.gSteps++;
+    if (A.fill && st === 0) { A.fill = false; if (L >= 2) { impact(t, .55); if (L >= 3) cymbal(t, .09); } }
+    /* drone pad: one long voice per section, overlapping attack/release crossfade */
+    if (st === 0 && !(bar & 1)) drone(t, S.dr, 32 * spb, .06);
+    /* pulse ostinato: 8ths at calm, 16ths fade in from layer 2, 3-3-2 accents from layer 3 */
+    const cut = 200 + 160 * A.lv, n = S.r + OST[st], acc = ACC[st];
+    if (!(st & 1)) pulse(t, n, 1.5 * spb, .2 + .07 * acc * o3, cut);
+    else if (o2 > .04) pulse(t, n, .8 * spb, .12 * o2 * (1 + .5 * acc * o3), cut);
+    /* clock: tick-tock 8ths, ghost 16ths; real hats from layer 3 */
+    if (!(st & 1)) tick(t, (st & 3) ? .03 : .045, !(st & 2), .25);
+    else if (o2 > .04) tick(t, .016 * o2, true, -.2);
+    if (o3 > .04) hat(t, ((st & 3) === 2 ? .07 : .03) * o3, o4 > .5 && (st === 6 || st === 14), -.15);
+    /* sparse dissonant plucks */
+    const s32 = st + ((bar & 1) << 4), p1 = PLK1[s32], p2 = PLK2[s32];
+    if (p1 && Math.random() < .8) pluck(t, S.pl[p1[0]] + p1[1], .05, 1300 + 500 * A.lv);
+    if (p2 && o2 > .04 && Math.random() < .85) pluck(t, S.pl[p2[0]] + p2[1] - 12, .045 * o2, 1500 + 500 * A.lv);
+    /* heartbeat: soft thump at calm, lub-dub from layer 2 */
+    if (st === 0 && !(bar & 1) && o2 < .5) heart(t, .3);
+    if (o2 > .04 && (st === 0 || st === 8)) heart(t, .55 * o2);
+    if (o2 > .04 && (st === 3 || st === 11)) heart(t, .34 * o2);
+    /* tension stabs: minor-2nd / tritone cluster at the end of each 2-bar section */
+    if (o2 > .04 && (bar & 1) && st === 14) stab(t, [S.r + 24, S.r + (sec & 1 ? 30 : 25), S.r + 36], 2 * spb, .05 * o2, 1700);
+    if (o2 > .04 && !o3 && (st === 0 || st === 6)) stab(t, S.st, .5 * spb, .03 * o2, 900);
+    /* noise riser into each 4-bar phrase (and every 2 bars at max heat) */
+    if (o2 > .04 && st === 0 && (bar & 3) === 3) riser(t, 16 * spb, .05 * o2);
+    if (o4 > .04 && st === 8 && (bar & 3) === 1) riser(t, 8 * spb, .05 * o4);
+    /* driving chase: kick, half-time snare, staccato strings, shepard riser */
+    if (o3 > .04) {
+      if (!(st & 3)) kick(t, .8 * o3);
+      if (st === 8) snare(t, .26 * o3);
+      if (acc) stab(t, S.st, .5 * spb, .045 * o3, 900 + 900 * o4);
+      if (st === 0) shep(t, 64 * spb, .028 * o3);
+    }
+    /* max heat: klaxon motif (E-F rub, then E-Bb tritone call), claps, rolls, denser strings */
+    if (o4 > .04) {
+      if (!(bar & 1) && st < 8 && !(st & 1)) alarm(t, st & 2 ? 77 : 76, 1.7 * spb, .05 * o4);
+      if ((bar & 1) && st === 8) alarm(t, 76, 1.8 * spb, .05 * o4);
+      if ((bar & 1) && st === 10) alarm(t, 70, 5 * spb, .045 * o4);
+      if (st === 4 || st === 12) clap(t, .18 * o4);
+      if ((bar & 3) === 3 && st >= 12) snare(t, (.08 + (st - 12) * .05) * o4);
+      if (st === 14 && (bar & 1)) kick(t, .5 * o4);
+      if (!acc && !(st & 1)) stab(t, S.st, .4 * spb, .03 * o4, 1600);
+    }
+  }
+
   A.play = function (s, t, spb) {
     const bar = s >> 4, st = s & 15, C = PROG[bar & 3], md = A.mixKey();
     if (st & 1) t += spb * .1;            // a touch of swing on the off-16ths
@@ -309,30 +477,7 @@ window.HT = {};
       if ((st & 3) === 0) arp(t, an(s >> 2), .03, 1100, 'triangle');
       return;
     }
-    const L = A.layer;
-    if (A.fill && st === 0) { A.fill = false; if (L >= 2) cymbal(t, .14); }
-    /* drums */
-    if (L === 1 ? (st === 0 || st === 8 || st === 10) : (st & 3) === 0) kick(t, L === 1 ? .7 : .85);
-    if (L === 1 && st === 12) rim(t, .1);
-    if (L >= 2 && (st === 4 || st === 12)) snare(t, .32);
-    if (L >= 3 && (st === 4 || st === 12)) clap(t, .22);
-    if (L >= 2 && (bar & 3) === 3 && st >= 13) snare(t, .1 + (st - 13) * .05);
-    if (L >= 3 && s === 0) cymbal(t, .1);
-    /* hats */
-    if (L === 1) { if ((st & 3) === 2) hat(t, .09, false, .15); }
-    else if (L === 2) hat(t, (st & 3) === 2 ? .11 : .045, false, .15);
-    else { if ((st & 3) === 2) hat(t, .08, true, -.15); else hat(t, (st & 1) ? .05 : .08, false, .15); }
-    /* bass */
-    const bc = L === 1 ? 300 : L === 2 ? 420 : L === 3 ? 600 : 800;
-    if (L <= 2) { if (!(st & 1)) bass(t, C.r + ((st & 7) === 6 ? 12 : 0), 1.6 * spb, .3, bc); else if (L === 2 && (st & 3) === 3) bass(t, C.r, .8 * spb, .14, bc); }
-    else bass(t, C.r + ((st & 3) === 2 ? 12 : 0), .9 * spb, (st & 3) === 0 ? .3 : .2, bc);
-    /* pad */
-    if (st === 0) pad(t, C.ch, 16 * spb, L >= 3 ? .035 : .045);
-    /* arp */
-    if (L === 2 && !(st & 1)) arp(t, an(s >> 1), .028, 1600);
-    if (L >= 3) arp(t, an(s, (st & 8) ? 24 : 12), .028, L >= 4 ? 3200 : 2400);
-    /* lead hook at max heat */
-    if (L >= 4) { const n = LEAD[bar & 3][st]; if (n) lead(t, n[0], n[1] * spb, .05); }
+    playGame(s, t - (st & 1 ? spb * .1 : 0), spb);   // the heist score is played straight (no swing)
   };
 
   A.schedule = function (horizon) {
@@ -341,7 +486,7 @@ window.HT = {};
     if (A.next < now - .1) A.next = now + .04;         // clock stalled (tab throttled / resumed): resync, don't burst
     const until = horizon != null ? horizon : now + LOOK;
     while (A.next < until) {
-      const tb = A.mode === 'title' ? 92 : A.mood === 'after' ? 96 : A.layer >= 4 ? 116 : 112;
+      const tb = A.mode === 'title' ? 92 : A.mood === 'after' ? 96 : TBG[clamp(A.layer, 1, 4)];
       A.bpm += (tb - A.bpm) * .06;
       const spb = 15 / A.bpm;
       A.dly.delayTime.setTargetAtTime(spb * 3, A.next, .2);  // dotted-8th echo follows tempo
@@ -356,7 +501,8 @@ window.HT = {};
     if (changed) A.mood = null;
     if (!A.ctx) return;
     if (changed || !A.seqTimer) { A.step = 0; A.next = Math.max(A.next || 0, A.t() + .06); }
-    if (A.bpm == null) A.bpm = mode === 'title' ? 92 : 112;
+    if (A.bpm == null) A.bpm = mode === 'title' ? 92 : 114;
+    if (changed) A.lvSnap = true;
     A.mixTo(!A.seqTimer);
     if (!A.seqTimer) A.seqTimer = setInterval(() => { try { A.schedule(); } catch (e) { } }, TICK);
   };
@@ -367,7 +513,7 @@ window.HT = {};
   };
   A.setLayer = function (n) {
     n = clamp(n | 0 || 1, 1, 4);
-    if (n === 1 && A.mood === 'after') A.mood = null;   // a new run starts
+    if (n === 1 && A.mood === 'after') { A.mood = null; A.lvSnap = true; }   // a new run starts
     if (n > A.layer && A.mode === 'game') A.fill = true;
     A.layer = n; A.mixTo();
   };
