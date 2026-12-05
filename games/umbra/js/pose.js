@@ -122,7 +122,7 @@
   def('UPPER', G, [
     [0, null],
     [5, { px: -3, py: 68, sp: 0.42, ch: 0.06, tw: 0.45, hw: 0.2, rh: [20, -30], lh: [24, 8], hn: 0.28, rp: 0.3 }, 'io'],   // knees dip, rear hand drops, rear hip loads back
-    [9, { px: 10, py: 89, sp: 0.08, ch: -0.06, tw: 0.95, hw: 1.0, rh: [38, 6], lh: [10, 11], rp: 1, hn: 0.06 }, 'o'],        // legs + rear hip drive up through the fist
+    [9, { px: 10, py: 89, sp: 0.08, ch: -0.06, tw: 0.95, hw: 1.0, rh: [38, 6], lh: [10, 11], rp: 1, hn: 0.06 }, 'io'],        // legs + rear hip drive up through the fist
     [11, { px: 11, py: 90, sp: 0.06, ch: -0.06, tw: 1.0, hw: 1.05, rh: [40, 10], lh: [10, 11], rp: 1, hn: 0.04 }, 'l'],
     [19, { px: 3, py: 86, sp: 0.12, tw: 0.5, hw: 0.45, rh: [26, 10], rp: 0.6 }, 'io'],
     [28, null, 'io']
@@ -133,10 +133,10 @@
   def('LKICK', G, [
     [0, null],
     [4, { px: 4, py: 84, sp: 0.1, tw: 0.32, hw: 0.35, rw: 1, rf: [-26, 18], rt: 0.3, lp: 0.35, rh: [6, -8], lh: [23, 9] }, 'io'],
-    [8, { px: 16, py: 86, sp: -0.04, tw: 0.8, hw: 1.0, rw: 1, rf: [30, 40], rt: 0.6, rh: [-22, -30], lh: [20, 11], lp: 0.65 }, 'io'],
+    [8, { px: 16, py: 86, sp: -0.04, tw: 0.8, hw: 1.0, rw: 1, rf: [30, 40], rt: 0.6, rh: [-8, -32], lh: [20, 11], lp: 0.65 }, 'io'],
     [11, { px: 26, py: 87, sp: -0.22, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [75, 33], rt: 1, rh: [-26, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'o'],
     [13, { px: 26, py: 87, sp: -0.25, ch: -0.04, tw: 1.0, hw: 1.2, rw: 1, rf: [77, 31], rt: 1, rh: [-27, -44], lh: [15, 13], lp: 0.75, hn: 0.24 }, 'l'],
-    [20, { px: 10, py: 85, sp: -0.04, tw: 0.5, hw: 0.6, rw: 1, rf: [16, 28], rt: 0.4, rh: [0, -14], lp: 0.45 }, 'io'],
+    [20, { px: 10, py: 85, sp: -0.04, tw: 0.5, hw: 0.6, rw: 1, rf: [16, 28], rt: 0.4, rh: [8, -16], lp: 0.45 }, 'io'],
     [25, { px: 1, py: 85, sp: 0.1, tw: 0.25, hw: 0.3, rw: 0.6, rf: [-22, 9], rh: [10, 0], lp: 0.1 }, 'io'],
     [30, null, 'io']
   ]);
@@ -174,7 +174,7 @@
     [0, null],
     [4, { px: 5, py: 83, sp: 0.26, tw: 0.4, lh: [50, 6], rh: [45, 3], hn: 0.25 }, 'o'],
     [8, { px: 8, py: 82, sp: 0.3, tw: 0.45, lh: [56, 6], rh: [52, 4], hn: 0.25 }, 'l'],
-    [16, { px: 4, py: 84, sp: 0.2, tw: 0.3, lh: [36, 8], rh: [26, 6] }, 'io'],
+    [16, { px: -4, py: 84, sp: 0.08, tw: 0.3, lh: [36, 8], rh: [26, 6] }, 'io'],   // recover: hips settle back over the feet after the reach
     [26, null, 'io']
   ]);
   var CL = P.CLINCH = ext(G, { px: 6, py: 84, sp: 0.3, ch: 0.1, tw: 0.5, hw: 0.3, hn: 0.3, lh: [41, -3], rh: [38, -5], rp: 0.4 });
@@ -219,9 +219,9 @@
     [0, null],
     [6, { px: 2, py: 62, sp: 0.46, ch: 0.04, tw: 0.4, lh: [27, -9], rh: [19, -11], hn: -0.1, rp: 0.6 }, 'io'],            // level change
     [9, { px: 8, py: 54, sp: 0.66, ch: 0.04, tw: 0.4, lw: 1, lf: [30, 22], rw: 1, rf: [-40, 8], lh: [34, -26], rh: [28, -24], hn: -0.3, rp: 0.9 }, 'io'],  // lead knee drives, foot in the air
-    [12, { px: 16, py: 42, sp: 0.88, ch: 0.04, tw: 0.4, lw: 0, lp: 0, rw: 1, rf: [-48, 6], rp: 1, lh: [42, -42], rh: [36, -38], hn: -0.55 }, 'o'], // penetration step lands
-    [22, { px: 22, py: 40, sp: 1.0, ch: 0.04, tw: 0.4, lw: 0, rw: 1, rf: [-58, 6], rp: 1, lh: [48, -46], rh: [43, -42], hn: -0.6 }, 'l'],
-    [34, { px: 8, py: 64, sp: 0.5, tw: 0.3, lw: 0, rw: 0.6, rf: [-34, 7], lh: [30, -6], rh: [22, -6], hn: -0.1 }, 'io'],
+    [12, { px: 16, py: 42, sp: 0.88, ch: 0.04, tw: 0.4, lw: 1, lf: [40, 7], lp: 0, rw: 1, rf: [-48, 6], rp: 1, lh: [42, -42], rh: [36, -38], hn: -0.55 }, 'o'], // penetration step lands
+    [22, { px: 22, py: 40, sp: 1.0, ch: 0.04, tw: 0.4, lw: 1, lf: [42, 7], rw: 1, rf: [-58, 6], rp: 1, lh: [48, -46], rh: [43, -42], hn: -0.6 }, 'l'],
+    [34, { px: 8, py: 64, sp: 0.5, tw: 0.3, lw: 0.6, lf: [30, 7], rw: 0.6, rf: [-34, 7], lh: [30, -6], rh: [22, -6], hn: -0.1 }, 'io'],
     [48, null, 'io']
   ]);
   var SPR = ext(G, { px: -26, py: 25, sp: 1.28, ch: 0.05, tw: 0.4, hn: -0.35, lw: 1, lf: [-62, 6], rw: 1, rf: [-92, 6], lp: 1, rp: 1, lh: [36, -40], rh: [30, -38], lk: 1, rk: 1 });
@@ -342,8 +342,8 @@
   ]);
   def('STAG', G, [
     [0, null],
-    [2, { px: -8, py: 80, sp: -0.3, ch: -0.22, hn: -0.85, tw: 0.5, lh: [30, -18], rh: [0, -28], rp: 0.6 }, 'o'],
-    [10, { px: -8, py: 70, sp: -0.08, ch: 0, hn: -0.3, tw: 0.4, lh: [24, -34], rh: [6, -38], lk: 1 }, 'io'],               // knees go
+    [2, { px: -8, py: 80, sp: -0.3, ch: -0.22, hn: -0.85, tw: 0.5, lh: [30, -18], rh: [18, -20], rp: 0.6 }, 'o'],   // rear hand stays in front of the body as it drops (no elbow swing through the shoulder)
+    [10, { px: -8, py: 66, sp: -0.08, ch: 0, hn: -0.3, tw: 0.4, lh: [24, -34], rh: [12, -38], lk: 1 }, 'io'],               // knees go
     [18, { px: -4, py: 74, sp: 0.18, hn: 0.35, tw: 0.3, lh: [22, -26], rh: [8, -30] }, 'io'],                              // head drops
     [28, { px: -2, py: 82, sp: 0.12, hn: 0.2, lh: [22, 0], rh: [10, 0] }, 'io'],
     [36, null, 'io']
@@ -393,8 +393,8 @@
   var KOL = ext(LIE, { px: -36, py: 11, sp: -1.56, hn: 0.25, lh: [-44, 4], rh: [-26, -8], lf: [44, 8], rf: [36, 6], lt: 0.7, rt: 0.7 });
   def('KO', G, [
     [0, null],
-    [2, { px: -5, sp: -0.25, ch: -0.25, hn: -0.95, lh: [30, 4], rh: [4, -6] }, 'o'],                                       // lights out
-    [6, { px: -6, py: 80, sp: -0.2, hn: -0.6, lh: [16, -48], rh: [-4, -50], le: -1, re: -1, lr: 1, rr: 1 }, 'io'],           // arms go limp
+    [2, { px: -5, sp: -0.25, ch: -0.25, hn: -0.95, lh: [30, 4], rh: [18, -4] }, 'o'],                                       // lights out
+    [6, { px: -6, py: 80, sp: -0.2, hn: -0.6, lh: [16, -48], rh: [8, -50], le: -1, re: -1, lr: 1, rr: 1 }, 'io'],           // arms go limp
     [13, { px: -10, py: 52, sp: -0.32, hn: -0.25, lw: 1, lf: [28, 7], rw: 1, rf: [-4, 7], lp: 0, rp: 0, lh: [6, -50], rh: [-14, -48], le: -1, re: -1 }, 'i'],
     [22, { px: -26, py: 20, sp: -1.0, hn: 0.1, lw: 1, lf: [30, 26], rw: 1, rf: [18, 14], lh: [-16, 22], rh: [-34, 10], le: -1, re: -1, lt: 0.5, rt: 0.5 }, 'i'],
     [28, ext(KOL, { lf: [36, 22], rf: [30, 12], hn: 0.35 }), 'i'],

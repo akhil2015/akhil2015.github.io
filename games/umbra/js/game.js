@@ -162,31 +162,32 @@
   G.setInput = function (player, bits) { G.inject[player] = bits == null ? null : bits & 255; };
 
   /* ---------- events ---------- */
-  var HEAVY = {}; [M.CROSS, M.HOOK, M.UPPER, M.BKICK, M.HKICK, M.KNEE, M.SHOOT].forEach(function (m) { HEAVY[m] = 1; });
+  var MUSEV = { roundStart: 1, fight: 1, roundEnd: 1, ko: 1, eclipse: 1, eclipseStamp: 1, eclipseMiss: 1, mercy: 1, end: 1 };
   function onEvent(e, s) {
     var t = e.t || e.type;
     if (R.fx) R.fx(e, s);
     if (!A) return;
     switch (t) {
-      case 'swing': A.sfx('swing', { heavy: HEAVY[e.mv] }); break;
+      case 'swing': A.sfx('swing', e); break;   // audio reads the move from the event (never mutate sim events: rollback)
       case 'hit':
         A.sfx('hit', e);
         if (e.ctr && G.mode !== 'demo') UI.flash('COUNTER');
         if (navigator.vibrate && G.mode !== 'demo' && (G.info.you === 1 - e.p)) try { navigator.vibrate(e.hv >= 2 ? 40 : 15); } catch (x) {}
         break;
-      case 'block': A.sfx('block'); break;
-      case 'whiff': A.sfx('whiff'); break;
+      case 'block': A.sfx('block', e); break;
+      case 'whiff': A.sfx('whiff', e); break;
       case 'step': A.sfx('step'); break;
       case 'clinch': case 'td': case 'trip': case 'pummel': A.sfx('grab'); if (t === 'td' && G.mode !== 'demo') UI.flash('TAKEDOWN'); break;
       case 'sprawl': A.sfx('grab'); A.sfx('roar', { v: 0.4, d: 1 }); if (G.mode !== 'demo') UI.flash('SPRAWL'); break;
       case 'slam': A.sfx('slam'); break;
       case 'special': case 'super': if (G.mode === 'train' && UI.logSpecial) UI.logSpecial(SIM.moveName(e.mv).split('.').pop().replace(/_/g, ' ')); if (t === 'super') A.sfx('roar', { v: 0.5, d: 1 }); break;
-      case 'eclipse': A.sfx('boom'); break;                                // cut to black, boom, silence; the renderer draws the cinematic
+      case 'eclipse': A.sfx('boom'); if (A.duck) A.duck(0.8, 2500); break;   // the music's eclipse stinger comes via MMA.music.event below                                // cut to black, boom, silence; the renderer draws the cinematic
       case 'eclipseStamp': A.sfx('stamp'); A.sfx('roar', { v: 1.2, d: 4 }); break;
       case 'eclipseMiss': A.sfx('kd'); break;
       case 'mercy': A.sfx('bow'); break;
       case 'mercyStamp': A.sfx('stamp'); A.sfx('roar', { v: 0.7, d: 4 }); break;
-      case 'clang': case 'clash': A.sfx('block'); break;
+      case 'clang': case 'clash': A.sfx(t, e); break;
+      case 'parry': case 'proj': case 'catch': case 'projret': case 'guardbreak': A.sfx(t, e); break;   // audio dedupes these against its own state.ev scan
       case 'kd': A.sfx('kd'); if (G.mode !== 'demo') UI.flash('KNOCKDOWN'); break;
       case 'ko': A.sfx('ko'); if (s && s.ecl === 1) A.sfx('hush'); break;
       case 'fight': A.sfx('bell', { n: 1 }); break;
@@ -194,6 +195,7 @@
       case 'decision': case 'end': A.sfx('roar', { v: 1, d: 3 }); break;
       case 'escape': case 'standup': case 'refstand': A.sfx('grab'); break;
     }
+    if (MUSEV[t] && MMA.music && MMA.music.event && G.mode !== 'demo') { try { MMA.music.event(t, e); } catch (er) {} }   // frame-accurate stingers (online events arrive deduped from net.newEvents)
   }
 
   /* ---------- fixed step ---------- */
@@ -216,6 +218,7 @@
       onEvent(evs[i], s);
       if ((evs[i].t || evs[i].type) === 'end' && endFrame < 0) endFrame = evs[i].frame != null ? evs[i].frame : s.frame;
     }
+    if (s && A && A.frame) A.frame(s);   // projectile flight loops, draw/sheathe cues, unforwarded events (deduped in audio.js)
     if (s && A) {
       var lowHp = Math.min(s.p[0].hp, s.p[1].hp);
       A.tension(s.ph === PH.FIGHT ? (s.round - 1) * 0.25 + (1 - lowHp / 1000) * 0.6 + (s.tm < 900 ? 0.2 : 0) : 0.1);

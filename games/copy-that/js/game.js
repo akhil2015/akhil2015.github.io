@@ -810,6 +810,7 @@
       if (!ptr || e.pointerId !== ptr.id) return;
       const tap = !ptr.swiped && performance.now() - ptr.t0 < 250 && ptr.maxD < 12; ptr = null;
       if (!tap || !active()) return;
+      const now = performance.now(); if (now - (listen.lastTap || 0) < 350) { listen.lastTap = now; return; } listen.lastTap = now;   // rapid double tap: ignore the second
       if (state === 'intro') stateT = Math.max(stateT, introLen); else nitro();
     });
     el.addEventListener('pointercancel', () => { ptr = null; });

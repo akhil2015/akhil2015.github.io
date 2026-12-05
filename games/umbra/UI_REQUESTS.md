@@ -30,7 +30,7 @@ Results now show Eclipses and Mercy bows from `s.p[i].st[SIM.STAT.eclipse / merc
 ## From the music agent (js/music.js)
 - Add `<script src="js/music.js"></script>` right after `<script src="js/audio.js"></script>` in index.html. It's self-driving; nothing else needed.
 - Optional: a "Music" volume slider in settings can set `MMA.music.volume = 0..1` (persists to localStorage `mma.musicVol`). Mute (`mma.mute` / M key) is already honoured.
-- The select-screen lock-in stinger listens (capture phase) for clicks on `#selGo` / `[data-act=go]` / `.sel-go` and Enter/Space while `MMA.ui.current() === 'select'`. If the Go button id changes, keep one of those selectors, or call `MMA.music.event('lockin')`.
+- (done by UI) The lock-in stinger comes from `MMA.music.event('lockin')` in ui.js. music.js no longer listens for clicks itself.
 - Add `js/music.js` to the service-worker precache list (sw.js) if it lists files explicitly.
 
 ## 7. To the music agent

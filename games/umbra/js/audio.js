@@ -204,6 +204,7 @@
   /* ---------- voice primitives ---------- */
   var cur = null;   // per-sound output: { node, fx }
   var voices = [], MAXV = 22;
+  A.voiceLimit = function (n) { if (n != null) MAXV = n | 0; return MAXV; };   // tests: lift the cap when stepping faster than real time
   function begin(dur, prio, pan, fx) {
     var t = now();
     if (!offline) {

@@ -378,7 +378,9 @@ body.tall .vs-splash .vmid { position: absolute; left: 0; right: 0; top: 41vh; }
   .ml td.t { grid-column: 1 / -1; }
   .ml td.t:empty { display: none; }
   .ml-tp { grid-template-columns: 1fr; }
-  .ml-hero { flex-wrap: wrap; } .ml-hero .in { width: 100%; padding-left: 48px; }
+  .ml-hero { flex-wrap: wrap; } .ml-hero .in { flex: 1 0 100%; padding-left: 48px; }
+  .ml-hero > svg { width: 28px; height: 28px; }
+  .ml-hero .in .nt { flex-wrap: wrap; row-gap: 6px; }
 }
 /* notation chips */
 .nt { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; vertical-align: middle; }
@@ -416,7 +418,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 
 /* ---------- how to play ---------- */
 .how { height: min(680px, 100%); }
-.how-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 12px; flex: none; scrollbar-width: none; touch-action: pan-x; }
+.how-tabs { position: relative; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 12px; flex: none; scrollbar-width: none; touch-action: pan-x; }
 .how-tabs::-webkit-scrollbar { display: none; }
 .how-tabs button { flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--dim); font: 700 13px var(--hfont); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .how-tabs button.on { background: var(--ink); color: #120a10; border-color: var(--ink); }
@@ -644,3 +646,33 @@ body.eclipse-window #hud .side, body.eclipse-window #meters { opacity: .35; }
 /* reduce motion */
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* portrait cards: keep the Eclipse name, drop the input chips and range (they live in the move list) */
+@media (max-width: 600px) { body.tall .pcard .kit .ecl .nt, body.tall .pcard .kit .ecl .rng { display: none; } }
+/* narrow phones: keep action labels on one line, give the HUD name room */
+@media (max-width: 420px) {
+  #results .actions .btn, #pause .actions .btn { white-space: nowrap; padding: 0 12px; gap: 8px; font-size: 15px; }
+  .you { display: none !important; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .pcard .kit .ecl .nt, .pcard .kit .ecl .rng { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .ecl-ill { padding: 10px 14px !important; gap: 14px !important; }
+  .ecl-ill > svg { width: 56px !important; height: 56px !important; }
+  .ecl-ill h4 { font-size: 20px !important; }
+}
+#results .actions .btn, #pause .actions .btn { white-space: nowrap; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .pcard .kit dt { font-size: 9px; line-height: 1.1; }
+  .pcard .kit dd { line-height: 1.15; }
+  .pcard .kit > div { margin-bottom: 2px; }
+  #results .panel { padding-bottom: 16px; }
+}
+/* phone portrait: Move list becomes a corner icon button so it never clips at the card bottom */
+@media (max-width: 600px) {
+  body.tall .pcard .pbtns { position: absolute; bottom: 10px; left: 14px; margin: 0; gap: 6px; }
+  body.tall .pcard .pbtns .chip + .chip { display: none; }
+  body.tall .pcard .pbtns .chip { width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  body.tall .pcard .pbtns .chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}

@@ -122,7 +122,7 @@
   function Engine(ctx, out, clock) {
     var E = this;
     E.ctx = ctx; E.clock = clock || function () { return ctx.currentTime; };
-    E.sr = ctx.sampleRate; E.cache = {}; E.vEnd = []; E.cap = 40;
+    E.sr = ctx.sampleRate; E.cache = {}; E.vEnd = []; E.cap = 32;
     function G(v, to) { var g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }
     E.G = G;
     // master: mix -> pause lowpass -> duck -> volume -> limiter -> out
@@ -226,7 +226,7 @@
   P.room = function (t, end, prio) {
     var v = this.vEnd, now = this.clock(), i;
     for (i = v.length - 1; i >= 0; i--) if (v[i] < now) v.splice(i, 1);
-    if (v.length >= this.cap && (prio || 0) < 2) return false;
+    if (v.length >= this.cap && (prio || 0) < 2 || v.length >= this.cap - 8 && !prio) return false;   // hats/shakers go first
     v.push(end);
     return true;
   };
@@ -1087,12 +1087,14 @@
       case 'lockin': M.stinger('lockin'); break;
     }
   }
-  // engine hook: MMA.music.event(type, e) from game.js onEvent; once called, inferred stingers are switched off
+  // hooks: game.js onEvent forwards the match events (the first one switches off the inferred stingers);
+  // ui.js sends 'lockin' on the select screen
   // audio.js forwards game.js's A.music(on) / A.tension(v) here; the director infers everything itself
   M.setOn = function (on) { if (!on) M.stop(600); };
   M.setTension = function (v) { M.tensionHint = v; };
+  var GAME_EV = { roundStart: 1, fight: 1, roundEnd: 1, ko: 1, eclipse: 1, eclipseStamp: 1, eclipseMiss: 1, mercy: 1, end: 1 };
   M.event = function (type, e) {
-    hooked = true;
+    if (GAME_EV[type]) hooked = true;   // UI-only calls (lockin / pause / resume) don't switch off the inferred match stingers
     if (type === 'ko' && MMA.game && MMA.game.state && MMA.game.state.ecl === 1) { fire('ko', e); fire('dazed', e); return; }
     fire(type, e);
   };
@@ -1148,15 +1150,7 @@
       M.setIntensity(0);
     }
   }
-  // select-screen lock-in: the Go button / Enter while on the select screen
-  function lockHook(ev) {
-    var U = MMA.ui; if (!U || !U.current || U.current() !== 'select') return;
-    if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
-    if (ev.type === 'click' && !(ev.target && ev.target.closest && ev.target.closest('#selGo, [data-act=go], .sel-go'))) return;
-    fire('lockin');
-  }
-  addEventListener('click', lockHook, true);
-  addEventListener('keydown', lockHook, true);
+  M._direct = direct;   // tests: run one director pass without waiting for rAF
   var rafOn = false;
   function loop() { try { direct(); } catch (e) { if (window.console) console.warn('music director', e); } requestAnimationFrame(loop); }
   function boot() {

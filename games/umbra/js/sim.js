@@ -48,7 +48,7 @@
   d('HKICK', { t: T_ATK, pl: 2, s: 18, a: 4, r: 25, z: 0, dmg: 150, reach: 114, cost: 100, step: 7, hv: 2, kb: 5 });
   d('KNEE', { t: T_ATK, pl: 2, s: 9, a: 4, r: 17, z: 1, dmg: 90, reach: 74, cost: 60, step: 12, hv: 1, kb: 3, up: 1, sd: 60 });
   d('GRAB', { t: T_ATK, pl: 1, s: 6, a: 4, r: 16, z: -1, reach: 76, cost: 40, step: 9, grab: 1 });
-  d('SHOOT', { t: T_ATK, pl: 1, s: 12, a: 10, r: 26, z: -1, reach: 68, cost: 110, step: 0, shot: 1 });
+  d('SHOOT', { t: T_ATK, pl: 1, s: 12, a: 10, r: 26, z: -1, reach: 68, cost: 110, step: 0, shot: 1, phys: { offBalance: [5, 26] } });   // the shot is an all-in dive (physics QA exemption; the sim ignores phys)
   d('SPRAWL', { t: T_DEF, pl: 0, len: 36 });
   d('STUFFED', { t: T_RE, pl: 0, len: 44 });
   d('CLINCH', { t: T_CL });
@@ -313,7 +313,8 @@
   }
 
   function setMove(f, id, vr) {
-    f.pm = f.move; f.pq = f.mq; f.bq = 0;
+    if (!(f.mq === 0 && f.bq === 0 && f.pm !== undefined)) { f.pm = f.move; f.pq = f.mq; }   // two move changes in one frame: keep blending from the pose actually on screen
+    f.bq = 0;
     f.move = id; f.mq = 0; f.vr = vr | 0; f.hd = 0; f.hw = 0; f.ah = 0;
   }
   S._setMove = setMove;
@@ -565,11 +566,11 @@
       if (!P.low && p.y >= 50 && o.move === M.DUCK && omf >= 3) continue;
       if (airborne(o) && o.y > (p.y + 40) * FX) continue;
       p.life = 0;
-      if (om.counter && inWin(om.counter.w, omf)) { ev(s, 'parry', o.i, { proj: 1 }); continue; }
+      if (om.counter && inWin(om.counter.w, omf)) { ev(s, 'parry', o.i, { proj: 1, pmv: p.m, pk: P.kind }); continue; }
       var lo = o.move === M.BLOCKLO || o.move === M.BSTUNLO, hi = o.move === M.BLOCK || o.move === M.BSTUN;
       var blk = P.low ? lo : (hi || lo && (P.z | 0) >= 1);
       var sf = own.face; own.face = p.vx >= 0 ? 1 : -1;
-      apply(s, own, o, blk ? 2 : 1, P);
+      apply(s, own, o, blk ? 2 : 1, P, p.m);
       own.face = sf;
     }
     for (i = L.length - 1; i >= 0; i--) if (L[i].life <= 0) L.splice(i, 1);
@@ -748,7 +749,7 @@
     return dmg;
   }
   function gainMeter(f, v) { f.mt = clamp(f.mt + ((v * f.md[9] / 100) | 0), 0, 1000); }
-  function apply(s, f, o, r, pm) {
+  function apply(s, f, o, r, pm, pmv) {   // pm: projectile def, pmv: the move id that threw it
     var mv = pm || MV[f.move], om = MV[o.move], omf = mfOf(o), mvId = pm ? pm.id : f.move;
     if (!pm) { f.hd = 1; f.hw = hitWin(mv, mfOf(f)) + 1; if (mv._hw && mv._hw[f.hw - 1]) mv = mv._hw[f.hw - 1]; }
     if (r === 3) { ev(s, 'evade', o.i, { by: f.i, z: mv.z }); return; }
@@ -798,7 +799,8 @@
         if (mv.z === 2) f.leg = clamp(f.leg + 70, 0, 1000);     // checked leg kick hurts the kicker
       }
       s.hs = 2;
-      ev(s, 'block', f.i, { z: mv.z, dmg: mv.dmg, mv: mvId, wpn: mv.wpn | 0, proj: pm ? 1 : 0 });
+      var be = ev(s, 'block', f.i, { z: mv.z, dmg: mv.dmg, mv: mvId, wpn: mv.wpn | 0, proj: pm ? 1 : 0 });
+      if (pm) { be.pmv = pmv; be.pk = pm.kind; }   // projectile blocks carry the thrower's move + projectile kind (audio)
       return;
     }
     // clean hit
@@ -820,6 +822,7 @@
     if (mv.body && !pm) force = (force * (f.ms + 100) / 185) | 0;
     var dv = (force * 100 / o.ms) | 0;
     var e = ev(s, 'hit', f.i, { z: z, dmg: dmg, hv: heavy, ctr: ctr ? 1 : 0, mv: mvId, wpn: mv.wpn | 0 || (f.move === M.GNP && defOf(f) && defOf(f).weapon ? 1 : 0), proj: pm ? 1 : 0, dv: dv, sp: mv.sp ? 1 : 0 });
+    if (pm) { e.pmv = pmv; e.pk = pm.kind; }
     if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; e.ko = 1; ko(s, f, o, MK); return; } }
     if (om.t === T_CL) { setMove(o, M.CHIT, z); return; }
     if (!pm && f.move === M.GNP) { setMove(o, M.GHIT); o.gH++; return; }
@@ -895,7 +898,7 @@
       if (ad < MINSEP && solid) {   // pushboxes: the heavier body shoves the lighter one
         var sg = dx === 0 ? (a.face > 0 ? 1 : -1) : sgn(dx), ov = MINSEP - ad;
         if (sg !== side0 && a.y === 0 && b.y === 0 && s.ecl !== 2) { sg = side0; ov = MINSEP + (sgn(dx) === side0 ? -ad : ad); }   // grounded bodies can't tunnel through each other in one frame
-        if (!(standing(a) && standing(b)) && ov > 4 * FX) ov = 4 * FX;   // getting up / grounded bodies ease apart instead of popping
+        if ((!(standing(a) && standing(b)) || absv(a.y - b.y) > 20 * FX) && ov > 5 * FX) ov = 5 * FX;   // getting up / grounded bodies ease apart instead of popping
         var push = (ov * b.ms / (a.ms + b.ms)) | 0;
         a.x -= sg * push; b.x += sg * (ov - push);
       }
@@ -911,7 +914,7 @@
     var dx2 = b.x - a.x;
     if (absv(dx2) < MINSEP && absv(a.y - b.y) < 50 * FX && MV[a.move].t !== T_CL && MV[a.move].t !== T_GR && MV[a.move].t !== T_TR && MV[b.move].t !== T_GR && MV[b.move].t !== T_TR) {
       var sg2 = dx2 === 0 ? 1 : sgn(dx2);
-      var need = MINSEP - absv(dx2), lim = standing(a) && standing(b) ? need : Math.min(need, 4 * FX);   // airborne / reeling bodies ease out, no snap
+      var need = MINSEP - absv(dx2), lim = standing(a) && standing(b) && absv(a.y - b.y) <= 20 * FX ? need : Math.min(need, 5 * FX);   // airborne / reeling bodies ease out, no snap
       if (absv(a.x) === WALL) b.x += sg2 * lim; else if (absv(b.x) === WALL) a.x -= sg2 * lim;
       else { var pa = (lim * b.ms / (a.ms + b.ms)) | 0; a.x -= sg2 * pa; b.x += sg2 * (lim - pa); }   // split by mass
     }

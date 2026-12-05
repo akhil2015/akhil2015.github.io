@@ -2,7 +2,7 @@
 
 All original. Silhouette must be recognisable in pure black at a glance. Each: unique normals, 2 combo strings,
 3–4 specials (sequence inputs), 1 super, 1 "Eclipse" finisher, 1 trait, 1 passive, backstory (3–4 sentences),
-stats, AI hints. Weapons only where listed. Stylized blood/cuts are handled by the engine.
+stats, AI hints. Weapons only where listed. No blood, cuts or gore anywhere (finishers are bloodless "Eclipse" cinematics).
 
 1. **brakka** — Brakka "The Tap" Moll. Heavyweight pub brawler and ex-bouncer of the Crooked Pint. Huge shoulders,
    gut, bald, thick beard, rolled sleeves. Weapon: bottle (quick) + bar stool (heavy, can break). Home: pub.

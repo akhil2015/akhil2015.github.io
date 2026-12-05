@@ -420,7 +420,7 @@
     if (!D) return '<p>No fighter selected.</p>';
     var h = '<div class="ml">';
     if (D.finisher) h += '<section class="ml-hero ecl">' + icon('eclipse') + '<div><small>Eclipse finisher · ' + esc(eclRangeLabel(D)) + '</small><b>' + esc(D.finisher.name) + '</b><p>' + esc(D.finisher.tip || 'After a standing KO, while the loser is dazed.') + '</p></div><div class="in">' + U.notation(D.finisher.input) + '</div></section>' +
-      '<section class="ml-hero mercy"><svg viewBox="0 0 24 24"><path d="M12 4a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7 21l2-7-3-3 6-1 6 1-3 3 2 7"/></svg><div><small>Mercy · same window</small><b>Mercy Bow</b><p>Spare them instead: hold back and press Block while ECLIPSE THEM is up.</p></div><div class="in">' + U.notation('B+B') + '</div></section>';
+      '<section class="ml-hero mercy"><svg viewBox="0 0 24 24"><path d="M12 4a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7 21l2-7-3-3 6-1 6 1-3 3 2 7"/></svg><div><small>Mercy · same window</small><b>Mercy Bow</b><p>Spare them instead: hold back and press Block while ECLIPSE THEM is up.</p></div><div class="in"><span class="nt" role="img" aria-label="Back and Block"><span class="ar">←</span><span class="pl">+</span><span class="bt B">B</span></span></div></section>';
     if (D.super) h += '<section class="ml-hero sup"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><div><small>Super · full meter</small><b>' + esc(D.super.name) + '</b><p>' + esc(D.super.tip || '') + '</p></div><div class="in">' + U.notation('G+K') + '</div></section>';
     h += '<h4>Specials</h4><table>';
     (D.specials || []).forEach(function (sp) { h += '<tr><td class="n">' + esc(sp.name) + (sp.meter ? ' <small class="cost">' + Math.round(sp.meter / 10) + '% meter</small>' : '') + '</td><td class="i">' + U.notation(sp.input) + '</td><td class="t">' + esc(sp.tip || '') + '</td></tr>'; });
@@ -530,6 +530,8 @@
     $('[data-act=howPrev]').disabled = how.i === 0;
     $('[data-act=howNext] span').textContent = how.i === pages.length - 1 ? 'Done' : 'Next';
     $('#howPages').scrollTop = 0;
+    var tb = $$('#howTabs button')[how.i], tw = $('#howTabs');
+    if (tb && tw) tw.scrollLeft = Math.max(0, tb.offsetLeft - (tw.clientWidth - tb.offsetWidth) / 2);
   }
   function bindHow() {
     var pages = $$('#howPages article');

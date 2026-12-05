@@ -7,6 +7,7 @@
 
   var FIN = 'rook.FIN';
   var PI = Math.PI, TAU = Math.PI * 2;
+  var SW = 31;   // physics.stance: half stance width (the sim plants the lead ankle at +SW, the rear at -(SW + 3))
 
   /* Cartwheel / inverted pose helper (render data only, floats are fine).
      rot: whole-body rotation (- = forward, head over), px/py: hips.
@@ -37,9 +38,13 @@
   function auKeys(o, chop, D) {
     D = D || 18;
     var out = [[o + 3, { px: -3, py: 76, sp: 0.4, hn: 0.05, lh: [18, 40], rh: [8, 40], lp: 0.2, rp: 0.6 }, 'io']];
+    // half-way into the first segment: lead foot still on its planted spot (world), rear foot peeling off the floor
+    var mx = 0.5, mhy = 79, lx = SW + 3 - mx, ly = 72, rx = -42.4 - mx, ry = mhy - 24.2;
+    out.push([o + 3 + D / 18, cw(-TAU / 18, mx, 82, Math.atan2(lx, ly), Math.atan2(rx, ry), 0.91, 0.7, { sp: 0.2, lt: 0, rt: 0.3, rp: 0.3 },
+      Math.sqrt(lx * lx + ly * ly), Math.sqrt(rx * rx + ry * ry)), 'io']);
     var PY = [88, 96, 104, 110, 110, 104, 97, 90, 87];
-    var WL = [0.3, 0.3, -0.4, -1.25, -2.15].concat(chop ? [-2.95, 2.6, 2.4, 2.2] : [-2.95, 2.4, 1.4, 0.3]);
-    var WR = [-0.9, -1.75, -2.45, { b: -0.5 }, { b: -0.5 }, 1.8, 1.0, 0.1, -0.4], RR = [70, 80, 88, 88, 88, 88, 80, 66], LR = [88, 88, 66, 80];
+    var WL = [0.354, 0.35, -0.4, -1.25, -2.15].concat(chop ? [-2.95, 2.6, 2.4, 2.2] : [-2.95, 2.4, 1.4, 0.3]);
+    var WR = [-0.9, -1.75, -2.45, { b: -0.5 }, { b: -0.5 }, 1.8, 1.0, 0.1, -0.19], RR = [70, 80, 88, 88, 88, 88, 80, 66], LR = [88, 88, 66, 80];
     for (var k = 1; k <= 9; k++) {
       var rot = -TAU * k / 9, f = o + 3 + D * k / 9, r = k === 9 ? 0 : rot;
       var wl = WL[k - 1], wr = WR[k - 1];
@@ -49,8 +54,8 @@
     }
     var e = o + 3 + D;
     if (chop) {
-      out.push([e + 2, cw(0, 6, 84, 1.45, -0.42, 1.0, 0.6, { sp: 0.2, hn: 0.2, lt: 0.5 }), 'l']);
-      out.push([e + 4, cw(0, 6, 84, 1.3, -0.42, 1.1, 1.0, { sp: 0.22, hn: 0.2, lt: 0.5 }), 'l']);
+      out.push([e + 2, cw(0, 6, 84, 1.45, -0.19, 1.0, 0.6, { sp: 0.2, hn: 0.2, lt: 0.5, rf: [-12.6, 7] }), 'l']);
+      out.push([e + 4, cw(0, 6, 84, 1.3, -0.19, 1.1, 1.0, { sp: 0.22, hn: 0.2, lt: 0.5, rf: [-12.6, 7] }), 'l']);
     } else out.push([e + 3, cw(0, 2, 81, 0.33, -0.36, 0.9, 0.6, { sp: 0.25, hn: 0.2 }), 'io']);
     return out;
   }
@@ -135,16 +140,16 @@
     backstory: 'Rook plays the berimbau under the flickering signal at the crossing, and when the light turns red the whole intersection becomes his roda. He learned the game from an old mestre who swept the tram depot, and learned the rest from the bookies who tried to move him off their corner. He never throws the first kick and never stops moving, smiling through the ginga until the other fighter loses the beat. The crossing pays him in coins, and in the ones who go home limping.',
     weapon: null,
     stats: { power: 83, speed: 114, reach: 108, stamina: 106, grapple: 88 },
-    physics: { mass: 70, height: 101, accel: 8, walk: 46, balance: 860, stance: 27 },
+    physics: { mass: 70, height: 101, accel: 8, walk: 46, balance: 860, stance: SW },
     // ginga-flavoured guard: low and square, lead forearm across the face, rear hand low and loose
-    stance: { py: 81, sp: 0.26, ch: 0.06, hn: 0.18, tw: 0.42, hw: 0.36, lh: [20, 22], le: -1, lu: 0.9, rh: [22, -34], re: -1, rp: 0.5 },
+    stance: { py: 81, sp: 0.26, ch: 0.06, hn: 0.18, tw: 0.42, hw: 0.36, lh: [20, 22], le: -1, lu: 0.9, rh: [30, -16], re: -1, rp: 0.5 },
     gait: { bob: 3, sway: 2.5, lean: 0.05 },
     // ginga: the weight rocks back and low with the lead forearm across the face, then forward as the rear arm takes over
     idle: { len: 56, keys: [
       [0, null],
-      [14, { px: -6, py: 76, sp: 0.34, tw: 0.6, hw: 0.5, hn: 0.22, lh: [10, 28], rh: [24, -36] }, 'io'],
-      [28, { px: 2, py: 79, sp: 0.22, tw: 0.15, hw: 0.1, hn: 0.14, lh: [26, 8], rh: [16, 22] }, 'io'],
-      [42, { px: -6, py: 76, sp: 0.34, tw: 0.6, hw: 0.5, hn: 0.22, lh: [10, 28], rh: [24, -36] }, 'io'],
+      [14, { px: -6, py: 76, sp: 0.34, tw: 0.6, hw: 0.5, hn: 0.22, lh: [10, 28], rh: [30, -18] }, 'io'],
+      [28, { px: 2, py: 79, sp: 0.22, tw: 0.15, hw: 0.1, hn: 0.14, lh: [26, 8], rh: [14, 18] }, 'io'],
+      [42, { px: -6, py: 76, sp: 0.34, tw: 0.6, hw: 0.5, hn: 0.22, lh: [10, 28], rh: [30, -18] }, 'io'],
       [56, null, 'io']
     ] },
     trait: {
@@ -224,7 +229,7 @@
       { name: 'Au Batido', input: 'D,B+P', move: 'AU_BATIDO', meter: 0, tip: 'Cartwheel forward through strikes and projectiles, landing with a chopping heel.' },
       { name: 'Rasteira', input: 'D,D+K', move: 'RASTEIRA', meter: 150, tip: 'Floor sweep that takes the legs out. Block low. Long recovery if it misses.' }
     ],
-    super: { name: 'Roda Viva', move: 'RODA_VIVA', meter: 1000, tip: 'Grab + Kick with a full meter: martelo, armada and a crashing compasso heel in one spinning roda.' },
+    super: { name: 'Roda Viva', move: 'RODA_VIVA', meter: 1000, tip: 'Grab + Kick with a full meter: martelo, meia lua and a bencao push kick, all on one leg without touching down.' },
     finisher: { name: 'Volta ao Mundo', input: 'F,B,F,D+K', move: 'FIN', victim: 'FIN_VICTIM', tip: 'After a standing KO: ginga, cartwheel into the dark and an armada that spins them out of the light.' },
 
     moves: {
@@ -269,8 +274,8 @@
         keys: [[0, null],
           [5, { px: -5, py: 76, sp: 0.4, hn: -0.1, lh: [18, 2], rh: [12, -24], rp: 0.4 }, 'io'],
           [8, { px: 2, py: 74, sp: 0.7, ch: 0.08, hn: -0.05, lh: [14, -30], rh: [2, -38], rp: 0.8, lw: 1, lf: [38, 16] }, 'io'],
-          [11, { px: 12, py: 70, sp: 0.95, ch: 0.12, hn: 0.05, lh: [-14, -36], rh: [-26, -32], lp: 0.3, rp: 1, lw: 1, lf: [46, 9] }, 'o'],
-          [14, { px: 13, py: 70, sp: 0.97, ch: 0.12, hn: 0.06, lh: [-16, -36], rh: [-28, -32], lp: 0.3, rp: 1, lw: 1, lf: [46, 9] }, 'l'],
+          [11, { px: 12, py: 70, sp: 0.95, ch: 0.12, hn: 0.05, lh: [-14, -36], rh: [-26, -32], lp: 0.3, rp: 1, lw: 1, lf: [42.6, 9] }, 'io'],
+          [14, { px: 13, py: 70, sp: 0.97, ch: 0.12, hn: 0.06, lh: [-16, -36], rh: [-28, -32], lp: 0.3, rp: 1, lw: 1, lf: [39.8, 9] }, 'l'],
           [23, { px: 6, py: 76, sp: 0.5, hn: 0.1, lh: [16, 8], rh: [14, -24], rp: 0.6, lw: 1, lf: [38, 16] }, 'io'],
           [32, null, 'io']
         ]
@@ -379,7 +384,9 @@
         s: 22, a: 3, r: 18, dmg: 68, z: 1, reach: 96, cost: 60, hv: 1, kb: 3, kick: 1, pl: 0, trail: 'AL',
         motion: [[9, 18, 84], [18, 21, 40], [21, 30, 0]], inv: [5, 19], phys: { air: [5, 22], offBalance: [22, 31] },   // airborne cartwheel, then a one-foot landing under the chopping heel
         keys: [[0, null]].concat(auKeys(0, true), [
-          [31, { px: 3, py: 80, sp: 0.22, lw: 1, lf: [28, 7], rw: 1, rf: [-30, 7], lh: [24, 18], rh: [18, -24] }, 'io'],
+          [31, { px: 3, py: 80, sp: 0.22, lw: 1, lf: [SW, 7], rw: 1, rf: [-12.6, 7], rp: 0, lh: [24, 18], rh: [18, -24] }, 'io'],
+          [34, { px: 3, py: 80, sp: 0.23, lw: 1, lf: [SW, 7], rw: 1, rf: [-15, 15], rt: 0.3, lh: [23, 19], rh: [21, -22] }, 'io'],
+          [38, { px: 2, py: 81, sp: 0.24, lw: 1, lf: [SW, 7], rw: 1, rf: [-24, 20], rt: 0.4, lh: [22, 20], rh: [24, -20] }, 'io'],   // rear foot steps back out to the ginga base
           [43, null, 'io']
         ])
       },

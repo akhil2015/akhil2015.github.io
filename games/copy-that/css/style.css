@@ -362,3 +362,7 @@ button{font:inherit;color:inherit}
   #garage .pips{margin-top:5px}
   #garage #gUse{min-height:44px}
 }
+
+/* no double-tap zoom / delay anywhere in the game */
+html,body,button,canvas{touch-action:manipulation}
+canvas{touch-action:none}

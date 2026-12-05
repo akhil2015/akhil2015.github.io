@@ -97,20 +97,21 @@
         s: 12, a: 4, r: 20, dmg: 60, z: 0, reach: 94, cost: 55, step: 4, hv: 1, kb: 3, chip: 8, wpn: 1, trail: 'W',
         keys: [
           [0, null],
-          [6, { px: -4, py: 82, sp: 0.05, tw: -0.25, hw: -0.2, rh: [-28, 14], re: 1, ru: 0.8, w1: 0.9, lh: [24, 10], hn: 0.25, rp: 0.1 }, 'io'],   // wind the bottle back
-          [10, { px: 7, py: 80, sp: 0.32, tw: 0.9, hw: 0.85, rh: [56, 8], re: 1, w1: 0, lh: [10, 10], rp: 1, hn: 0.3 }, 'io'],                     // hips + shoulder whip it round
-          [14, { px: 8, py: 80, sp: 0.34, tw: 1.15, hw: 1.0, rh: [40, -6], re: 1, w1: -0.5, lh: [8, 10], rp: 1 }, 'l'],                            // follow-through across
+          [6, { px: -4, py: 82, sp: 0.05, tw: -0.25, hw: -0.2, rh: [-20, 20], re: -1, ru: 0.8, w1: 0.9, lh: [24, 10], hn: 0.25, rp: 0.1 }, 'io'],   // wind the bottle back
+          [10, { px: 7, py: 80, sp: 0.32, tw: 0.9, hw: 0.85, rh: [56, 8], re: -1, w1: 0, lh: [10, 10], rp: 1, hn: 0.3 }, 'io'],                     // hips + shoulder whip it round
+          [14, { px: 8, py: 80, sp: 0.34, tw: 1.15, hw: 1.0, rh: [40, -6], re: -1, w1: -0.5, lh: [8, 10], rp: 1 }, 'l'],                            // follow-through across
           [22, { px: 4, py: 84, sp: 0.22, tw: 0.5, rh: [26, -14] }, 'io'],
           [30, null, 'io']
         ]
       },
       HAYMAKER: {
         s: 13, a: 3, r: 18, dmg: 110, z: 0, reach: 92, cost: 70, step: 10, hv: 2, kb: 4, body: 1, trail: 'FL',
+        phys: { offBalance: [13, 24] },   // a looping all-in overhand: he falls into it on purpose
         keys: [
           [0, null],
           [7, { px: -6, py: 80, sp: 0.0, tw: 0.6, hw: 0.4, lh: [-14, 26], le: 1, lu: 0.85, hn: 0.2 }, 'io'],                                        // lead fist loads high and back
-          [13, { px: 10, py: 78, sp: 0.5, ch: 0.12, tw: -0.7, hw: -0.6, lh: [70, -2], le: 1, lp: 1, hn: 0.35 }, 'io'],                               // looping overhand, full body weight
-          [16, { px: 11, py: 77, sp: 0.55, ch: 0.14, tw: -0.8, hw: -0.65, lh: [66, -12], le: 1, lp: 1, hn: 0.38 }, 'l'],
+          [13, { px: 8, py: 78, sp: 0.46, ch: 0.12, tw: -0.7, hw: -0.6, lh: [70, -2], le: 1, lp: 1, hn: 0.35 }, 'io'],                               // looping overhand, full body weight
+          [16, { px: 6, py: 78, sp: 0.42, ch: 0.12, tw: -0.8, hw: -0.65, lh: [62, -14], le: 1, lp: 1, hn: 0.38 }, 'l'],
           [26, { px: 4, py: 83, sp: 0.25, tw: -0.2, lh: [30, 2] }, 'io'],
           [34, null, 'io']
         ]
@@ -120,7 +121,7 @@
         keys: [
           [0, null],
           [5, { px: -4, py: 84, sp: -0.15, hn: -0.3, lh: [30, 10], rh: [26, 8] }, 'io'],
-          [9, { px: 10, py: 84, sp: 0.45, ch: 0.15, hn: 0.5, lh: [36, 2], rh: [32, 0] }, 'o'],
+          [9, { px: 10, py: 84, sp: 0.45, ch: 0.15, hn: 0.5, lh: [36, 2], rh: [32, 0] }, 'io'],
           [11, { px: 10, py: 84, sp: 0.46, ch: 0.15, hn: 0.52, lh: [36, 2], rh: [32, 0] }, 'l'],
           [20, { px: 3, py: 85, sp: 0.2, hn: 0.2 }, 'io'],
           [27, null, 'io']
@@ -130,10 +131,10 @@
         s: 10, a: 3, r: 17, dmg: 60, z: 1, reach: 108, cost: 45, step: 3, hv: 1, force: 110, kick: 1, sd: 60, trail: 'AL', pl: 2,
         keys: [
           [0, null],
-          [5, { px: -4, py: 86, sp: -0.05, lw: 1, lf: [30, 40], lh: [24, 10], rh: [14, 6], rp: 0.2 }, 'io'],
-          [10, { px: -6, py: 88, sp: -0.25, ch: -0.05, lw: 1, lf: [80, 46], lt: -0.2, lh: [18, 12], rh: [8, 8] }, 'o'],
-          [13, { px: -6, py: 88, sp: -0.26, lw: 1, lf: [82, 46], lh: [18, 12], rh: [8, 8] }, 'l'],
-          [20, { px: -2, py: 86, sp: -0.05, lw: 1, lf: [36, 24] }, 'io'],
+          [5, { px: -12, py: 86, sp: -0.08, lw: 1, lf: [30, 40], lh: [24, 10], rh: [14, 6], rp: 0.2 }, 'io'],   // weight settles onto the rear foot
+          [10, { px: -20, py: 88, sp: -0.3, ch: -0.05, lw: 1, lf: [80, 46], lt: -0.2, lh: [18, 12], rh: [8, 8] }, 'io'],
+          [13, { px: -20, py: 88, sp: -0.31, lw: 1, lf: [82, 46], lh: [18, 12], rh: [8, 8] }, 'l'],
+          [20, { px: -10, py: 86, sp: -0.05, lw: 1, lf: [36, 24] }, 'io'],
           [30, null, 'io']
         ]
       },
@@ -142,9 +143,9 @@
         proj: { at: 10, x: 30, y: 118, vx: 104, life: 80, w: 10, dmg: 60, z: 0, hv: 1, kb: 3, wpn: 1, kind: 'bottle' },
         keys: [
           [0, null],
-          [6, { px: -6, py: 84, sp: -0.1, tw: -0.4, rh: [-30, 28], re: 1, w1: 1.0, hn: 0.2 }, 'io'],
-          [7, { px: -4, py: 84, sp: 0, tw: -0.1, rh: [-6, 90], re: 1, w1: 0.6, hn: 0.15 }, 'io'],      // arm passes straight overhead, so the elbow can switch sides without a pop
-          [8, { px: -1, py: 84, sp: 0.12, tw: 0.3, rh: [14, 90], re: -1, w1: 0.2 }, 'io'],
+          [5, { px: -6, py: 84, sp: -0.1, tw: -0.4, rh: [-24, 40], re: -1, w1: 1.0, hn: 0.2 }, 'io'],
+          [7, { px: -4, py: 84, sp: 0, tw: -0.1, rh: [-6, 90], re: -1, w1: 0.6, hn: 0.15 }, 'io'],      // arm passes straight overhead, so the elbow can switch sides without a pop
+          [8, { px: 0, py: 84, sp: 0.16, tw: 0.4, rh: [28, 74], re: -1, w1: 0.1 }, 'io'],
           [10, { px: 6, py: 84, sp: 0.35, tw: 1.0, hw: 0.8, rh: [56, 22], re: -1, w1: -0.4, rp: 1 }, 'io'],
           [18, { px: 4, py: 85, sp: 0.25, tw: 0.6, rh: [34, 0] }, 'io'],
           [33, null, 'io']
@@ -161,7 +162,7 @@
           [14, { px: 4, py: 80, sp: 0.35, tw: 0.5, lh: [22, 10], rh: [18, 4] }, 'io'],
           [17, { px: 9, py: 79, sp: 0.42, tw: 1.0, hw: 0.9, rh: [70, 6], lh: [8, 10], rp: 1 }, 'io'],
           [20, { px: 4, py: 80, sp: 0.35, tw: 0.2, lh: [24, 6], rh: [16, 4] }, 'io'],
-          [24, { px: 12, py: 76, sp: 0.55, tw: 1.0, hw: 0.9, rh: [56, -4], re: 1, w1: -0.5, rp: 1 }, 'io'],
+          [24, { px: 12, py: 76, sp: 0.55, tw: 1.0, hw: 0.9, rh: [56, -4], re: -1, w1: -0.5, rp: 1 }, 'io'],
           [30, { px: 6, py: 82, sp: 0.3 }, 'io'],
           [42, null, 'io']
         ]
@@ -171,7 +172,7 @@
         proj: { at: 16, x: 40, y: 0, vx: 112, life: 36, w: 14, dmg: 55, z: 2, hv: 1, kb: 2, low: 1, kind: 'wave' },
         keys: [
           [0, null],
-          [8, { px: -2, py: 90, sp: -0.1, lw: 1, lf: [20, 62], lh: [30, 26], rh: [0, 24], le: -1, re: -1, hn: 0.1 }, 'io'],
+          [8, { px: -16, py: 90, sp: -0.06, lw: 1, lf: [20, 62], lh: [30, 26], rh: [0, 24], le: -1, re: -1, hn: 0.1 }, 'io'],   // knee up, balanced on the rear foot
           [16, { px: 4, py: 76, sp: 0.4, lw: 1, lf: [30, 7], lh: [30, -20], rh: [18, -24], hn: 0.35 }, 'i'],
           [22, { px: 4, py: 77, sp: 0.38, lw: 1, lf: [30, 7], lh: [30, -18], rh: [18, -22] }, 'l'],
           [32, { px: 2, py: 83, sp: 0.2, lw: 0.5, lf: [26, 7] }, 'io'],
@@ -191,11 +192,11 @@
       BAR_BRAWL: {
         s: 16, a: 4, r: 26, dmg: 200, z: 0, reach: 120, cost: 0, hv: 2, kb: 4, launch: 120, wpn: 1, body: 1, trail: 'FR',
         motion: [[6, 16, 48]], nowpn: [0, 46], inv: [0, 12],
-        phys: { offBalance: [12, 30] },   // the super throws his whole weight over the table: a deliberate over-committed lunge
+        phys: { offBalance: [6, 30] },   // the super throws his whole weight over the table: a deliberate over-committed lunge
         keys: [
           [0, null],
           [8, { px: -6, py: 84, sp: -0.35, ch: -0.1, lh: [0, 50], rh: [-14, 52], le: -1, re: -1, hn: -0.1, lp: 0.2 }, 'io'],
-          [16, { px: 14, py: 74, sp: 0.75, ch: 0.2, lh: [60, -10], rh: [52, -14], hn: 0.45, rp: 1 }, 'i'],
+          [16, { px: 14, py: 74, sp: 0.75, ch: 0.2, lh: [60, -10], rh: [52, -14], hn: 0.45, rp: 1 }, 'io'],
           [20, { px: 15, py: 72, sp: 0.8, ch: 0.22, lh: [58, -24], rh: [50, -28], rp: 1 }, 'l'],
           [34, { px: 6, py: 80, sp: 0.4, lh: [40, -8], rh: [30, -10] }, 'io'],
           [46, null, 'io']

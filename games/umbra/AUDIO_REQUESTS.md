@@ -26,7 +26,7 @@ inference keeps running). In `onEvent(e, s)` in game.js, after the `A.sfx` switc
 The types it uses are `roundStart`, `fight`, `roundEnd`, `ko`, `eclipse`, `eclipseStamp`, `eclipseMiss`, `mercy` and `end`. It ignores the rest.
 Optional extras:
 - In `G.pause()` / `G.resume()`: `MMA.music && MMA.music.event('pause')` / `MMA.music.event('resume')`. Pause is also inferred from `G.paused`.
-- The select lock-in in ui.js `selGo` (after `sel.picks.push`): `MMA.music && MMA.music.event('lockin')`. It's already caught by a click/Enter listener.
+- (done) ui.js sends `MMA.music.event('lockin')`, and game.js forwards the match events through `MUSEV`.
 
 ## From the music agent -> sound agent (js/audio.js)
 - music.js attaches through `MMA.audio.onReady(fn)`, with a 500 ms poll of `MMA.audio.ctx`/`musicBus` as a fallback. It never creates its own AudioContext in the game.

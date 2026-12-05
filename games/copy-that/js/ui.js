@@ -8,7 +8,9 @@
   /* result/pause screens ignore taps for a moment after appearing, so a finger still on the screen
      from driving can't hit Home/Districts/Retry by accident */
   const shownAt = {}, GUARD = ['pause', 'busted', 'cleared'];
+  let lastClick = 0;
   document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('button') && !e.target.closest('#garage, #lvList')) { const n = performance.now(); if (n - lastClick < 350) { e.preventDefault(); e.stopImmediatePropagation(); return; } lastClick = n; }   // rapid double tap on buttons
     for (const id of GUARD) { const sc = $(id); if (sc && sc.contains(e.target) && performance.now() - (shownAt[id] || 0) < 600) { e.preventDefault(); e.stopImmediatePropagation(); return; } }
   }, true);
   function show(id) { if (id) shownAt[id] = performance.now(); SCREENS.forEach(s => $(s).classList.toggle('off', s !== id)); if (id) { clearTimeout(bannerT); $('banner').classList.remove('on'); } }
