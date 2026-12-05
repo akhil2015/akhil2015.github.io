@@ -357,7 +357,7 @@
     this.matchP = new Promise(function (res, rej) { self.resolveMatch = res; self.rejectMatch = rej; });
     return subscribe(this.ch).then(function () {
       if (!self.host) {
-        var hello = function () { if (!self.core) self.ctrl({ k: 'hello', name: me.name, to: self.o.peerId || undefined }); };
+        var hello = function () { if (!self.core) self.ctrl({ k: 'hello', name: me.name, char: net.char | 0, to: self.o.peerId || undefined }); };
         hello(); self.helloT = self.every(hello, 600);
       }
       if (self.o.handshakeTimeout !== false) self.hsT = self.after(function () {
@@ -372,7 +372,7 @@
     var self = this;
     if (m.to && m.to !== me.id) return;
     if (this.host && m.k === 'hello') {
-      if (!this.core && !this.pings && (!this.o.peerId || this.o.peerId === m.from)) { this.peer = m.from; this.peerName = m.name || this.peerName; this.beginPing(); }
+      if (!this.core && !this.pings && (!this.o.peerId || this.o.peerId === m.from)) { this.peer = m.from; this.peerName = m.name || this.peerName; this.peerChar = m.char | 0; this.beginPing(); }
       else if (m.from !== this.peer) { this.ch.send({ type: 'broadcast', event: 'c', payload: { k: 'full', to: m.from, from: me.id } }); }
       else if (this.core && this.startMsg) { // guest missed 'start': resend with remaining delay
         var sm = Object.assign({}, this.startMsg); sm.delay = Math.round(this.core.startAt - nowMs()); this.ctrl(sm);
@@ -419,7 +419,7 @@
     var p = (this.pings || []).slice().sort(function (a, b) { return a - b; });
     var rtt = p.length ? Math.round(p[p.length >> 1]) : 0;
     var seed = randSeed(), names = [me.name, this.peerName];
-    var simOpts = Object.assign({ p1: { name: names[0] }, p2: { name: names[1] } }, net.simOpts || {});
+    var simOpts = Object.assign({ p1: { name: names[0], char: net.char | 0 }, p2: { name: names[1], char: this.peerChar | 0 }, arena: typeof net.arenaPick === 'function' ? net.arenaPick(net.char | 0, this.peerChar | 0) | 0 : 0 }, net.simOpts || {});
     this.startMsg = { k: 'start', seed: seed, delay: CFG.startDelayMs, rtt: rtt, name: me.name, opts: simOpts };
     this.ctrl(this.startMsg);
     this.startCore(seed, 0, nowMs() + CFG.startDelayMs, simOpts, rtt);

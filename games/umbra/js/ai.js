@@ -13,6 +13,66 @@
     this.hist = []; this.q = []; this.hold = 0; this.walk = 0; this.walkT = 0; this.reacted = -1; this.rest = 0;
   }
   CPU.prototype.seq = function (list) { this.q = list.slice(); };
+  // queue a notation ('D,F+P', 'G+K') as absolute per-frame inputs for the current facing
+  CPU.prototype.macro = function (str, f) { this.q = SIM.macro(str, f.face).map(function (b) { return [b, 1]; }); };
+  // character kit: specials / super / combos, chosen by range
+  CPU.prototype.kit = function (s, f, o, dist, r) {
+    var D = SIM.defOf && SIM.defOf(f); if (!D) return false;
+    var c = this.c, self = this;
+    if (D._super && f.mt >= D._super.meter && dist < (MV[D._super.move].reach || 90) + 20 && r() < 0.5) { this.macro('G+K', f); this.rest = 30; return true; }
+    var cands = (D.specials || []).filter(function (sp) {
+      var m = MV[D._res(sp.move)]; if (!m || f.mt < (sp.meter | 0)) return false;
+      if (m.proj) return dist > 140 && !hasProj(s, f.i);
+      if (m.throw) return dist < (m.reach || 70) + 4;
+      if (m.counter) return dist < 140 && r() < 0.3;
+      var reach = (m.reach || 90) + (m.motion ? 70 : 0) + (m.tele ? 400 : 0) + (m.jump ? 70 : 0) + (m.step || 0);
+      return dist < reach;
+    });
+    if (cands.length && r() < 0.55) { var sp = cands[(r() * cands.length) | 0]; this.macro(sp.input, f); this.rest = 18 + (r() * 20 | 0); return true; }
+    var combos = D.combos || [];
+    if (combos.length && dist < 105 && r() < c.combo) { this.combo(combos[(r() * combos.length) | 0], f, D); return true; }
+    return false;
+  };
+  CPU.prototype.combo = function (cb, f, D) {
+    var ins = String(cb.input).split(','), q = [];
+    for (var i = 0; i < ins.length; i++) {
+      var mac = SIM.macro(ins[i], f.face), pb = 0;
+      for (var j = 0; j < mac.length; j++) if (mac[j] & 240) { pb = mac[j]; break; }
+      var mv = MV[D._res(cb.moves[i])] || {};
+      q.push([pb & 15, 2], [pb, 2], [pb & 15, Math.max(2, (mv.s || 6) + (mv.a || 2) - 3)]);
+    }
+    this.q = q; this.rest = 25;
+  };
+  /* def.ai style hints -> concrete actions. Accepted keys (synonyms in brackets):
+     range (number | 'short' | 'mid' | 'long'), poke [pokes, prefer, prefers, open], antiAir, punish, zoning, close [closeUp], approach.
+     Each value is a move id from the def, a combo name, or an array of them. */
+  var RANGE_W = { short: 80, close: 80, mid: 105, long: 130 };
+  function aiOf(D) {
+    if (D._ai !== undefined) return D._ai;
+    var h = D.ai; if (!h) return (D._ai = null);
+    var nmKey = {}; for (var k in D.normals || {}) nmKey[D.normals[k]] = nmKey[D.normals[k]] || k;
+    function act(name) {
+      if (!name) return null;
+      var cb = (D.combos || []).filter(function (x) { return x.name === name; })[0]; if (cb) return { combo: cb, reach: 100 };
+      var sp = (D.specials || []).filter(function (x) { return x.move === name || x.name === name; })[0];
+      var id = D._ids && D._ids[name], mv = id != null ? MV[id] : null;
+      if (sp) return { input: sp.input, meter: sp.meter | 0, mv: MV[D._res(sp.move)] };
+      if (mv && nmKey[name]) { var kk = nmKey[name]; return { input: kk.length > 1 ? kk[0] + '+' + kk.slice(1) : kk, mv: mv }; }
+      return null;
+    }
+    function list(v) { return (Array.isArray(v) ? v : v ? [v] : []).map(act).filter(Boolean); }
+    var rg = typeof h.range === 'number' ? h.range : RANGE_W[h.range] || 0;
+    return (D._ai = { range: rg, poke: list([].concat(h.poke || [], h.pokes || [], h.prefer || [], h.prefers || [], h.open || [])), antiAir: list(h.antiAir),
+      punish: list(h.punish), zoning: list(h.zoning), close: list([].concat(h.close || [], h.closeUp || [])), approach: list(h.approach) });
+  }
+  CPU.prototype.hint = function (L, f, D, dist, r) {
+    var ok = L.filter(function (a) { return f.mt >= (a.meter || 0) && (!a.mv || a.mv.proj || a.mv.tele || dist < (a.mv.reach || 90) + (a.mv.step || 0) + (a.mv.motion ? 70 : 0) + 15); });
+    if (!ok.length) return false;
+    var a = ok[(r() * ok.length) | 0];
+    if (a.combo) this.combo(a.combo, f, D); else { this.macro(a.input, f); this.rest = 14 + (r() * 16 | 0); }
+    return true;
+  };
+  function hasProj(s, i) { for (var k = 0; s.pj && k < s.pj.length; k++) if (s.pj[k].o === i) return true; return false; }
   // list items: [bits, frames]; directions given as 'F'/'B' resolved at output time
   CPU.prototype.out = function (f) {
     var it = this.q[0]; if (!it) return 0;
@@ -28,11 +88,20 @@
     var f = s.p[me], o = s.p[1 - me], c = this.c, r = Math.random;
     this.hist.push({ move: o.move, mq: o.mq, x: o.x });
     if (this.hist.length > 40) this.hist.shift();
+    // Eclipse: the winning CPU sometimes performs its finisher
+    if (s.ph === SIM.PHASE.KO && s.ecl === 1 && s.winner === me) {
+      var Df = SIM.defOf && SIM.defOf(f);
+      if (this.finT == null) { this.finT = r() < 0.35 + 0.25 * this.lv ? 40 + (r() * 60 | 0) : -1; this.q = []; }
+      if (this.finT > 0 && --this.finT === 0 && Df && Df.finisher) this.macro(Df.finisher.input, f);
+      return this.q.length ? this.out(f) : 0;
+    }
+    if (s.ph !== SIM.PHASE.KO) this.finT = null;
     if (s.ph !== SIM.PHASE.FIGHT || s.hs > 0 && !this.q.length) { if (s.ph !== SIM.PHASE.FIGHT) this.q = []; return this.q.length ? this.out(f) : 0; }
     if (this.q.length) return this.out(f);
     var seen = this.hist[Math.max(0, this.hist.length - 1 - c.react)];
     var om = MV[seen.move], omf = seen.mq >> 2;
     var dist = Math.abs(o.x - f.x) / FX, fm = MV[f.move];
+    var Dd = SIM.defOf && SIM.defOf(f), H = Dd ? aiOf(Dd) : null;
     // ---- grappling ----
     if (fm.t === 4) {
       if (f.move !== M.CLINCH && f.move !== M.CLINCHED) return 0;
@@ -69,14 +138,37 @@
         return this.seq([[BL, 16 + (r() * 10 | 0)]]), this.out(f);
       }
     }
+    // incoming projectile: block it (low for ground waves) or duck high ones
+    for (var pi = 0; s.pj && pi < s.pj.length; pi++) {
+      var pj = s.pj[pi]; if (pj.o === me) continue;
+      var pd = (pj.x - f.x) / FX * f.face, pm = MV[pj.m].proj || {};
+      if (pd > 0 && pd < 150 && this.reacted !== 'p' + pj.m + pj.life && r() < c.def) {
+        this.reacted = 'p' + pj.m + pj.life;
+        return this.seq(pm.low ? [[D | BL, 22]] : pj.y >= 50 && r() < 0.4 ? [[D, 20]] : [[BL, 22]]), this.out(f);
+      }
+    }
+    // anti-air: the opponent is airborne and coming in
+    if (H && H.antiAir.length && (o.y | 0) > 6 * FX && dist < 170 && this.reacted !== 'aa' + seen.mq && r() < c.def * 0.5) { this.reacted = 'aa' + seen.mq; if (this.hint(H.antiAir, f, Dd, dist, r)) return this.out(f); }
     // punish recovery
-    if (om.t === 1 && om.s && omf >= om.s + om.a && dist < 100 && r() < c.def * 0.25) { this.seq(press(F | P)); return this.out(f); }
+    if (om.t === 1 && om.s && omf >= om.s + om.a && dist < 140 && r() < c.def * 0.25) {
+      if (H && H.punish.length && this.hint(H.punish, f, Dd, dist, r)) return this.out(f);
+      if (dist < 100) { this.seq(press(F | P)); return this.out(f); }
+    }
     if (f.move === M.BLOCK) return 0;
     // ---- offence / footwork ----
     var tired = f.sta < 250;
-    var want = tired ? c.range + 40 : c.range;
+    var base = H && H.range ? H.range + (c.range - 100) : c.range;   // character's preferred distance, nudged by level
+    var want = tired ? base + 40 : base;
     if (this.rest > 0) this.rest--;
-    if (dist <= c.range + 8 && this.rest <= 0 && r() < c.aggro * (tired ? 0.4 : 1) * (dist < 85 ? 1.6 : 1)) {
+    if (H && this.rest <= 0) {
+      if (dist > base + 30 && H.zoning.length && r() < c.aggro * 0.8 && this.hint(H.zoning, f, Dd, dist, r)) return this.out(f);
+      if (dist > base + 30 && H.approach.length && r() < c.aggro * 0.4 && this.hint(H.approach, f, Dd, dist, r)) return this.out(f);
+      if (dist < 82 && H.close.length && r() < c.aggro * 0.9 && this.hint(H.close, f, Dd, dist, r)) return this.out(f);
+      if (dist <= base + 20 && H.poke.length && r() < c.aggro * 0.9 && this.hint(H.poke, f, Dd, dist, r)) return this.out(f);
+    }
+    if (dist > 150 && this.rest <= 0 && r() < c.aggro * 0.6 && this.kit(s, f, o, dist, r)) return this.out(f);
+    if (dist <= Math.max(base, 90) + 8 && this.rest <= 0 && r() < c.aggro * (tired ? 0.4 : 1) * (dist < 85 ? 1.6 : 1)) {
+      if (r() < 0.3 + 0.08 * this.lv && this.kit(s, f, o, dist, r)) return this.out(f);
       var x2 = r(), seq;
       if (dist < 72 && x2 < 0.2) seq = r() < 0.5 ? press(G) : press(U | K);
       else if (x2 < 0.28) seq = press(P);

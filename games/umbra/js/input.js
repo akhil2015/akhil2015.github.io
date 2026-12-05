@@ -20,7 +20,11 @@
   addEventListener('keyup', function (e) { keys[e.code] = false; });
   addEventListener('blur', function () { keys = {}; touch = [0, 0]; stick = [0, 0]; });
 
+  // queued macro frames (touch Special button): played back one per read()
+  var macros = [[], []];
+  I.macro = function (player, frames) { macros[player] = frames.slice(); };
   I.read = function (player) {
+    if (macros[player] && macros[player].length) return macros[player].shift() & 255;
     var bits = 0, k;
     if (player === 0) {
       for (k in K1) if (keys[k]) bits |= K1[k];
@@ -33,7 +37,7 @@
     if ((bits & 12) === 12) bits &= ~12;
     return bits & 255;
   };
-  I.clear = function () { keys = {}; touch = [0, 0]; stick = [0, 0]; };
+  I.clear = function () { keys = {}; touch = [0, 0]; stick = [0, 0]; macros = [[], []]; };
 
   /* ---------- touch ----------
      el: container with [data-pad=player] zones (each holding .knob) and [data-btn=bit][data-player] buttons */

@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Umbra">
 <title>Umbra</title>
-<meta name="description" content="Umbra: a PvP MMA fighting game with backlit silhouette fighters. Strike, clinch, take it down. Fight the CPU, a friend on the same device, or anyone online.">
+<meta name="description" content="Umbra: a silhouette fighting game. Ten backlit fighters, special moves, weapons and Eclipse finishers. Fight the CPU, a friend on the same device, or anyone online.">
 <meta property="og:title" content="Umbra">
-<meta property="og:description" content="Silhouette MMA. Strike, clinch, take it down. Online PvP in your browser.">
+<meta property="og:description" content="Silhouette fighting. Specials, weapons, Eclipse finishers. Online PvP in your browser.">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -56,7 +56,7 @@
   <div class="home-wrap">
     <header class="brand">
       <h1>UMBRA</h1>
-      <p>Silhouette MMA &middot; a Bluexebra game</p>
+      <p>Silhouette fighting &middot; a Bluexebra game</p>
     </header>
     <div class="menu">
       <div class="group">
@@ -73,11 +73,13 @@
           <button class="btn" data-act="cpu"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/></svg><span>vs CPU</span></button>
           <div class="seg" id="lvl"><button data-lv="0">Easy</button><button data-lv="1">Normal</button><button data-lv="2">Hard</button></div>
         </div>
+        <button class="btn" data-act="train"><svg viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M3 8v8M21 8v8M6 12h12"/></svg><span>Training</span></button>
         <button class="btn" data-act="local"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20c0-3 2.5-5 5-5s5 2 5 5M11 20c0-3 2.5-5 5-5s5 2 5 5"/></svg><span>Local 2P &middot; one device</span></button>
       </div>
       <div class="foot">
         <button class="chip" data-act="name" aria-label="Edit your name"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span id="nameLbl">Fighter</span></button>
         <div class="swatches" id="swatches" aria-label="Glove colour"></div>
+        <button class="icon-btn" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
         <button class="icon-btn" data-act="howto" aria-label="How to play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button>
         <button class="icon-btn" data-act="mute" aria-label="Sound"><svg viewBox="0 0 24 24" class="snd-on"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><svg viewBox="0 0 24 24" class="snd-off"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/></svg></button>
       </div>
@@ -142,11 +144,46 @@
   </div>
 </section>
 
+<!-- character select -->
+<section class="screen" id="select">
+  <div class="sel-wrap">
+    <div class="sel-top"><button class="icon-btn" data-act="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h2 id="selTitle">Choose your fighter</h2><span class="sel-step" id="selStep"></span></div>
+    <div class="sel-main">
+      <div class="sel-stage"><canvas id="selCv"></canvas>
+        <button class="sel-arrow l" data-act="selPrev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="sel-arrow r" data-act="selNext" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="sel-name"><b id="selName"></b><span id="selStyle"></span></div>
+      </div>
+      <div class="sel-info">
+        <div class="sel-tabs"><button data-tab="info" class="on">Fighter</button><button data-tab="story">Story</button><button data-tab="moves">Moves</button></div>
+        <div class="sel-body" id="selBody"></div>
+      </div>
+    </div>
+    <div class="sel-roster" id="selRoster"></div>
+    <div class="sel-foot"><div class="swatches" id="selSwatches" aria-label="Accent colour"></div><button class="btn" data-act="selRandom">Random</button><button class="btn primary" data-act="selGo"><span id="selGoLbl">Fight</span></button></div>
+  </div>
+</section>
+<!-- settings -->
+<section class="screen modal" id="settings">
+  <div class="panel small">
+    <div class="phead"><h2>Settings</h2><button class="icon-btn" data-act="back" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="actions col"><button class="btn tog" data-act="gore"><span>Blood &amp; cuts: On</span></button><button class="btn tog" data-act="mute2"><span>Sound: On</span></button><button class="btn" data-act="name">Edit fighter name</button></div>
+  </div>
+</section>
+<!-- move list -->
+<section class="screen modal" id="movelist">
+  <div class="panel wide">
+    <div class="phead"><h2 id="mlTitle">Move list</h2><button class="icon-btn" data-act="back" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="mlBody"></div>
+  </div>
+</section>
+<div id="inputs" hidden></div>
+<div id="meters" hidden><div class="mt m0"><i></i></div><div class="mt m1"><i></i></div></div>
 <!-- pause -->
 <section class="screen modal" id="pause">
   <div class="panel small center">
     <h2>Paused</h2>
-    <div class="actions col"><button class="btn primary" data-act="resume">Resume</button><button class="btn" data-act="howto">Moves</button><button class="btn" data-act="quit">Quit to menu</button></div>
+    <div class="actions col"><button class="btn primary" data-act="resume">Resume</button><button class="btn" data-act="moves">Move list</button><button class="btn tog" data-act="gore"><span>Blood &amp; cuts: On</span></button><button class="btn" data-act="quit">Quit to menu</button></div>
   </div>
 </section>
 
@@ -164,6 +201,17 @@
 
 <script src="js/sim.js"></script>
 <script src="js/pose.js"></script>
+<script src="js/chars/brakka.js" onerror="void 0"></script>
+<script src="js/chars/linsao.js" onerror="void 0"></script>
+<script src="js/chars/duna.js" onerror="void 0"></script>
+<script src="js/chars/kestrel.js" onerror="void 0"></script>
+<script src="js/chars/ren.js" onerror="void 0"></script>
+<script src="js/chars/mara.js" onerror="void 0"></script>
+<script src="js/chars/jinx.js" onerror="void 0"></script>
+<script src="js/chars/sable.js" onerror="void 0"></script>
+<script src="js/chars/rook.js" onerror="void 0"></script>
+<script src="js/chars/hask.js" onerror="void 0"></script>
+<script src="js/arenas.js" onerror="void 0"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>

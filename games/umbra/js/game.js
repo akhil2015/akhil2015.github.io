@@ -11,7 +11,7 @@
   var endFrame = -1, endShown = false, match = null, demoEndT = 0, lastFrame = -1;
 
   function net() { return MMA.net && MMA.net.session ? MMA.net.session : null; }
-  G.inFight = function () { return G.mode === 'cpu' || G.mode === 'local' || G.mode === 'online' || G.mode === 'cvc'; };
+  G.inFight = function () { return G.mode === 'cpu' || G.mode === 'local' || G.mode === 'online' || G.mode === 'cvc' || G.mode === 'train'; };
 
   function begin(mode, names, opts) {
     opts = opts || {};
@@ -21,7 +21,10 @@
     MMA.input.clear();
     if (!opts.keepState) {
       var seed = (Math.random() * 2147483647) | 0;
-      G.state = SIM.create(seed, { rounds: 3, roundTime: 3600, arena: opts.arena != null ? opts.arena : (Math.random() * 3) | 0, p1: { name: names[0] }, p2: { name: names[1] } });
+      var ch = opts.chars || [G.charIndex(null), G.charIndex(null)];
+      G.state = SIM.create(seed, { rounds: 3, roundTime: 3600, train: opts.train ? 1 : 0,
+        arena: opts.arena != null ? opts.arena : G.arenaFor(ch[1]),
+        p1: { name: names[0], char: ch[0] }, p2: { name: names[1], char: ch[1] } });
     }
     G.info = { names: names, you: opts.you != null ? opts.you : -1, online: mode === 'online', rounds: 3, lv: opts.lv };
     R.clearFx();
@@ -41,18 +44,63 @@
     if (A) { A.unlock(); A.music(true); A.crowd(true); A.sfx('intro'); }
   }
 
-  G.startDemo = function () { G.ai = [MMA.ai.create(1), MMA.ai.create(1)]; begin('demo', ['Vesper', 'Kade']); };
-  G.startCPU = function (level) {
-    level = level == null ? 1 : level;
+  // character helpers: accept an id ('brakka'), an index, or null (= last pick / first registered)
+  G.charIndex = function (c) {
+    var CH = MMA.chars;
+    if (typeof c === 'string') { var i = CH.index(c); if (i >= 0 && CH.get(i)) return i; }
+    if (typeof c === 'number' && CH.get(c)) return c;
+    var saved = null; try { saved = localStorage.getItem('mma.char'); } catch (e) {}
+    if (saved && CH.get(saved)) return CH.index(saved);
+    return Math.max(0, CH.first());
+  };
+  G.randomChar = function (not) {
+    var L = MMA.chars.list(); if (!L.length) return 0;
+    var pool = L.length > 1 ? L.filter(function (d) { return d.index !== not; }) : L;
+    return pool[(Math.random() * pool.length) | 0].index;
+  };
+  G.arenaFor = function (ci) {
+    var A = MMA.arenas, D = MMA.chars.get(ci);
+    if (A && A.length) {
+      if (D && D.homeArena) for (var i = 0; i < A.length; i++) if (A[i].id === D.homeArena) return i;
+      return (Math.random() * A.length) | 0;
+    }
+    return (Math.random() * 3) | 0;
+  };
+  function pickChars(o, defP2) {
+    o = o || {};
+    var a = G.charIndex(o.p1 != null ? o.p1 : null);
+    var b = o.p2 != null ? G.charIndex(o.p2) : defP2 != null ? defP2 : G.randomChar(a);
+    return [a, b];
+  }
+  function cname(ci, fb) { var D = MMA.chars.get(ci); return D ? D.name : fb; }
+  G.startDemo = function () {
+    var a = G.randomChar(-1), b = G.randomChar(a);
+    G.ai = [MMA.ai.create(1), MMA.ai.create(1)]; begin('demo', [cname(a, 'Vesper'), cname(b, 'Kade')], { chars: [a, b] });
+  };
+  // startCPU(level, {p1, p2, arena}) - p1/p2 are character ids or indexes; defaults: last pick vs random
+  G.startCPU = function (level, o) {
+    level = level == null ? 1 : level; o = o || {};
+    var ch = pickChars(o);
     G.ai = [null, MMA.ai.create(level)];
-    begin('cpu', [UI.name(), UI.cpuName(level)], { you: 0, lv: level });
+    begin('cpu', [UI.name(), cname(ch[1], UI.cpuName(level))], { you: 0, lv: level, chars: ch, arena: o.arena });
   };
-  G.startCPUvsCPU = function (level) {
-    level = level == null ? 1 : level;
+  G.startCPUvsCPU = function (level, o) {
+    level = level == null ? 1 : level; o = o || {};
+    var ch = pickChars(o);
     G.ai = [MMA.ai.create(level), MMA.ai.create(level)];
-    begin('cvc', ['CPU ' + ['Easy', 'Normal', 'Hard'][level], UI.cpuName(level)], { lv: level });
+    begin('cvc', [cname(ch[0], 'CPU'), cname(ch[1], UI.cpuName(level))], { lv: level, chars: ch, arena: o.arena });
   };
-  G.startLocal = function () { G.ai = [null, null]; begin('local', [UI.name(), 'Player 2']); };
+  G.startLocal = function (o) {
+    o = o || {}; var ch = pickChars(o);
+    G.ai = [null, null]; begin('local', [UI.name(), 'Player 2'], { chars: ch, arena: o.arena });
+  };
+  // training: vs an idle dummy (or o.dummy = 'block' | 'cpu'), infinite health + meter, input display
+  G.startTraining = function (c, o) {
+    o = o || {}; var a = G.charIndex(c), b = o.p2 != null ? G.charIndex(o.p2) : a;
+    G.ai = [null, o.dummy === 'cpu' ? MMA.ai.create(o.level == null ? 1 : o.level) : null];
+    G.dummy = o.dummy || 'idle';
+    begin('train', [UI.name(), 'Dummy'], { you: 0, chars: [a, b], train: 1, arena: o.arena });
+  };
   G.startOnline = function (m) {
     match = m; G.ai = [null, null];
     var me = UI.name(), opp = (m.opponent && m.opponent.name) || 'Opponent';
@@ -94,9 +142,11 @@
       }, function () { UI.toast('Rematch unavailable'); });
       return;
     }
-    if (G.mode === 'cpu') G.startCPU(G.info.lv);
-    else if (G.mode === 'local') G.startLocal();
-    else if (G.mode === 'cvc') G.startCPUvsCPU(G.info.lv);
+    var c0 = G.state ? G.state.p[0].ch : null, c1 = G.state ? G.state.p[1].ch : null;
+    if (G.mode === 'cpu') G.startCPU(G.info.lv, { p1: c0, p2: c1 });
+    else if (G.mode === 'local') G.startLocal({ p1: c0, p2: c1 });
+    else if (G.mode === 'cvc') G.startCPUvsCPU(G.info.lv, { p1: c0, p2: c1 });
+    else if (G.mode === 'train') G.startTraining(c0, { p2: c1 });
   };
   G.pause = function () {
     if (!G.inFight() || G.mode === 'online' || endShown) { if (G.mode === 'online' && !endShown) { if (confirm('Leave this online fight?')) G.home(); } return; }
@@ -124,6 +174,9 @@
       case 'clinch': case 'td': case 'trip': case 'pummel': A.sfx('grab'); if (t === 'td' && G.mode !== 'demo') UI.flash('TAKEDOWN'); break;
       case 'sprawl': A.sfx('grab'); A.sfx('roar', { v: 0.4, d: 1 }); if (G.mode !== 'demo') UI.flash('SPRAWL'); break;
       case 'slam': A.sfx('slam'); break;
+      case 'special': case 'super': if (G.mode === 'train' && UI.logSpecial) UI.logSpecial(SIM.moveName(e.mv).split('.').pop().replace(/_/g, ' ')); if (t === 'super') A.sfx('roar', { v: 0.5, d: 1 }); break;
+      case 'eclipse': A.sfx('ko'); A.sfx('roar', { v: 1, d: 3 }); if (G.mode !== 'demo') UI.flash('ECLIPSE'); break;
+      case 'clang': case 'clash': A.sfx('block'); break;
       case 'kd': A.sfx('kd'); if (G.mode !== 'demo') UI.flash('KNOCKDOWN'); break;
       case 'ko': A.sfx('ko'); break;
       case 'fight': A.sfx('bell', { n: 1 }); break;
@@ -145,7 +198,7 @@
     } else {
       if (!s) return;
       var i0 = G.inject[0] != null ? G.inject[0] : G.ai[0] ? G.ai[0].think(s, 0) : MMA.input.read(0);
-      var i1 = G.inject[1] != null ? G.inject[1] : G.ai[1] ? G.ai[1].think(s, 1) : G.mode === 'local' ? MMA.input.read(1) : 0;
+      var i1 = G.inject[1] != null ? G.inject[1] : G.ai[1] ? G.ai[1].think(s, 1) : G.mode === 'local' ? MMA.input.read(1) : G.mode === 'train' && G.dummy === 'block' ? 128 : 0;
       SIM.step(s, i0, i1);
       evs = s.ev;
     }
@@ -187,6 +240,7 @@
       var info = G.info;
       if (G.mode === 'online') { var S = net(); if (S) { info.ping = S.ping; info.waiting = S.status === 'waiting' || S.waiting; } }
       UI.hud(s, info);
+      if (UI.extras) UI.extras(s, info);
     }
   };
   MMA.render = function (state) { R.render(state); };
@@ -231,7 +285,7 @@
     // ?room=CODE share links
     var code = null;
     try { code = MMA.net && MMA.net.linkCode ? MMA.net.linkCode() : new URLSearchParams(location.search).get('room'); } catch (e) {}
-    if (code) { if (MMA.net) UI.join(code); else UI.toast('Online coming soon'); }
+    if (code) { if (MMA.net) UI.select('online', { join: code }); else UI.toast('Online coming soon'); }
     requestAnimationFrame(frame);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

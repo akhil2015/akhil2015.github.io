@@ -13,9 +13,9 @@
   var G = P.GUARD = {
     px: 0, py: 86, sp: 0.14, ch: 0.06, tw: 0.18, hw: 0.2, hn: 0.16,
     lh: [27, 6], rh: [14, 4], le: -1, re: -1, lr: 1, rr: 1, lu: 1, ru: 1,
-    lf: [25, 7], rf: [-27, 7], lw: 0, rw: 0, lp: 0, rp: 0.35, lt: 0, rt: 0, lk: 1, rk: 1
+    lf: [25, 7], rf: [-27, 7], lw: 0, rw: 0, lp: 0, rp: 0.35, lt: 0, rt: 0, lk: 1, rk: 1, w1: 0, w2: 0, rot: 0
   };
-  var NUM = ['px', 'py', 'sp', 'ch', 'tw', 'hw', 'hn', 'le', 're', 'lr', 'rr', 'lu', 'ru', 'lw', 'rw', 'lp', 'rp', 'lt', 'rt', 'lk', 'rk'];
+  var NUM = ['px', 'py', 'sp', 'ch', 'tw', 'hw', 'hn', 'le', 're', 'lr', 'rr', 'lu', 'ru', 'lw', 'rw', 'lp', 'rp', 'lt', 'rt', 'lk', 'rk', 'w1', 'w2', 'rot'];
   var VEC = ['lh', 'rh', 'lf', 'rf'];
 
   function ext(base, d) {
@@ -36,7 +36,7 @@
   function lerpPose(a, b, t, out) {
     out = out || {};
     var i, k;
-    for (i = 0; i < NUM.length; i++) { k = NUM[i]; out[k] = a[k] + (b[k] - a[k]) * t; }
+    for (i = 0; i < NUM.length; i++) { k = NUM[i]; out[k] = (a[k] || 0) + ((b[k] || 0) - (a[k] || 0)) * t; }
     for (i = 0; i < VEC.length; i++) { k = VEC[i]; out[k] = [a[k][0] + (b[k][0] - a[k][0]) * t, a[k][1] + (b[k][1] - a[k][1]) * t]; }
     return out;
   }
@@ -45,11 +45,19 @@
   // ---------- keyframes ----------
   // K[moveName] = { base, keys: [[frame, delta, ease]], loop }
   var K = P.K = {};
+  // a key may carry `spin: n` (signed full turns): its rot gets 2*PI*n added and every later key keeps that offset, so a spin never unwinds
   function def(name, base, keys, opt) {
-    var b = base || G, ks = [];
-    for (var i = 0; i < keys.length; i++) ks.push({ f: keys[i][0], p: ext(b, keys[i][1]), e: EASE[keys[i][2] || 'io'] });
+    var b = base || G, ks = [], turn = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var d = keys[i][1];
+      if (d && d.spin) turn += d.spin * Math.PI * 2;
+      var p = ext(b, d);
+      if (turn) p.rot = (p.rot || 0) + turn;
+      ks.push({ f: keys[i][0], p: p, e: EASE[keys[i][2] || 'io'] });
+    }
     K[name] = { base: b, keys: ks, opt: opt || {} };
   }
+  P.def = def; P.ext = ext;
   function sample(k, mf) {
     var ks = k.keys;
     if (mf <= ks[0].f) return ks[0].p;
@@ -382,12 +390,20 @@
     [14, { px: 0, py: 91, sp: -0.08, ch: -0.06, tw: 0.4, hn: -0.3, lh: [24, 64], rh: [-10, 66], le: -1, re: 1, rp: 0.2 }, 'io']
   ]);
 
+  /* ===== engine movement / physics poses ===== */
+  def('DASH', G, [[0, null], [3, { px: 6, py: 82, sp: 0.36, tw: 0.3, lh: [30, 6], rh: [18, 2], lw: 1, lf: [40, 16], rp: 0.8 }, 'o'], [9, { px: 4, py: 84, sp: 0.3, lw: 0.4, lf: [30, 9], rw: 1, rf: [-6, 16] }, 'io'], [16, null, 'io']]);
+  def('BDASH', G, [[0, null], [3, { px: -6, py: 84, sp: -0.12, hn: 0.3, lh: [20, 10], rh: [10, 8], lw: 1, lf: [12, 18], rp: 0.5 }, 'o'], [10, { px: -3, py: 85, sp: 0.02, lw: 0.4, lf: [20, 9] }, 'io'], [18, null, 'io']]);
+  var AIRP = { px: -6, py: 90, sp: -0.75, ch: -0.15, hn: -0.4, tw: 0.4, lh: [-6, 36], rh: [-30, 24], le: -1, re: 1, lw: 1, rw: 1, lf: [44, 40], rf: [24, 16], lk: 1, rk: 1, lt: 0.5, rt: 0.5 };
+  def('AIRHIT', G, [[0, null], [4, AIRP, 'o'], [30, ext(AIRP, { sp: -1.1, lf: [50, 54], rf: [36, 30] }), 'io']]);
+  var DZ = { px: -4, py: 80, sp: 0.25, ch: 0.1, hn: 0.45, tw: 0.4, lh: [16, -30], rh: [4, -34], le: -1, re: -1, lr: 0.95, rr: 0.95, lp: 0.2, rp: 0.1 };
+  def('DAZED', G, [[0, null], [12, DZ, 'o'], [40, ext(DZ, { px: 3, sp: 0.18, hn: 0.3, tw: 0.1 }), 'io'], [70, ext(DZ, { px: -6, sp: 0.3, hn: 0.5, tw: 0.55 }), 'io'], [100, ext(DZ, { px: 2, sp: 0.2, hn: 0.35 }), 'io'], [130, DZ, 'io']], { loop: [12, 130] });
+  def('FINV', G, [[0, DZ], [20, ext(DZ, { px: -10, sp: -0.4, hn: -0.4, lh: [-10, 30], rh: [-26, 20] }), 'o'], [60, ext(AIRP, { py: 60 }), 'io'], [150, ext(AIRP, { py: 30, sp: -1.4 }), 'io']]);
+
   /* ---------- move -> pose ---------- */
-  var NAME = {};
-  SIM.MOVES.forEach(function (m) { NAME[m.id] = m.n; });
+  function nm(id) { var m = SIM.MOVES[id]; return m ? m.n : ''; }
   var BL_FAST = { HITH: 2, HITHH: 2, STAG: 2, HITB: 2, HITL: 2, KD: 2, KO: 3, BSTUN: 2, BSTUNLO: 2, CHIT: 2, GHIT: 2, TDD: 3, STUFFED: 3, SPRAWL: 2 };
   function keyName(id, f) {
-    var n = NAME[id];
+    var n = nm(id);
     if (n === 'CKNEE' || n === 'CELBOW' || n === 'CHIT') return (f.ctl ? 'A_' : 'D_') + n;
     if (n === 'HITH' && f.vr === 1) return 'HITH_UP';
     if (n === 'KD' && f.vr === 1) return 'KD_BODY';
@@ -399,9 +415,18 @@
   }
 
   // idle guard: bouncing on the balls of the feet, hands pawing, breathing
+  function defOfF(f) { return f && f.ch != null && MMA.chars ? MMA.chars.get(f.ch) : null; }
   function idlePose(f, t, moving) {
     var ph = (t + f.i * 17) * (Math.PI * 2 / 40);
     var b = Math.sin(ph), b2 = Math.sin(ph * 0.5 + 1.3);
+    var D = defOfF(f), G = D && D._stance || P.GUARD, gt = D && D.gait || {};
+    if (D && D.idle && D.idle.keys) {   // custom idle cycle (stance deltas, looped over idle.len frames)
+      var kn = 'IDLE@' + D.id;
+      if (!K[kn]) def(kn, G, D.idle.keys);
+      var il = D.idle.len || K[kn].keys[K[kn].keys.length - 1].f || 40;
+      G = sample(K[kn], (t + f.i * 17) % il);
+      if (D.idle.breathe === false) { var q = ext(G); if (moving) q.sp += (gt.lean != null ? gt.lean : 0.03) * (moving > 0 ? 1 : -0.6); return q; }
+    }
     var o = ext(G);
     o.py = G.py + b * (moving ? 1.2 : 2.2) - (f.sta < 300 ? 3 : 0);
     o.sp = G.sp + b2 * 0.025 + (f.sta < 300 ? 0.08 : 0);
@@ -410,7 +435,17 @@
     o.rp = G.rp + b * 0.12;
     o.hn = G.hn + b * 0.02;
     o.tw = G.tw + b2 * 0.04;
-    if (moving) o.sp += 0.03 * (moving > 0 ? 1 : -1);
+    if (moving) {
+      o.sp += (gt.lean != null ? gt.lean : 0.03) * (moving > 0 ? 1 : -0.6);
+      // gait: during a step the body rises and the hips shift over the planted foot, the shoulders counter-rotate
+      if (f.stF) {
+        var u = Math.min(1, (f.stT + 0.5) / 8), arc = Math.sin(u * Math.PI);
+        o.py += arc * (gt.bob != null ? gt.bob : 2.2) - (1 - arc) * 0.8;
+        o.px += (f.stF === 1 ? -1 : 1) * (gt.sway != null ? gt.sway : 2.5) * arc * (moving > 0 ? 1 : -1);
+        o.tw += (f.stF === 1 ? 0.08 : -0.08) * arc; o.hw += (f.stF === 1 ? -0.1 : 0.1) * arc;
+        o.lh = [o.lh[0] + (f.stF === 1 ? 2 : -1) * arc, o.lh[1]]; o.rh = [o.rh[0] + (f.stF === 1 ? -1 : 2) * arc, o.rh[1]];
+      } else o.py -= 0.8;
+    }
     return o;
   }
   function wobble(o, a, freq, t0, t) {
@@ -425,6 +460,7 @@
     if (n === 'IDLE') return idlePose(f, t, id === M.WALK ? (f.vx * f.face > 0 ? 1 : -1) : 0);
     var k = K[n];
     if (!k) return idlePose(f, t, 0);
+    if (k.opt.loop && mf > k.opt.loop[1]) mf = k.opt.loop[0] + (mf - k.opt.loop[0]) % (k.opt.loop[1] - k.opt.loop[0]);
     var o = ext(sample(k, mf));
     if (n === 'CLINCH' || n === 'CLINCHED') {
       var sw = Math.sin((t + f.i * 11) * 0.09);
@@ -445,10 +481,12 @@
   /* pose params for fighter f in state s (blends from the previous move over a few frames) */
   P.params = function (f, s) {
     var cur = rawPose(f.move, f.mq, f, s);
-    var bl = BL_FAST[NAME[f.move]] || 4;
+    var bl = BL_FAST[nm(f.move)] || 4;
     var bt = f.bq / (bl * 4);
     if (bt < 1 && f.pm !== undefined) {
       var prev = rawPose(f.pm, f.pq, f, s);
+      var dr = (prev.rot || 0) - (cur.rot || 0);
+      if (dr > Math.PI || dr < -Math.PI) { prev = ext(prev); prev.rot = (cur.rot || 0) + (dr - Math.round(dr / (Math.PI * 2)) * Math.PI * 2); }   // blend out of a spin the short way
       cur = lerpPose(prev, cur, EASE.io(bt));
     }
     return cur;
@@ -474,8 +512,8 @@
     var planted = which === 1 ? f.fL : f.fR;
     var x = (planted - f.x) / FXs * face, lift = 0;
     if (f.stF === which) {
-      var dL = f.x + face * 24 * FXs, dR = f.x - face * 27 * FXs;
-      var tgt = (which === 1 ? dL : dR) + f.vx * 3;
+      var sw = f.sw || 24, dL = f.x + face * sw * FXs, dR = f.x - face * (sw + 3) * FXs;
+      var tgt = (which === 1 ? dL : dR) + f.vx * 8;
       var t = Math.min(1, (f.stT + 0.5) / 8);
       var e = t * t * (3 - 2 * t);
       var from = (f.stA - f.x) / FXs * face, to = (tgt - f.x) / FXs * face;
@@ -541,6 +579,13 @@
     }
     J.fal = footAng(J.KL, J.AL, p.lw, p.lp, p.lt);
     J.far = footAng(J.KR, J.AR, p.rw, p.rp, p.rt);
+    if (p.rot) {   // whole-body rotation about the hips (flips, spins, cartwheels): + = counter-clockwise (head goes back)
+      var cr = Math.cos(p.rot), sr = Math.sin(p.rot), ox = p.px, oy = p.py;
+      ['P', 'W', 'N', 'H', 'SL', 'SR', 'EL', 'ER', 'FL', 'FR', 'HL', 'HR', 'KL', 'KR', 'AL', 'AR'].forEach(function (k) {
+        var q = J[k], dx = q[0] - ox, dy = q[1] - oy; J[k] = [ox + dx * cr - dy * sr, oy + dx * sr + dy * cr];
+      });
+      J.a1 -= p.rot; J.a2 -= p.rot; J.a3 -= p.rot; J.fal += p.rot; J.far += p.rot;
+    }
     return J;
   };
 

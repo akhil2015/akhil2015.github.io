@@ -1,7 +1,7 @@
 {
   "name": "Umbra",
   "short_name": "Umbra",
-  "description": "Silhouette MMA by Bluexebra. Strike, clinch, take it down - vs CPU, a friend, or anyone online.",
+  "description": "Silhouette fighting by Bluexebra. Ten fighters, specials, weapons and Eclipse finishers - vs CPU, a friend, or anyone online.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

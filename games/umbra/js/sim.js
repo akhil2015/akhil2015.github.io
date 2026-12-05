@@ -81,6 +81,11 @@
   d('KDUP', { t: T_DN, len: 42 });
   d('KO', { t: T_DN });
   d('WIN', { t: T_WIN });
+  d('DASH', { t: T_NEU, pl: 0, len: 16 });
+  d('BDASH', { t: T_NEU, pl: 0, len: 18 });
+  d('AIRHIT', { t: T_RE, pl: 0 });          // launched / juggled: ends on landing
+  d('DAZED', { t: T_RE, pl: 1 });           // Eclipse window: loser stands dazed
+  d('FINV', { t: T_RE, pl: 0, len: 150 });  // default finisher victim
   var I_IDLE = M.IDLE, I_WALK = M.WALK;
   S.moveName = function (id) { return MV[id] ? MV[id].n : '?'; };
 
@@ -101,21 +106,152 @@
     return (h | 0) || 0x1234567;
   }
 
+  /* ---------- character registry (plugins: js/chars/<id>.js call MMA.chars.register(def)) ---------- */
+  // Fixed roster order: a fighter's `ch` (in state + hash) is its index here, independent of load order.
+  var ROSTER = S.ROSTER = ['brakka', 'linsao', 'duna', 'kestrel', 'ren', 'mara', 'jinx', 'sable', 'rook', 'hask'];
+  var DEFS = {};
+  // percent modifiers (100 = neutral), merged from trait.mods and passive.mods, copied into f.md[] at create
+  var MODK = S.MODK = ['dmgDealt', 'dmgTaken', 'headTaken', 'bodyTaken', 'legTaken', 'walk', 'reach', 'cost', 'regen', 'meterGain', 'chip', 'grapple', 'balance', 'kdResist'];
+  var MD = {}; MODK.forEach(function (k, i) { MD[k] = i; });
+  var TOK = { F: 6, B: 4, D: 2, U: 8, DF: 3, FD: 3, DB: 1, BD: 1, UF: 9, FU: 9, UB: 7, BU: 7 };
+  var BTN = { P: 1, K: 2, G: 3, B: 4 };
+  var DIRB = { F: 1, B: 2, U: 4, D: 8 };
+  // 'D,F+P' -> {seq:[2,6], btn:1}; 'F+P' -> {seq:[], dir:1, btn:1}
+  function parseIn(str) {
+    var t = String(str || '').replace(/\s/g, '').toUpperCase(), plus = t.lastIndexOf('+');
+    var btn = BTN[plus >= 0 ? t.slice(plus + 1) : t] || 0, head = plus >= 0 ? t.slice(0, plus) : (btn ? '' : t);
+    var seq = [], dir = 0;
+    if (head) head.split(',').forEach(function (k) { if (TOK[k]) seq.push(TOK[k]); });
+    if (seq.length === 1 && plus >= 0 && head.indexOf(',') < 0) { dir = DIRB[head] || 0; }
+    return { seq: seq, btn: btn, dir: dir };
+  }
+  S.parseInput = parseIn;
+  // input macro for a notation string ('D,F+P', 'F,B,F,D+P', 'G+K'): array of 8-bit inputs, one per frame. face: 1 = facing right
+  S.macro = function (str, face) {
+    var t = String(str).replace(/\s/g, '').toUpperCase(), q = parseIn(str), out = [], fw = face > 0 ? B_R : B_L, bk = face > 0 ? B_L : B_R;
+    function bits(tok) { var b = 0; if (tok === 6 || tok === 3 || tok === 9) b |= fw; if (tok === 4 || tok === 1 || tok === 7) b |= bk; if (tok <= 3) b |= B_D; if (tok >= 7) b |= B_U; return b; }
+    var prev = 0, last = 0;
+    for (var i = 0; i < q.seq.length; i++) {
+      if (q.seq[i] === prev) { out.push(0); out.push(0); }
+      last = bits(q.seq[i]); out.push(last); out.push(last); prev = q.seq[i];
+    }
+    if (q.dir && !q.seq.length) last = q.dir === 1 ? fw : q.dir === 2 ? bk : q.dir === 4 ? B_U : B_D;
+    var bb = t === 'G+K' ? (B_G | B_K) : q.btn === 1 ? B_P : q.btn === 2 ? B_K : q.btn === 3 ? B_G : q.btn === 4 ? B_B : 0;
+    out.push(last | bb); out.push(last | bb); out.push(0);
+    return out;
+  };
+  var CH = MMA.chars = S.chars = {
+    ROSTER: ROSTER, MODK: MODK,
+    register: function (def) { try { return register(def); } catch (e) { if (typeof console !== 'undefined') console.error('[chars] ' + (def && def.id) + ': ' + e.message); return null; } },
+    get: function (k) { return typeof k === 'number' ? DEFS[ROSTER[k]] || null : DEFS[k] || null; },
+    index: function (id) { return ROSTER.indexOf(id); },
+    list: function () { var a = []; for (var i = 0; i < ROSTER.length; i++) if (DEFS[ROSTER[i]]) a.push(DEFS[ROSTER[i]]); return a; },
+    first: function () { for (var i = 0; i < ROSTER.length; i++) if (DEFS[ROSTER[i]]) return i; return -1; }
+  };
+  var DEF_NM = { P: 'JAB', FP: 'CROSS', BP: 'HOOK', DP: 'BODY', UP: 'UPPER', K: 'LKICK', FK: 'BKICK', BK: 'HKICK', DK: 'LKICK', UK: 'KNEE', G: 'GRAB', FG: 'GRAB', BG: 'GRAB', DG: 'SHOOT' };
+  var MOVE_INT = ['s', 'a', 'r', 'len', 'dmg', 'z', 'reach', 'cost', 'step', 'hv', 'kb', 'force', 'sd', 'leg', 'chip', 'mg', 'launch', 'pull', 'kd', 'throw', 'wpn', 'up', 'body', 'aa', 'tele', 'bal', 'pl'];
+  var stanceBase = null;
+  function defMove(name, m) {
+    var o = {}, k;
+    for (k in m) if (k !== 'keys' && k !== 'base') o[k] = m[k];
+    for (var i = 0; i < MOVE_INT.length; i++) { k = MOVE_INT[i]; if (o[k] != null && typeof o[k] !== 'object') o[k] = o[k] | 0; }
+    o.t = m.type === 'stance' ? T_ATK : m.type === 'anim' ? T_ATK : m.type === 'victim' ? T_RE : T_ATK;
+    if (o.hits) { o.s = o.hits[0][0]; var lw = o.hits[o.hits.length - 1]; o.a = lw[0] + lw[1] - o.s; }
+    if (o.s === undefined && m.type !== 'victim') { o.s = 0; o.a = 0; o.r = o.len || 30; }
+    if (o.pl === undefined) o.pl = 1;
+    if (o.z === undefined) o.z = 0;
+    if (o.reach === undefined) o.reach = 90;
+    if (o.dmg && !o.punch && !o.kick) o.punch = 1;
+    d(name, o);
+    var id = M[name];
+    if (o.len === 0 && m.len) MV[id].len = m.len | 0;
+    // per-window overrides: hits: [[start, len, {launch, kd, force, dmg, z, ...}], ...] (e.g. only a super's last hit launches)
+    if (o.hits) {
+      var hw = [], any = false;
+      for (var wi = 0; wi < o.hits.length; wi++) {
+        var ov = o.hits[wi][2];
+        if (ov && typeof ov === 'object') {
+          var mw = {}, q; for (q in MV[id]) if (q !== '_hw') mw[q] = MV[id][q];
+          for (q in ov) mw[q] = MOVE_INT.indexOf(q) >= 0 && typeof ov[q] !== 'object' ? ov[q] | 0 : ov[q];
+          hw.push(mw); any = true;
+        } else hw.push(null);
+      }
+      if (any) MV[id]._hw = hw;
+    }
+    if (MMA.pose && MMA.pose.def && m.keys) { var G0 = stanceBase || MMA.pose.GUARD; MMA.pose.def(name, m.base ? MMA.pose.ext(G0, m.base) : G0, m.keys); }
+    return id;
+  }
+  function register(def) {
+    if (!def || !def.id) throw new Error('def.id required');
+    if (DEFS[def.id]) return DEFS[def.id];
+    var idx = ROSTER.indexOf(def.id);
+    if (idx < 0) { ROSTER.push(def.id); idx = ROSTER.length - 1; }
+    def.index = idx;
+    var mv = def.moves || {}, ids = {}, n;
+    stanceBase = def.stance && MMA.pose ? MMA.pose.ext(MMA.pose.GUARD, def.stance) : null;
+    if (stanceBase) def._stance = stanceBase;
+    for (n in mv) ids[n] = defMove(def.id + '.' + n, mv[n]);
+    stanceBase = null;
+    function res(x) {
+      if (x == null || x === '') return -1;
+      if (ids[x] != null) return ids[x];
+      if (M[x] != null) return M[x];
+      throw new Error('unknown move ' + x);
+    }
+    for (n in mv) { var cm = MV[ids[n]]; if (cm.counter && cm.counter.riposte) cm.counter.rid = res(cm.counter.riposte); }
+    def._ids = ids; def._res = res;
+    var nm = {};
+    for (n in DEF_NM) nm[n] = res(def.normals && n in def.normals ? def.normals[n] : DEF_NM[n]);
+    def._nm = nm;
+    def._combos = [];
+    (def.combos || []).forEach(function (c) {
+      var ins = String(c.input).split(',');
+      for (var i = 1; i < c.moves.length; i++) { var q = parseIn(ins[i]); def._combos.push({ from: res(c.moves[i - 1]), btn: q.btn, dir: q.dir, to: res(c.moves[i]) }); }
+    });
+    def._combos.sort(function (a, b) { return (b.dir ? 1 : 0) - (a.dir ? 1 : 0); });   // direction-specific links win
+    def._sp = (def.specials || []).map(function (sp) {
+      var q = parseIn(sp.input);
+      return { move: res(sp.move), seq: q.seq, btn: q.btn, meter: sp.meter | 0, win: q.seq.length > 2 ? 26 : 18 };
+    }).sort(function (a, b) { return b.seq.length - a.seq.length; });
+    def._sp.forEach(function (sp) { MV[sp.move].sp = 1; });
+    if (def.super) { def._super = { move: res(def.super.move), meter: def.super.meter | 0 || 1000 }; MV[def._super.move].sp = 2; }
+    if (def.finisher) { var q = parseIn(def.finisher.input); def._fin = { move: res(def.finisher.move), victim: res(def.finisher.victim), seq: q.seq, btn: q.btn }; }
+    var st = def.stats || {}, ph = def.physics || {};
+    var md = []; for (var i = 0; i < MODK.length; i++) md.push(100);
+    [def.trait, def.passive].forEach(function (t) { if (t && t.mods) for (var k in t.mods) if (MD[k] != null) md[MD[k]] = (md[MD[k]] * (t.mods[k] | 0) / 100) | 0; });
+    def._num = {
+      pw: st.power | 0 || 100, sp: st.speed | 0 || 100, rc: st.reach | 0 || 100, sm: st.stamina | 0 || 100, gp: st.grapple | 0 || 100,
+      ms: ph.mass | 0 || 85, ac: ph.accel | 0 || 6, wv: ph.walk | 0 || 41, bmx: ph.balance | 0 || 1000, sw: ph.stance | 0 || 24, md: md
+    };
+    def.hooks = def.hooks || {};
+    DEFS[def.id] = def;
+    return def;
+  }
+  function defOf(f) { return DEFS[ROSTER[f.ch]] || null; }
+  S.defOf = defOf;
+
   /* ---------- state ---------- */
-  function mkF(i) {
+  function mkF(i, cid) {
+    var ci = typeof cid === 'string' ? ROSTER.indexOf(cid) : cid | 0;
+    if (!DEFS[ROSTER[ci]]) ci = CH.first();
+    var C = DEFS[ROSTER[ci]], N = C ? C._num : { pw: 100, sp: 100, rc: 100, sm: 100, gp: 100, ms: 85, ac: 6, wv: 41, bmx: 1000, sw: 24, md: MODK.map(function () { return 100; }) };
+    if (ci < 0) ci = 0;
     var f = {
       i: i, x: 0, vx: 0, face: 1, move: 0, mq: 0, pm: 0, pq: 0, bq: 64, vr: 0,
       hp: 1000, sta: 1000, leg: 0, kd: 0, hd: 0, hz: 0, hpow: 0,
       pin: 0, dir: 0, bb: 0, bd: 0, bt: 0, bk: 0, dnT: 255, slT: 255,
       fL: 0, fR: 0, stF: 0, stT: 0, stA: 0, ctl: 0, esc: 0, gU: 0, gH: 0, grT: 0, idle: 0,
-      st: [0, 0, 0, 0, 0, 0, 0, 0], rs: [0, 0, 0, 0, 0, 0, 0, 0]
+      st: [0, 0, 0, 0, 0, 0, 0, 0], rs: [0, 0, 0, 0, 0, 0, 0, 0],
+      ch: ci, pw: N.pw, sp: N.sp, rc: N.rc, sm: N.sm, gp: N.gp, ms: N.ms, ac: N.ac, wv: N.wv, bmx: N.bmx, bal: N.bmx, sw: N.sw,
+      md: N.md.slice(), mt: 0, np: 5, hq: [0, 0, 0, 0, 0, 0, 0, 0], ht: [0, 0, 0, 0, 0, 0, 0, 0], hw: 0, cb: 0, cbT: 0, cv: [0, 0, 0, 0],
+      y: 0, vy: 0, jg: 0, dsh: 0
     };
     return f;
   }
   function place(s, f) {
     f.x = f.i ? START : -START; f.vx = 0; f.face = f.i ? -1 : 1;
     setMove(f, I_IDLE); f.bq = 64;
-    f.fL = f.x + f.face * 24 * FX; f.fR = f.x - f.face * 27 * FX; f.stF = 0; f.stT = 0;
+    f.fL = f.x + f.face * f.sw * FX; f.fR = f.x - f.face * (f.sw + 3) * FX; f.stF = 0; f.stT = 0;
     f.ctl = 0; f.esc = 0; f.gU = 0; f.gH = 0; f.grT = 0; f.bb = 0; f.bt = 0; f.bk = 0; f.hd = 0;
   }
 
@@ -126,10 +262,10 @@
       rounds: opts.rounds || 3, roundTime: opts.roundTime || 60 * 60, round: 1,
       tm: 0, ph: PH.INTRO, phT: 0, hs: 0, ts: 4,
       winner: -1, method: 0, endRound: 0, endTime: 0,
-      arena: (opts.arena | 0) % 3,
+      arena: opts.arena | 0, train: opts.train ? 1 : 0, ecl: 0, eclT: 0, pj: [],
       names: [(opts.p1 && opts.p1.name) || 'Player 1', (opts.p2 && opts.p2.name) || 'Player 2'],
       cards: [], evn: 0, ev: [],
-      p: [mkF(0), mkF(1)]
+      p: [mkF(0, opts.p1 && opts.p1.char), mkF(1, opts.p2 && opts.p2.char)]
     };
     s.tm = s.roundTime;
     place(s, s.p[0]); place(s, s.p[1]);
@@ -148,8 +284,10 @@
   S.events = function (s) { return s.ev; };
 
   var FK = ['x', 'vx', 'face', 'move', 'mq', 'pm', 'pq', 'bq', 'vr', 'hp', 'sta', 'leg', 'kd', 'hd', 'hz', 'hpow', 'pin', 'dir', 'bb', 'bd', 'bt', 'bk',
-    'dnT', 'slT', 'fL', 'fR', 'stF', 'stT', 'stA', 'ctl', 'esc', 'gU', 'gH', 'grT', 'idle'];
-  var SK = ['frame', 'rng', 'rounds', 'roundTime', 'round', 'tm', 'ph', 'phT', 'hs', 'ts', 'winner', 'method', 'endRound', 'endTime', 'arena', 'evn'];
+    'dnT', 'slT', 'fL', 'fR', 'stF', 'stT', 'stA', 'ctl', 'esc', 'gU', 'gH', 'grT', 'idle', 'ch', 'pw', 'sp', 'rc', 'sm', 'gp',
+    'ms', 'ac', 'wv', 'bmx', 'sw', 'bal', 'mt', 'np', 'hw', 'cb', 'cbT', 'y', 'vy', 'jg', 'dsh'];
+  var FA = ['md', 'hq', 'ht', 'cv'], PJK = ['o', 'm', 'x', 'y', 'vx', 'life'];
+  var SK = ['frame', 'rng', 'rounds', 'roundTime', 'round', 'tm', 'ph', 'phT', 'hs', 'ts', 'winner', 'method', 'endRound', 'endTime', 'arena', 'evn', 'train', 'ecl', 'eclT'];
   S.hash = function (s) {
     var h = 0x811c9dc5 | 0, i, j;
     function mix(v) { v = v | 0; h = Math.imul(h ^ (v & 0xffff), 16777619); h = Math.imul(h ^ (v >>> 16), 16777619); }
@@ -158,7 +296,9 @@
       var f = s.p[j];
       for (i = 0; i < FK.length; i++) mix(f[FK[i]]);
       for (i = 0; i < NST; i++) { mix(f.st[i]); mix(f.rs[i]); }
+      for (i = 0; i < FA.length; i++) { var arr = f[FA[i]]; for (var q = 0; q < arr.length; q++) mix(arr[q]); }
     }
+    for (i = 0; i < s.pj.length; i++) for (j = 0; j < PJK.length; j++) mix(s.pj[i][PJK[j]]);
     for (i = 0; i < s.cards.length; i++) { mix(s.cards[i][0]); mix(s.cards[i][1]); }
     return h >>> 0;
   };
@@ -172,7 +312,7 @@
 
   function setMove(f, id, vr) {
     f.pm = f.move; f.pq = f.mq; f.bq = 0;
-    f.move = id; f.mq = 0; f.vr = vr | 0; f.hd = 0;
+    f.move = id; f.mq = 0; f.vr = vr | 0; f.hd = 0; f.hw = 0;
   }
   S._setMove = setMove;
   function mfOf(f) { return f.mq >> 2; }
@@ -188,13 +328,24 @@
     var fw = f.face > 0 ? B_R : B_L, bk = f.face > 0 ? B_L : B_R;
     var dir = ((inp & fw) ? 1 : 0) | ((inp & bk) ? 2 : 0) | ((inp & B_U) ? 4 : 0) | ((inp & B_D) ? 8 : 0);
     f.dir = dir;
+    // direction history (numpad notation relative to facing) for sequence specials / dashes
+    var np = 5 + ((dir & 1) ? 1 : 0) - ((dir & 2) ? 1 : 0) + ((dir & 4) ? 3 : 0) - ((dir & 8) ? 3 : 0);
+    if (np !== f.np) {
+      f.np = np;
+      if (np !== 5) {
+        if ((np === 6 || np === 4) && f.hq[0] === np && s.frame - f.ht[0] <= 12) f.dsh = np === 6 ? 1 : 2;
+        for (var hi = 7; hi > 0; hi--) { f.hq[hi] = f.hq[hi - 1]; f.ht[hi] = f.ht[hi - 1]; }
+        f.hq[0] = np; f.ht[0] = s.frame;
+      }
+    }
     if (pr & B_D) f.dnT = 0; else if (f.dnT < 255) f.dnT++;
     if (f.slT < 255) f.slT++;
     var btn = (pr & B_G) ? 3 : (pr & B_K) ? 2 : (pr & B_P) ? 1 : (pr & B_B) ? 4 : 0;
+    if (((pr & B_G) && (inp & B_K)) || ((pr & B_K) && (inp & B_G))) btn = 6;   // super: Grab + Kick together
     if (btn) { f.bb = btn; f.bd = dir; f.bt = 8; } else if (f.bt > 0) { f.bt--; if (!f.bt) f.bb = 0; }
     if (pr & bk) f.bk = 8; else if (f.bk > 0) f.bk--;
     if (!live) return;
-    var mv = MV[f.move], mf = mfOf(f), id = f.move;
+    var mv = MV[f.move], mf = mfOf(f), id = f.move, dash = f.dsh; f.dsh = 0;
 
     // clinch
     if (id === M.CLINCH || id === M.CLINCHED) {
@@ -227,14 +378,20 @@
 
     // standing
     var can = mv.t === T_NEU || id === M.BLOCK || id === M.BLOCKLO || (id === M.DUCK && mf >= 3) || (id === M.SLIP && mf >= 12);
-    var chain = 0;
-    if (mv.t === T_ATK && f.bb && mf >= mv.s + mv.a - 1 && mf < mv.len - 1) {
-      if (id === M.JAB) chain = f.bb === 1 ? M.CROSS : f.bb === 2 ? M.LKICK : 0;
+    var chain = 0, Dd = defOf(f);
+    var cwin = mv.t === T_ATK && f.bb && mf >= mv.s + mv.a - 1 && mf < mv.len - 1;
+    if (f.bb && (can || (cwin && f.hd)) && trySpecial(s, f, o)) return;
+    if (cwin) {
+      if (Dd) {
+        var cl = Dd._combos;
+        for (var ci = 0; ci < cl.length; ci++) { var cc = cl[ci]; if (cc.from === id && cc.btn === f.bb && (!cc.dir || ((f.bd | dir) & cc.dir))) { chain = cc.to; break; } }
+      } else if (id === M.JAB) chain = f.bb === 1 ? M.CROSS : f.bb === 2 ? M.LKICK : 0;
       else if (id === M.CROSS) chain = f.bb === 1 ? M.HOOK : f.bb === 2 ? M.LKICK : 0;
-      else if (id === M.HOOK || id === M.BODY) chain = f.bb === 2 ? M.LKICK : f.bb === 1 && id === M.BODY ? M.HOOK : 0;
-      if (chain) { f.bb = 0; startAtk(s, f, chain); return; }
+      if (chain > 0) { f.bb = 0; startAtk(s, f, chain); ev(s, 'chain', f.i, { mv: chain }); return; }
     }
     if (!can) return;
+    if (dash && !f.bb && f.y === 0) { setMove(f, dash === 1 ? M.DASH : M.BDASH); spend(f, 30); ev(s, 'dash', f.i, { b: dash === 2 ? 1 : 0 }); return; }
+    if (f.bb === 6) f.bb = 2;
     if (f.bb) {
       var a = pick(f, o, f.bb, f.bd | dir);
       if (a >= 0) {
@@ -258,6 +415,14 @@
   }
 
   function pick(f, o, b, d) {
+    var D = defOf(f);
+    if (D) {
+      var k = b === 1 ? 'P' : b === 2 ? 'K' : b === 3 ? 'G' : '';
+      if (!k) return b === 4 && (d & 2) ? M.SLIP : -1;
+      var pre = (d & 8) ? 'D' : (d & 4) ? 'U' : (d & 1) ? 'F' : (d & 2) ? 'B' : '';
+      var nm = D._nm, r = pre && nm[pre + k] != null ? nm[pre + k] : nm[k];
+      return r == null ? -1 : r;
+    }
     var dx = dist(f, o) / FX;
     if (b === 1) {
       if (d & 8) return M.BODY;
@@ -276,11 +441,47 @@
     if (b === 4) return (d & 2) ? M.SLIP : -1;
     return -1;
   }
+  // does the recent direction history end with `seq` (diagonals in between are forgiven)?
+  function seqMatch(s, f, seq, win) {
+    if (!seq.length) return true;
+    if (s.frame - f.ht[0] > 10) return false;
+    var j = seq.length - 1;
+    for (var i = 0; i < 8 && j >= 0; i++) {
+      var tk = f.hq[i];
+      if (!tk || s.frame - f.ht[i] > win) return false;
+      if (tk === seq[j]) { j--; continue; }
+      if (tk === 1 || tk === 3 || tk === 7 || tk === 9) continue;
+      return false;
+    }
+    return j < 0;
+  }
+  S.seqMatch = seqMatch;
+  function hasProj(s, i) { for (var k = 0; k < s.pj.length; k++) if (s.pj[k].o === i) return true; return false; }
+  function trySpecial(s, f, o) {
+    var D = defOf(f); if (!D || f.y > 0) return false;
+    if (f.bb === 6) {
+      if (D._super && (f.mt >= D._super.meter || s.train)) {
+        f.bb = 0; if (!s.train) f.mt -= D._super.meter;
+        startAtk(s, f, D._super.move); ev(s, 'super', f.i, { mv: D._super.move }); s.hs = 10; return true;
+      }
+      return false;
+    }
+    for (var i = 0; i < D._sp.length; i++) {
+      var sp = D._sp[i];
+      if (sp.btn !== f.bb || f.mt < sp.meter && !s.train) continue;
+      if (MV[sp.move].proj && hasProj(s, f.i)) continue;
+      if (!seqMatch(s, f, sp.seq, sp.win)) continue;
+      f.bb = 0; if (!s.train) f.mt -= sp.meter;
+      startAtk(s, f, sp.move); ev(s, 'special', f.i, { mv: sp.move, n: i });
+      return true;
+    }
+    return false;
+  }
   function spend(f, c) { f.sta = f.sta - c < 0 ? 0 : f.sta - c; f.idle = 0; }
   function startAtk(s, f, id) {
     var mv = MV[id];
     setMove(f, id);
-    spend(f, mv.cost || 0);
+    spend(f, ((((mv.cost || 0) * 100 / (f.sm || 100)) | 0) * f.md[7] / 100) | 0);
     if (mv.dmg && mv.t === T_ATK) f.st[THR]++;
     else if (mv.dmg) f.st[THR]++;
     if (mv.shot) { f.st[TDA_]++; ev(s, 'shoot', f.i); }
@@ -302,10 +503,75 @@
 
   /* ---------- per-frame advance ---------- */
   function walkSpeed(f, back) {
-    var v = back ? 560 : 650;                           // 1/256 px per frame (2.2 / 2.55 px)
+    var v = back ? (f.wv * 16 * 86 / 100) | 0 : f.wv * 16;   // physics.walk is in 1/16 px per frame
     v = v - ((v * f.leg) / 2800 | 0);                   // accumulated leg kicks slow you down
     if (f.sta < 200) v = (v * 85 / 100) | 0;
+    v = (v * (f.sp || 100) / 100 * f.md[5] / 100) | 0;
     return v;
+  }
+
+  /* ---------- physics: gravity, landing, teleports, projectiles ---------- */
+  var GRAV = 115;                                   // 0.45 px/frame^2 for an 85 kg body, heavier falls a bit faster
+  function airborne(f) { return f.y > 6 * FX; }
+  function inWin(w, mf) { return !!w && mf >= w[0] && mf < w[1]; }
+  function physY(s, f, o, sc) {
+    if (f.y <= 0 && f.vy <= 0) { f.y = 0; f.vy = 0; return; }
+    f.y += sc === 4 ? f.vy : (f.vy * sc / 4) | 0;
+    f.vy -= ((((GRAV * (70 + (f.ms * 30 / 85 | 0))) / 100) | 0) * sc / 4) | 0;
+    if (f.y <= 0) {
+      var vy = f.vy; f.y = 0; f.vy = 0;
+      if (f.move === M.AIRHIT) {
+        if (!(f.vr & 4) && vy < -7 * FX) { f.vr |= 4; f.vy = (-vy / 3) | 0; f.y = 1; ev(s, 'bounce', f.i); return; }
+        f.jg = 0; setMove(f, M.KD, 0); f.mq = 8 * 4; ev(s, 'land', f.i, { hard: 1 });
+      } else ev(s, 'land', f.i, { hard: 0 });
+    }
+  }
+  function teleport(s, f, o, d) {
+    var side = o.x >= f.x ? 1 : -1, nx = o.x + side * d * FX;
+    if (nx > WALL || nx < -WALL) nx = o.x - side * d * FX;   // no room behind: reappear in front
+    f.x = nx; f.face = o.x > f.x ? 1 : -1; f.vx = 0;
+    f.fL = f.x + f.face * f.sw * FX; f.fR = f.x - f.face * (f.sw + 3) * FX; f.stF = 0; f.stT = 0;
+    ev(s, 'teleport', f.i);
+  }
+  function spawnProj(s, f, mv) {
+    var P = mv.proj; if (hasProj(s, f.i) || s.pj.length >= 4) return;
+    s.pj.push({ o: f.i, m: f.move, x: f.x + f.face * (P.x | 0) * FX, y: P.y | 0, vx: f.face * (P.vx | 0) * 16, life: P.life | 0 || 90 });
+    ev(s, 'proj', f.i, { mv: f.move });
+  }
+  function projStep(s) {
+    var L = s.pj, i, j, a, b;
+    for (i = 0; i < L.length; i++) { L[i].x += L[i].vx; L[i].life--; if (L[i].x > WALL + 40 * FX || L[i].x < -WALL - 40 * FX) L[i].life = 0; }
+    for (i = 0; i < L.length; i++) for (j = i + 1; j < L.length; j++) {
+      a = L[i]; b = L[j];
+      if (a.o !== b.o && a.life > 0 && b.life > 0 && absv(a.x - b.x) <= ((MV[a.m].proj.w | 0) + (MV[b.m].proj.w | 0)) * FX) { a.life = 0; b.life = 0; ev(s, 'clash', -1, { x: (a.x + b.x) >> 1, y: (a.y + b.y) >> 1 }); }
+    }
+    for (i = 0; i < L.length && s.ph === PH.FIGHT; i++) {
+      var p = L[i]; if (p.life <= 0) continue;
+      var P = MV[p.m].proj, own = s.p[p.o], o = s.p[1 - p.o], om = MV[o.move], omf = mfOf(o);
+      if (absv(o.x - p.x) > ((P.w | 0) + 16) * FX) continue;
+      if (om.t === T_DN || om.t === T_GR || om.t === T_TR || om.t === T_CL || om.t === T_WIN || inWin(om.inv, omf)) continue;
+      if (P.low && airborne(o)) continue;
+      if (!P.low && p.y >= 50 && o.move === M.DUCK && omf >= 3) continue;
+      if (airborne(o) && o.y > (p.y + 40) * FX) continue;
+      p.life = 0;
+      if (om.counter && inWin(om.counter.w, omf)) { ev(s, 'parry', o.i, { proj: 1 }); continue; }
+      var lo = o.move === M.BLOCKLO || o.move === M.BSTUNLO, hi = o.move === M.BLOCK || o.move === M.BSTUN;
+      var blk = P.low ? lo : (hi || lo && (P.z | 0) >= 1);
+      var sf = own.face; own.face = p.vx >= 0 ? 1 : -1;
+      apply(s, own, o, blk ? 2 : 1, P);
+      own.face = sf;
+    }
+    for (i = L.length - 1; i >= 0; i--) if (L[i].life <= 0) L.splice(i, 1);
+  }
+  // character hooks: deterministic integer callbacks on a throwaway ctx
+  function hook(f, o, s, name, ctx) {
+    var D = defOf(f), h = D && D.hooks && D.hooks[name];
+    if (!h) return null;
+    ctx.frame = s.frame; ctx.hp = f.hp; ctx.sta = f.sta; ctx.mt = f.mt; ctx.bal = f.bal; ctx.ohp = o.hp; ctx.osta = o.sta;
+    ctx.combo = f.cb; ctx.air = airborne(f) ? 1 : 0; ctx.idle = f.idle; ctx.v = f.cv.slice();
+    try { h(ctx); } catch (e) { return null; }
+    for (var i = 0; i < 4; i++) f.cv[i] = (ctx.v && ctx.v[i]) | 0;
+    return ctx;
   }
 
   function adv(s, f, o) {
@@ -316,13 +582,29 @@
     var mf = mfOf(f);
     var set = false;
     if (id === I_WALK) {
-      var sp = (f.dir & 1) ? walkSpeed(f, 0) : (f.dir & 2) ? -walkSpeed(f, 1) : 0;
-      f.vx = f.face * sp; set = true;
+      // momentum: accelerate toward the walk speed, brake a bit harder than you accelerate
+      var tgt = (f.dir & 1) ? walkSpeed(f, 0) : (f.dir & 2) ? -walkSpeed(f, 1) : 0;
+      var cur = f.vx * f.face, acc = f.ac * 16;
+      cur = cur < tgt ? (cur + acc > tgt ? tgt : cur + acc) : (cur - acc * 2 < tgt ? tgt : cur - acc * 2);
+      f.vx = f.face * cur; set = true;
+    } else if (id === M.DASH) {
+      if (mf < 10) { f.vx = f.face * ((f.wv * 16 * 11 / 4) | 0); set = true; }
+    } else if (id === M.BDASH) {
+      if (mf < 10) { f.vx = -f.face * ((f.wv * 16 * 5 / 2) | 0); set = true; }
     } else if (mv.t === T_ATK) {
-      if (mv.step && mf <= mv.s && dist(f, o) > MINSEP + 6 * FX) { f.vx = f.face * ((mv.step * FX / mv.s) | 0); set = true; }
+      if (mv.step && mf <= mv.s && dist(f, o) > MINSEP + 6 * FX) { f.vx = f.face * ((mv.step * FX / (mv.s || 1)) | 0); set = true; }
       if (mv.shot && mf >= 6 && mf < mv.s + mv.a) { f.vx = f.face * (mf < mv.s ? 3 : 6) * FX; set = true; }
-    } else if (id === M.STAG && mf < 22) {
-      f.vx = -f.face * (mf < 10 ? 2 * FX : FX); set = true;
+      if (mv.motion) for (var mi = 0; mi < mv.motion.length; mi++) { var sg = mv.motion[mi]; if (mf >= sg[0] && mf < sg[1]) { f.vx = f.face * (sg[2] | 0) * 16; set = true; } }
+      if (mv.jump && mf === mv.jump[0]) { f.vy = (mv.jump[1] | 0) * 16; f.y += FX; if (mv.jump[2]) f.vx = f.face * (mv.jump[2] | 0) * 16; set = true; }
+      if (mv.tele && mf === mv.tele) teleport(s, f, o, mv.td || 64);
+      if (mv.proj && mf === (mv.proj.at | 0)) spawnProj(s, f, mv);
+    }
+    if (f.y > 0 && !set && id !== M.AIRHIT) set = true, f.vx = (f.vx * 31 / 32) | 0;
+    if (id === M.AIRHIT) { set = true; f.vx = (f.vx * 63 / 64) | 0; } else if (id === M.STAG && mf < 22) {
+      // stagger: momentum from the hit (force / mass) bleeds off with friction; the stumbling steps keep at least a shuffle going
+      var sv = (f.vx * 7 / 8) | 0, mn = mf < 10 ? FX : FX >> 1;
+      if (-sv * f.face < mn) sv = -f.face * mn;
+      f.vx = sv; set = true;
     } else if (id === M.TDA && mf < 18) {
       f.vx = f.face * 2 * FX; set = true;
     } else if (id === M.SPRAWL && mf < 10) {
@@ -334,13 +616,26 @@
     }
     if (!set) f.vx = (f.vx * 13 / 16) | 0;
 
-    // stamina
+    physY(s, f, o, 4);
+    if (f.cbT > 0) f.cbT--; else f.cb = 0;
+    // stamina + balance
     if (mv.t === T_NEU || mv.t === T_DEF && id !== M.BLOCK) {
       f.idle++;
-      if (f.idle > 20) f.sta += id === I_WALK ? 3 : 5;
+      if (f.idle > 20) f.sta += ((id === I_WALK ? 3 : 5) * f.md[8] / 100) | 0;
+      f.bal += f.idle > 30 ? 6 : 3;
     } else if (mv.t === T_GR || mv.t === T_CL) { if (id !== M.GSCRAM && id !== M.GSHRIMP) f.sta += 1; }
     else if (id === M.BLOCK) f.sta += 1;
     if (f.sta > 1000) f.sta = 1000;
+    if (f.bal > f.bmx) f.bal = f.bmx;
+    if (s.ph === PH.FIGHT) {
+      var hc = hook(f, o, s, 'onFrame', {});
+      if (hc) {
+        f.sta = clamp(f.sta + clamp(hc.staGain | 0, -50, 50), 0, 1000);
+        f.mt = clamp(f.mt + clamp(hc.mtGain | 0, 0, 20), 0, 1000);
+        f.bal = clamp(f.bal + clamp(hc.balGain | 0, -50, 50), 0, f.bmx);
+        if (f.hp > 0) f.hp = clamp(f.hp + clamp(hc.hpGain | 0, 0, 5), 1, 1000);
+      }
+    }
 
     if (mv.t === T_GR || mv.t === T_CL) {
       f.grT++;
@@ -351,8 +646,11 @@
 
   function endMove(s, f, o) {
     var id = f.move, mv = MV[id], over = s.ph === PH.KO || s.ph === PH.END;
+    if (s.ecl === 2 && f.i === s.winner && id === f.move && mv.n.indexOf('.') > 0 && over) { setMove(f, M.WIN); return; }
+    if (s.ecl === 2 && f.i !== s.winner && over) { setMove(f, M.KO, 1); f.mq = 60 * 4; return; }
     if (mv.t === T_ATK) {
-      if (!f.hd && (mv.dmg || mv.grab)) ev(s, 'whiff', f.i);
+      if (!f.hd && (mv.dmg || mv.grab)) { ev(s, 'whiff', f.i); if (mv.hv >= 2 && f.y === 0) f.vx = f.face * 2 * FX; }   // over-rotate on a big whiff
+      if (f.y > 0) { f.mq -= 4; return; }      // still in the air: hold the last frame until landing
       setMove(f, (f.pin & B_B) && !over ? M.BLOCK : I_IDLE); return;
     }
     switch (id) {
@@ -371,7 +669,7 @@
         if (MV[o.move].t === T_CL) setMove(f, f.ctl ? M.CLINCH : M.CLINCHED);
         return;
       case M.CTRIP:
-        var ok = f.sta >= 150 && rnd(s, 100) < 55 + ((f.sta - o.sta) / 20 | 0) + ((1000 - o.sta) / 40 | 0);
+        var ok = f.sta >= 150 && rnd(s, 100) < 55 + ((f.sta - o.sta) / 20 | 0) + ((1000 - o.sta) / 40 | 0) + ((f.gp - o.gp) | 0);
         if (ok) takedown(s, f, o, 1);
         else breakClinch(s, f, o);
         return;
@@ -382,19 +680,33 @@
 
   /* ---------- hits ---------- */
   // returns 0 or an outcome code: 1 hit, 2 block, 3 evade, 4 clinch, 5 sprawl, 6 takedown
+  function hitWin(mv, mf) {
+    if (mv.hits) { for (var i = 0; i < mv.hits.length; i++) if (mf >= mv.hits[i][0] && mf < mv.hits[i][0] + mv.hits[i][1]) return i; return -1; }
+    return mv.s && mf >= mv.s && mf < mv.s + mv.a ? 0 : -1;
+  }
   function check(s, f, o) {
     var mv = MV[f.move], mf = mfOf(f);
-    if (!mv.s || f.hd || mf < mv.s || mf >= mv.s + mv.a) return 0;
-    if (mf === mv.s && (mv.dmg || mv.shot)) ev(s, 'swing', f.i, { mv: f.move });
+    if (!mv.s && !mv.hits) return 0;
+    var w = hitWin(mv, mf);
+    if (w < 0 || f.hw > w || (!mv.hits && f.hd)) return 0;
+    if (mv._hw && mv._hw[w]) mv = mv._hw[w];
+    if (mf === (mv.hits ? mv.hits[w][0] : mv.s) && (mv.dmg || mv.shot || mv.throw)) ev(s, 'swing', f.i, { mv: f.move, w: w });
+    if (!mv.dmg && !mv.grab && !mv.shot && !mv.throw && mv.t === T_ATK) return 0;
     var om = MV[o.move], omf = mfOf(o), dx = dist(f, o);
     if (f.move === M.GNP) return (o.move === M.GBOT || o.move === M.GCOVER || o.move === M.GHIT || o.move === M.GSCRAM || o.move === M.GSHRIMP) ? (o.move === M.GCOVER ? 2 : 1) : 0;
     if (mv.t === T_CL) return om.t === T_CL || o.move === M.CTRIP ? 1 : 0;
-    if (dx <= 0 || dx > mv.reach * FX) return 0;
+    if (dx <= 0 || dx > ((mv.reach * (f.rc || 100) / 100 * f.md[6] / 100) | 0) * FX) return 0;
     if (om.t === T_DN || om.t === T_GR || om.t === T_TR || om.t === T_CL || om.t === T_WIN) return 0;
+    if (inWin(om.inv, omf)) return 0;
+    if (airborne(o) && o.move !== M.AIRHIT && (mv.z === 2 || mv.grab || mv.shot || mv.throw)) return 0;
+    if (airborne(f) !== airborne(o) && absv(f.y - o.y) > 90 * FX) return 0;
+    if (om.counter && inWin(om.counter.w, omf) && !mv.throw && !mv.grab && !mv.shot) return 8;
+    if (mv.throw) return o.move === M.AIRHIT ? 0 : 9;
     if (mv.grab) return o.move === M.SLIP && omf < 14 ? 0 : 4;
     if (mv.shot) {
       if (o.move === M.SPRAWL) return 0;
       var canSprawl = (o.pin & B_D) && o.dnT <= 26 && (om.t === T_NEU || om.t === T_DEF || (om.t === T_ATK && omf >= om.s + om.a));
+      if (canSprawl && f.gp > o.gp && rnd(s, 100) < (f.gp - o.gp) * 2) return 6;   // better wrestler drives through
       if (canSprawl && (o.sta >= 120 || rnd(s, 100) < 40)) return 5;
       return 6;
     }
@@ -408,10 +720,37 @@
     return 1;
   }
 
-  function apply(s, f, o, r) {
-    var mv = MV[f.move], om = MV[o.move], omf = mfOf(o);
-    f.hd = 1;
+  function dmgFor(s, f, o, mv, z, ctr, base) {
+    var dmg = (base * (230 + (f.sta * 15 / 100 | 0)) / 1000) | 0;
+    dmg = (dmg * (f.pw || 100) / 100 * f.md[0] / 100 * o.md[1] / 100 * o.md[2 + (z > 0 ? z : 0)] / 100) | 0;
+    if (ctr) dmg = dmg * 3 / 2 | 0;
+    var hc = hook(f, o, s, 'onHit', { dmg: dmg, zone: z, weapon: mv.wpn | 0, ctr: ctr ? 1 : 0 });
+    if (hc) dmg = clamp(hc.dmg | 0, 0, dmg * 2 + 10);
+    var hd = hook(o, f, s, 'onHurt', { dmg: dmg, zone: z, weapon: mv.wpn | 0, ctr: ctr ? 1 : 0, evade: 0 });
+    if (hd) { if (hd.evade) return -1; dmg = clamp(hd.dmg | 0, 0, dmg * 2 + 10); }
+    return dmg;
+  }
+  function gainMeter(f, v) { f.mt = clamp(f.mt + ((v * f.md[9] / 100) | 0), 0, 1000); }
+  function apply(s, f, o, r, pm) {
+    var mv = pm || MV[f.move], om = MV[o.move], omf = mfOf(o), mvId = pm ? pm.id : f.move;
+    if (!pm) { f.hd = 1; f.hw = hitWin(mv, mfOf(f)) + 1; if (mv._hw && mv._hw[f.hw - 1]) mv = mv._hw[f.hw - 1]; }
     if (r === 3) { ev(s, 'evade', o.i, { by: f.i, z: mv.z }); return; }
+    if (r === 8) {   // counter stance: parry + riposte
+      var cr = om.counter;
+      setMove(f, M.STAG); f.vx = -f.face * 3 * FX; o.face = -f.face;
+      if (cr.rid >= 0) startAtk(s, o, cr.rid);
+      s.hs = 8; ev(s, 'parry', o.i, { by: f.i, mv: mvId }); return;
+    }
+    if (r === 9) {   // command throw
+      var tdm = dmgFor(s, f, o, mv, 1, false, mv.dmg | 0);
+      if (tdm < 0) { ev(s, 'evade', o.i, { by: f.i }); return; }
+      o.hp -= tdm; f.st[LND]++; f.st[DMG] += tdm; gainMeter(f, tdm * 3); gainMeter(o, tdm * 2);
+      var te = ev(s, 'throw', f.i, { mv: mvId, dmg: tdm });
+      if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; te.ko = 1; ko(s, f, o, MK); return; } }
+      if (mv.throw === 1) takedown(s, f, o, 0);
+      else { o.y = FX; o.vy = 7 * FX; o.vx = f.face * 3 * FX; setMove(o, M.AIRHIT); }
+      s.hs = 8; return;
+    }
     if (r === 4) {
       setMove(f, M.CLINCH); setMove(o, M.CLINCHED); f.ctl = 1; o.ctl = 0; o.face = -f.face;
       f.grT = 0; o.grT = 0; ev(s, 'clinch', f.i); return;
@@ -424,41 +763,69 @@
     if (r === 2) {
       var chip = (mv.dmg * 6 / 10) | 0;
       spend(o, chip);
+      if (mv.chip) { o.hp -= ((mv.chip * f.md[10] / 100) | 0); if (o.hp < 1) o.hp = 1; }
+      gainMeter(f, 20); gainMeter(o, 15);
+      o.bal -= ((((mv.bal || mv.dmg) | 0) * o.md[12] / 100) | 0) >> 1;
+      if (o.bal <= 0 && f.move !== M.GNP) {
+        o.bal = o.bmx >> 1; setMove(o, M.STAG); o.vx = f.face * 3 * FX; s.hs = 8;
+        ev(s, 'guardbreak', f.i, { mv: mvId }); return;
+      }
       if (f.move === M.GNP) { o.hp -= (mv.dmg / 6) | 0; if (o.hp < 1) o.hp = 1; o.gU = 0; o.gH = 0; }
       else {
         setMove(o, (o.move === M.BLOCKLO || o.move === M.BSTUNLO) ? M.BSTUNLO : M.BSTUN);
-        o.vx = f.face * 2 * FX; f.vx = -f.face * FX;
+        var bf = ((mv.force || (mv.kb || 2) * 16) * 100 / o.ms) | 0;
+        o.vx = f.face * ((bf * 16 * 6 / 10) | 0); if (!pm) f.vx = -f.face * FX;
         if (mv.z === 2) f.leg = clamp(f.leg + 70, 0, 1000);     // checked leg kick hurts the kicker
       }
       s.hs = 2;
-      ev(s, 'block', f.i, { z: mv.z, dmg: mv.dmg, mv: f.move });
+      ev(s, 'block', f.i, { z: mv.z, dmg: mv.dmg, mv: mvId, wpn: mv.wpn | 0, proj: pm ? 1 : 0 });
       return;
     }
     // clean hit
-    var ctr = (om.t === T_ATK && (omf < om.s || omf >= om.s + om.a)) || o.move === M.SHOOT;
-    var z = mv.z, dmg = mv.dmg;
-    if (f.move === M.KNEE && (o.move === M.SHOOT || o.move === M.DUCK || o.move === M.HITB)) { z = 0; dmg = dmg * 3 / 2 | 0; ctr = true; }
-    dmg = (dmg * (230 + (f.sta * 15 / 100 | 0)) / 1000) | 0;     // x0.38 at full stamina, x0.23 when gassed
-    if (ctr) dmg = dmg * 3 / 2 | 0;
+    var ctr = (om.t === T_ATK && om.s && (omf < om.s || omf >= om.s + om.a)) || o.move === M.SHOOT || (mv.aa && airborne(o));
+    var z = mv.z | 0, dmg = mv.dmg | 0;
+    if (!pm && f.move === M.KNEE && (o.move === M.SHOOT || o.move === M.DUCK || o.move === M.HITB)) { z = 0; dmg = dmg * 3 / 2 | 0; ctr = true; }
+    dmg = dmgFor(s, f, o, mv, z, ctr, dmg);
+    if (dmg < 0) { ev(s, 'evade', o.i, { by: f.i, z: z }); return; }
     o.hp -= dmg;
+    gainMeter(f, mv.mg ? mv.mg : dmg * 3); gainMeter(o, dmg * 2);
+    f.cb = f.cbT > 0 ? f.cb + 1 : 1; f.cbT = 60; o.cb = 0; o.cbT = 0;
     f.st[LND]++; f.st[DMG] += dmg; if (dmg >= 60 || ctr) f.st[SIG]++;
     if (mv.sd) spend(o, mv.sd);
     if (mv.leg) o.leg = clamp(o.leg + mv.leg, 0, 1000);
     o.hz = z; o.hpow = clamp(mv.hv + (ctr ? 1 : 0), 0, 3); o.idle = 0;
     var heavy = mv.hv + (ctr ? 1 : 0);
     s.hs = heavy >= 2 ? 6 : heavy === 1 ? 5 : 3;
-    var e = ev(s, 'hit', f.i, { z: z, dmg: dmg, hv: heavy, ctr: ctr ? 1 : 0, mv: f.move });
-    if (o.hp <= 0) { o.hp = 0; e.ko = 1; ko(s, f, o, MK); return; }
+    var force = mv.force || (mv.kb || 2) * 16;                    // 1/16 px/frame imparted to a 100 kg body
+    if (mv.body && !pm) force = (force * (f.ms + 100) / 185) | 0;
+    var dv = (force * 100 / o.ms) | 0;
+    var e = ev(s, 'hit', f.i, { z: z, dmg: dmg, hv: heavy, ctr: ctr ? 1 : 0, mv: mvId, wpn: mv.wpn | 0, proj: pm ? 1 : 0, dv: dv, sp: mv.sp ? 1 : 0 });
+    if (o.hp <= 0) { if (s.train) o.hp = 1000; else { o.hp = 0; e.ko = 1; ko(s, f, o, MK); return; } }
     if (om.t === T_CL) { setMove(o, M.CHIT, z); return; }
-    if (f.move === M.GNP) { setMove(o, M.GHIT); o.gH++; return; }
-    o.vx = f.face * (mv.kb || 2) * FX;
+    if (!pm && f.move === M.GNP) { setMove(o, M.GHIT); o.gH++; return; }
+    o.vx = f.face * dv * 16;
+    o.bal -= (((mv.bal || (dmg * 2 + dv)) | 0) * o.md[12] / 100) | 0;
+    if (mv.launch || o.move === M.AIRHIT || airborne(o)) {         // launch / juggle
+      o.jg++;
+      var lv = ((mv.launch ? mv.launch * 16 : 5 * FX) * 100 / o.ms * 85 / 100) | 0;
+      lv = (lv * (o.jg > 4 ? 0 : 5 - o.jg) / 4) | 0;
+      setMove(o, M.AIRHIT, z); o.vy = lv > 2 * FX ? lv : 2 * FX; if (o.y < FX) o.y = FX;
+      return;
+    }
+    if (mv.pull) { o.x = f.x + f.face * (MINSEP + (mv.pull | 0) * FX); o.vx = 0; setMove(o, M.STAG); ev(s, 'pull', f.i); return; }
+    if (mv.kd) { knockdown(s, f, o, z === 0 ? 0 : 1); return; }
+    if (o.bal <= 0) { o.bal = o.bmx >> 1; ev(s, 'offbalance', o.i); knockdown(s, f, o, z === 1 ? 1 : 0); return; }
     var kdc = -1;
     if (z === 0 && heavy >= 1 && o.hp < 520) kdc = mv.hv * 4 + (ctr ? 7 : 0) + ((520 - o.hp) / 30 | 0) + (o.sta < 200 ? 5 : 0);
     else if (z === 1 && heavy >= 1 && o.sta < 120) kdc = 18;
     else if (z === 2 && o.leg >= 900) kdc = 15;
+    if (kdc > 0) kdc = (kdc * o.md[13] / 100) | 0;
     if (kdc > 0 && rnd(s, 100) < kdc) { knockdown(s, f, o, z === 0 ? 0 : z === 1 ? 1 : 2); return; }
-    if (z === 0) setMove(o, (ctr && mv.hv >= 1) || dmg >= 125 ? M.STAG : heavy >= 1 ? M.HITHH : M.HITH, f.move === M.UPPER ? 1 : f.move === M.HOOK || f.move === M.HKICK ? 2 : 0);
-    else if (z === 1) setMove(o, M.HITB);
+    // reaction scales with impulse vs mass: flinch / snap back / stagger steps
+    var lvl = dv < 40 ? 0 : dv < 80 ? 1 : 2;
+    if (heavy > lvl && ctr) lvl = heavy > 2 ? 2 : heavy;
+    if (z === 0) setMove(o, lvl >= 2 || dmg >= 125 ? M.STAG : lvl === 1 || heavy >= 1 ? M.HITHH : M.HITH, mv.up ? 1 : f.move === M.HOOK || f.move === M.HKICK ? 2 : 0);
+    else if (z === 1) setMove(o, lvl >= 2 ? M.STAG : M.HITB);
     else setMove(o, M.HITL);
   }
 
@@ -472,7 +839,10 @@
 
   function ko(s, f, o, method) {
     var om = MV[o.move];
-    if (method === MK) { setMove(o, M.KO, (om.t === T_GR || o.move === M.TDD) ? 1 : 0); o.vx = f.face * 3 * FX; }
+    var fd = defOf(f);
+    if (method === MK && fd && fd._fin && !s.train && !airborne(o) && (om.t === T_NEU || om.t === T_ATK || om.t === T_RE || om.t === T_DEF)) {
+      setMove(o, M.DAZED); o.vx = f.face * 2 * FX; s.ecl = 1; s.eclT = 0;     // Eclipse window: the loser is out on their feet
+    } else if (method === MK) { setMove(o, M.KO, (om.t === T_GR || o.move === M.TDD) ? 1 : 0); o.vx = f.face * 3 * FX; }
     s.ph = PH.KO; s.phT = 0; s.ts = 1; s.hs = method === MK ? 10 : 6;
     s.winner = f.i; s.method = method; s.endRound = s.round; s.endTime = s.roundTime - s.tm;
     ev(s, 'ko', f.i, { method: method });
@@ -492,16 +862,17 @@
       bot.x += (tx - bot.x) / 3 | 0;
     } else {
       var dx = b.x - a.x, ad = absv(dx);
-      var solid = MV[a.move].t !== T_DN || MV[b.move].t !== T_DN;
-      if (ad < MINSEP && solid) {
-        var sg = dx === 0 ? (a.face > 0 ? 1 : -1) : sgn(dx), push = ((MINSEP - ad) / 2) | 0;
-        a.x -= sg * push; b.x += sg * (MINSEP - ad - push);
+      var solid = (MV[a.move].t !== T_DN || MV[b.move].t !== T_DN) && absv(a.y - b.y) < 50 * FX;
+      if (ad < MINSEP && solid) {   // pushboxes: the heavier body shoves the lighter one
+        var sg = dx === 0 ? (a.face > 0 ? 1 : -1) : sgn(dx), ov = MINSEP - ad, push = (ov * b.ms / (a.ms + b.ms)) | 0;
+        a.x -= sg * push; b.x += sg * (ov - push);
       }
     }
     for (i = 0; i < 2; i++) {
       f = s.p[i];
-      if (f.x < -WALL) { f.x = -WALL; if (f.vx < 0) f.vx = 0; }
-      if (f.x > WALL) { f.x = WALL; if (f.vx > 0) f.vx = 0; }
+      var wb = (f.move === M.STAG || f.move === M.HITHH || f.move === M.AIRHIT || f.move === M.KD) && absv(f.vx) > 4 * FX;
+      if (f.x < -WALL) { f.x = -WALL; if (f.vx < 0) { if (wb) { f.vx = (-f.vx / 2) | 0; ev(s, 'wallbounce', f.i); } else f.vx = 0; } }
+      if (f.x > WALL) { f.x = WALL; if (f.vx > 0) { if (wb) { f.vx = (-f.vx / 2) | 0; ev(s, 'wallbounce', f.i); } else f.vx = 0; } }
     }
     // a fighter pinned on the cage pushes the other away
     var dx2 = b.x - a.x;
@@ -520,12 +891,12 @@
   var STEP = 8;
   function feet(s, f) {
     var mv = MV[f.move];
-    var dL = f.x + f.face * 24 * FX, dR = f.x - f.face * 27 * FX;
+    var dL = f.x + f.face * f.sw * FX, dR = f.x - f.face * (f.sw + 3) * FX;
     if (!mv.pl) { f.fL = dL; f.fR = dR; f.stF = 0; f.stT = 0; return; }
     if (f.stF) {
       f.stT++;
       if (f.stT >= STEP) {
-        var tgt = (f.stF === 1 ? dL : dR) + ((f.vx * 3) | 0);
+        var tgt = (f.stF === 1 ? dL : dR) + ((f.vx * 8) | 0);
         if (f.stF === 1) f.fL = tgt; else f.fR = tgt;
         f.stF = 0; f.stT = 0;
         if (f.move === I_WALK) s._step = 1;
@@ -540,7 +911,9 @@
     if (eL > thr || eR > thr) {
       if (mv.pl === 2 && eL < 34 * FX && eR < 34 * FX) return;
       var moving = f.vx * f.face;   // + forward
-      var pickL = moving > 64 ? eL * 5 / 4 >= eR : moving < -64 ? eL > eR * 5 / 4 : eL >= eR;
+      // walking: step the foot that trails furthest behind its rest spot (alternates naturally)
+      var bL = (dL - f.fL) * f.face * sgn(moving), bR = (dR - f.fR) * f.face * sgn(moving);
+      var pickL = moving > 64 || moving < -64 ? bL > bR : eL >= eR;
       f.stF = pickL ? 1 : 2; f.stT = 0; f.stA = pickL ? f.fL : f.fR;
     }
   }
@@ -600,12 +973,14 @@
       think(s, a, b, i0, false); think(s, b, a, i1, false);
       if (s.hs > 0) { s.hs--; return; }
       s.phT++;
-      if (s.ph === PH.KO) s.ts = s.phT < 80 ? 1 : s.phT < 120 ? 2 : 4;
+      if (s.ph === PH.KO && s.ecl) eclipse(s);
+      if (s.ph === PH.KO) s.ts = s.ecl === 1 ? (s.eclT < 30 ? 1 : 4) : s.ecl === 2 ? (s.eclT > 40 && s.eclT < 70 ? 2 : 4) : s.phT < 80 ? 1 : s.phT < 120 ? 2 : 4;
       else s.ts = 4;
       for (k = 0; k < 2; k++) slowAdv(s, s.p[k], s.p[1 - k]);
       positions(s, s.ts);
       feet(s, a); feet(s, b);
-      if (s.ph === PH.KO && s.phT >= 210) {
+      var koDone = s.ecl === 0 ? s.phT >= 210 : s.ecl === 3 ? s.eclT >= 300 : s.ecl === 4;
+      if (s.ph === PH.KO && koDone) {
         s.ph = PH.END; s.phT = 0; s.ts = 4;
         var w = s.p[s.winner];
         if (MV[w.move].t !== T_GR) setMove(w, M.WIN);
@@ -638,7 +1013,13 @@
     think(s, a, b, i0, true); think(s, b, a, i1, true);
     adv(s, a, b); adv(s, b, a);
     if (s.ph !== PH.FIGHT) return;
+    projStep(s);
+    if (s.ph !== PH.FIGHT) { positions(s, 4); return; }
     var r0 = check(s, a, b), r1 = check(s, b, a);
+    if ((r0 === 1 || r0 === 2) && (r1 === 1 || r1 === 2) && MV[a.move].wpn && MV[b.move].wpn) {   // weapon clang: both recoil
+      a.hd = 1; b.hd = 1; a.hw = 9; b.hw = 9; a.vx = -a.face * 5 * FX; b.vx = -b.face * 5 * FX; s.hs = 7;
+      ev(s, 'clang', -1, { x: (a.x + b.x) >> 1 }); r0 = r1 = 0;
+    }
     if (r0 && r1 && (r0 >= 4 || r1 >= 4)) { if (r0 >= 4 && r1 < 4) r0 = 0; else if (r1 >= 4 && r0 < 4) r1 = 0; else r1 = 0; }
     if (r0) apply(s, a, b, r0);
     if (r1 && s.ph === PH.FIGHT) apply(s, b, a, r1);
@@ -664,6 +1045,10 @@
     positions(s, 4);
     feet(s, a); feet(s, b);
     if (s._step) ev(s, 'step', -1);
+    if (s.train) {   // training: infinite health + meter, frozen clock
+      for (k = 0; k < 2; k++) { var tf = s.p[k]; tf.mt = 1000; if (tf.hp < 1000 && MV[tf.move].t === T_NEU) tf.hp = tf.hp + 8 > 1000 ? 1000 : tf.hp + 8; }
+      s.tm++;
+    }
     s.tm--;
     if (s.tm <= 0 && s.ph === PH.FIGHT) {
       s.tm = 0; s.ph = PH.ROUNDEND; s.phT = 0;
@@ -672,9 +1057,30 @@
     }
   };
 
+  // Eclipse: after a standing KO the winner has a few seconds to enter their finisher sequence
+  S.ECL_WINDOW = 200;
+  function eclipse(s) {
+    var w = s.p[s.winner], l = s.p[1 - s.winner], D = defOf(w);
+    s.eclT++;
+    if (s.ecl === 1) {
+      if (s.eclT > 20 && w.bb && D && D._fin && w.bb === D._fin.btn && seqMatch(s, w, D._fin.seq, 40)) {
+        w.bb = 0; s.ecl = 2; s.eclT = 0;
+        w.face = l.x > w.x ? 1 : -1; l.face = -w.face; w.y = 0; w.vy = 0;
+        setMove(w, D._fin.move); setMove(l, D._fin.victim >= 0 ? D._fin.victim : M.FINV);
+        ev(s, 'eclipse', w.i, { ch: w.ch });
+      } else if (s.eclT >= S.ECL_WINDOW) { s.ecl = 3; s.eclT = 0; setMove(l, M.KO, 0); ev(s, 'eclipseMiss', w.i); }
+    } else if (s.ecl === 2) {
+      var fl = Math.max(MV[w.move].len || 0, 60);
+      if (s.eclT >= fl + 50 || (MV[w.move].t === T_WIN && s.eclT > 60)) s.ecl = 4;
+    }
+  }
+
   // KO / end phase: animations play out (optionally slowed), no gameplay
   function slowAdv(s, f, o) {
     var id = f.move, mv = MV[id];
+    if (id === M.DAZED || s.ecl === 1 && f.i === s.winner && (id === I_WALK || id === I_IDLE)) { f.mq += s.ts; f.vx = (f.vx * 13 / 16) | 0; physY(s, f, o, s.ts); return; }
+    if (s.ecl === 2 && mv.motion) { var mf2 = f.mq >> 2; for (var mi = 0; mi < mv.motion.length; mi++) { var sg = mv.motion[mi]; if (mf2 >= sg[0] && mf2 < sg[1]) f.vx = f.face * (sg[2] | 0) * 16; } }
+    physY(s, f, o, s.ts);
     f.mq += s.ts;
     if (f.bq < 64) f.bq += s.ts;
     f.vx = (f.vx * (s.ts === 4 ? 13 : s.ts === 2 ? 14 : 15) / 16) | 0;
@@ -703,7 +1109,8 @@
       if (nr() % 3 === 0) cur1 &= ~(B_P | B_K | B_G);
       inputs.push([cur0, cur1]);
     }
-    var opts = { roundTime: 1200 };
+    var opts = { roundTime: 1200, p1: { char: 0 }, p2: { char: CH.list().length > 1 ? CH.list()[1].index : 0 } };
+    if (arguments[1]) opts = arguments[1];
     var A = S.create(seed, opts), ha = [], evA = 0;
     for (i = 0; i < frames; i++) { S.step(A, inputs[i][0], inputs[i][1]); ha.push(S.hash(A)); evA += A.ev.length; }
     // B: rollback every 7 frames: save, simulate 8 frames with wrong inputs, restore (via JSON) and resimulate
