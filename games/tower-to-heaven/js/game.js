@@ -44,6 +44,7 @@
   function kill(m) { W.scene.remove(m); m.geometry.dispose(); }
   function addPiece(mesh, vx, vy, vz, ax, ay, az, delay) {
     mesh.children.slice().forEach(function (c) { mesh.remove(c); });
+    mesh.userData.fall = 1; // birds perched on it take off
     pieces.push({ mesh: mesh, vx: vx, vy: vy, vz: vz, ax: ax, ay: ay, az: az, delay: delay || 0, life: 0 });
     while (pieces.length > MAX_PIECES) kill(pieces.shift().mesh);
   }
@@ -148,6 +149,32 @@
   };
   G.mode = function () { return mode; };
   G.debug = function () { return { sl: sl, stack: stack, floors: floors, gusts: gusts, perfects: perfects, offX: offX, offZ: offZ }; };
+  /* somewhere for a bird to land: an exposed ledge a few floors under the working top (never on the
+     top itself while playing, so it cannot meet the sliding floor). Returns the slab mesh + local offset. */
+  G.perchSpot = function () {
+    var n = stack.length;
+    if (n < 2) return null;
+    if (G.state === 'menu') {
+      var tp = stack[n - 1], sx = Math.random() < 0.5 ? -1 : 1;
+      return { mesh: tp.mesh, x: sx * tp.w * S.rand(0.1, 0.35), y: H * 0.47, z: tp.d * S.rand(0.1, 0.4) };
+    }
+    if (G.state !== 'play') return null;
+    for (var i = n - 3; i >= Math.max(1, n - 10); i--) {
+      var s = stack[i], hit = [];
+      // exposed margin on each of the four sides, checking every floor above
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (dv) {
+        var ax = dv[0] !== 0, sg = dv[0] || dv[1], edge = ax ? s.x + sg * s.w / 2 : s.z + sg * s.d / 2, out = -Infinity;
+        for (var j = i + 1; j < n; j++) { var u = stack[j]; out = Math.max(out, ax ? sg * (u.x + sg * u.w / 2) : sg * (u.z + sg * u.d / 2)); }
+        var mg = sg * edge - out;
+        if (mg > 0.3) hit.push({ ax: ax, sg: sg, mg: mg });
+      });
+      if (hit.length) {
+        var hh = hit[(Math.random() * hit.length) | 0], along = (Math.random() - 0.5) * 0.6;
+        return { mesh: s.mesh, y: H * 0.47, x: hh.ax ? hh.sg * (s.w / 2 - hh.mg / 2) : along * s.w, z: hh.ax ? along * s.d : hh.sg * (s.d / 2 - hh.mg / 2) };
+      }
+    }
+    return null;
+  };
   G.canRetry = function () { return G.state === 'over' && resultsShown; };
 
   /* ---------- core mechanic ---------- */
@@ -397,15 +424,15 @@
     W.setSky(skyF);
     var night = W.night;
     kit.lantern.opacity = G.state === 'menu' ? 1 : S.clamp(night * 1.3, 0, 1);
-    for (var e = 0; e < kit.emissive.length; e++) {
-      kit.emissive[e].emissiveIntensity = kit.neon ? 1.05 + 0.25 * Math.sin(t * 2.2) : 0.12 + night * 1.15 + (G.state === 'menu' ? 0.4 : 0);
-    }
+    var glowI = kit.glowAt(t, night, G.state === 'menu');
+    for (var e = 0; e < kit.emissive.length; e++) kit.emissive[e].emissiveIntensity = glowI;
     var n = stack.length, top = stack[n - 1];
     var lookTop = G.state === 'play' || G.state === 'paused' ? yAt(n - 1) : camLook.y;
     W.update(dt, rdt, {
       lookX: top ? top.x : 0, lookY: camLook.y, lookZ: top ? top.z : 0, topY: lookTop,
       windOn: !!gust && G.state === 'play', wdx: wdx, wdz: wdz, windRate: 45,
-      topLightI: G.state === 'menu' ? 0.5 : night * 0.9
+      topLightI: G.state === 'menu' ? 0.5 : night * 0.9,
+      state: G.state, theme: theme, topW: top ? top.w : SIZE, topD: top ? top.d : SIZE
     });
     W.render();
 

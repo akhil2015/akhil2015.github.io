@@ -4,7 +4,7 @@
   const W = HT.world;
   const S = W.S, STEP = 1 / 60, MAXSEG = 420;
   const HIT = .56, NEAR = 1.0, NEAR_OUT = 1.15;
-  const ELEV = 1.2, FOV = 38, ARC = .55;
+  const ELEV = 1.0, FOV = 46, ARC = .55, VIEW_W = 8.2; // tilted 3/4 chase view, fixed north-up so swipes = world directions
   const NITRO_T = 1.1, NITRO_CD = 4.5, NITRO_MUL = 1.75;
   const GRACE = 1.2, GRACE_SPOT = .6, SPOT_TIME = 1.5;
   const COP_COLS = ['#ff3344', '#3d7bff'], PATROL_COL = '#8f9bbf';
@@ -30,7 +30,7 @@
   let timeScale = 1, shake = 0, stateT = 0, introLen = 1.6, waves = 0, waveMul = 1;
   let heat = 0, heatShown = 0, layer = 1, heli = null, heliHinted = false, engT = 0;
   let tut = -1, hintT = 0, tutPauseT = 0, highlightCop = null, crash = null, resultDone = false;
-  let fitLook = new THREE.Vector3(), fitDist = 30;
+  let fitLook = new THREE.Vector3(), fitDist = 30, amb = null; const la = { x: 0, z: 0 };
   const cam = { lx: 0, ly: 0, lz: 0, dist: 30, elev: ELEV, yaw: 0, fov: FOV };
   const camFrom = Object.assign({}, cam);
   const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -206,7 +206,7 @@
     scene.fog = new THREE.Fog('#070a12', 30, 70);
     const v = view();
     camera = new THREE.PerspectiveCamera(FOV, v.w / v.h, .1, 160);
-    hemi = new THREE.HemisphereLight('#7f95d6', '#0d0b16', .34); scene.add(hemi);
+    hemi = new THREE.HemisphereLight('#7f95d6', '#0d0b16', .34); scene.add(hemi); amb = new THREE.AmbientLight('#26304c', .45); scene.add(amb);
     moon = new THREE.DirectionalLight('#a9bcff', .42); moon.position.set(-7, 16, 5); scene.add(moon); scene.add(moon.target);
     moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -.0015;
 
@@ -238,9 +238,9 @@
     const hb = new THREE.Mesh(W.boxG, new THREE.MeshStandardMaterial({ color: '#1a3a2c', emissive: '#5ef0a0', emissiveIntensity: .45 })); hb.scale.set(.72, .42, .72); hb.position.y = .21; house.add(hb);
     const hr = new THREE.Mesh(new THREE.ConeGeometry(.6, .32, 4), new THREE.MeshStandardMaterial({ color: '#0f2a1f', emissive: '#5ef0a0', emissiveIntensity: .25 })); hr.rotation.y = Math.PI / 4; hr.position.y = .58; house.add(hr);
     loot.add(house);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.22, .34, 4, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#ffc23d', transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.22, .34, 4, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#ffc23d', transparent: true, opacity: .26, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     beam.position.y = 2; loot.add(beam);
-    const lg = W.glow('#ffc23d', 2.4, .9); lg.position.y = .3; loot.add(lg);
+    const lg = W.glow('#ffc23d', 2.4, .9); lg.position.y = .3; lg.material.depthTest = false; lg.renderOrder = 5; loot.add(lg);
     const lp = W.pool('#ffc23d', 1.8, .4); lp.position.y = .03; loot.add(lp);
     loot.userData = { cash, badge, house, beam, lg, lp };
     loot.visible = false; scene.add(loot);
@@ -302,7 +302,7 @@
   function buildLevel(k) {
     const seed = k < 0 ? Math.floor(Math.random() * 1e9) : L.seed;
     const old = city;
-    city = W.buildCity(scene, L, seed, false);
+    city = W.buildCity(scene, L, seed, high());
     const road = city.children[0]; if (road) road.receiveShadow = true;
     city.traverse(o => { if (o.isMesh && o.material === W.walkMat) o.receiveShadow = true; });
     if (old) disposeCity(old, city);
@@ -313,40 +313,29 @@
   function setupEnv() {
     const hx = M.NX * S / 2, hz = M.NZ * S / 2, wantShadow = high();
     const R = HT.renderer, env = city && city.userData.env;
-    if (env) { scene.background.set(env.bg); scene.fog.color.set(env.bg); hemi.color.set(env.hemi); hemi.intensity = env.hi; moon.color.set(env.moon); moon.intensity = env.mi; }
+    if (env) { scene.background.set(env.bg); scene.fog.color.set(env.bg); hemi.color.set(env.hemi); hemi.intensity = env.hi * 1.45; moon.color.set(env.moon); moon.intensity = env.mi * 1.15; }
     if (R && R.shadowMap && R.shadowMap.enabled !== wantShadow) {
       R.shadowMap.enabled = wantShadow; R.shadowMap.type = THREE.PCFSoftShadowMap;
       scene.traverse(o => { const ms = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []); ms.forEach(m => { m.needsUpdate = true; }); });
     }
     moon.castShadow = wantShadow;
-    const sc = moon.shadow.camera, e = Math.max(hx, hz) + 3;
+    const sc = moon.shadow.camera, e = 11; moon.shadow.mapSize.set(2048, 2048);
     sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 1; sc.far = 50; sc.updateProjectionMatrix();
     const key = (high() ? 'h' : 'l') + Math.round(Math.max(hx, hz));
     if (key !== rainKey) {
       if (rain) { scene.remove(rain); rain.geometry.dispose(); rain.material.dispose(); rain = null; }
-      if (typeof W.makeRain === 'function') { rain = W.makeRain(high() ? 420 : 180, Math.max(hx, hz) + 3, 12); rain.material.opacity = .16; scene.add(rain); }
+      if (typeof W.makeRain === 'function') { rain = W.makeRain(900, 9, 10); rain.material.opacity = .2; scene.add(rain); }
       rainKey = key;
     }
   }
 
-  /* fit the whole map between the HUD margins (top ~90px, bottom ~60px) */
+  /* follow-camera framing: distance that shows ~VIEW_W world units across at the look point */
   function fit() {
-    const v = view(), c = new THREE.PerspectiveCamera(FOV, v.w / Math.max(1, v.h), .1, 300);
-    const top = 1 - 2 * (90 / v.h), bot = -1 + 2 * (60 / v.h);
-    const ex = M.NX * S / 2 + .7, ez = M.NZ * S / 2 + .7, cs = [[-ex, -ez], [ex, -ez], [-ex, ez], [ex, ez]];
-    const dir = new THREE.Vector3(0, Math.sin(ELEV), Math.cos(ELEV)), look = new THREE.Vector3(), p = new THREE.Vector3();
-    const ok = d => { c.position.copy(look).addScaledVector(dir, d); c.lookAt(look); c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); return cs.every(([x, z]) => { p.set(x, 0, z).project(c); return Math.abs(p.x) < .96 && p.y < top && p.y > bot; }); };
-    let best = 1e9, bz = 0;
-    for (let lz = -2; lz <= 2.01; lz += .25) {
-      look.set(0, 0, lz);
-      let a = 4, b = 200; if (!ok(b)) continue;
-      for (let it = 0; it < 28; it++) { const m = (a + b) / 2; if (ok(m)) b = m; else a = m; }
-      if (b < best) { best = b; bz = lz; }
-    }
-    if (best > 1e8) { best = 40; bz = 0; }
-    fitLook.set(0, 0, bz); fitDist = best;
-    scene.fog.near = fitDist * .9; scene.fog.far = fitDist * 2.3;
-    camera.far = fitDist * 3; camera.updateProjectionMatrix();
+    const v = view(), asp = v.w / Math.max(1, v.h), tv = Math.tan(FOV * Math.PI / 360), th = tv * asp;
+    fitDist = (VIEW_W / 2) / Math.min(th, tv * 1.25);
+    fitLook.set(0, 0, 0);
+    scene.fog.near = fitDist * .95; scene.fog.far = fitDist * 2.4;
+    camera.far = fitDist * 5; camera.updateProjectionMatrix();
   }
 
   /* ---------- reset ---------- */
@@ -475,14 +464,14 @@
     jewelG.visible = jewelRing.visible = true; jewelG.scale.setScalar(.01);
     spawnRing(p.x, p.z, '#ff6ad5', .7, .2, 1.8, 1);
     floatAt(p.x, p.z, 'Big score! 6s', '#ff9ae6', 22);
-    au('tone', 1568, .08, 'triangle', .06); au('tone', 2093, .12, 'triangle', .06, null, .08);
+    au('jewelSpawn');
   }
 
   /* ---------- input → wanted direction ---------- */
   function onTurned(kind) {
     if (tut === 0) { tut = 1; hint('Grab the cash'); }
-    if (kind === 'u') { au('hit', .28, .07, 1400, 'bandpass'); buzz(8); }
-    else if (pl.v > 3) au('hit', .12, .03, 2200, 'bandpass');
+    if (kind === 'u') { au('screech', 1); buzz(8); }
+    else if (pl.v > 3) au('screech', clamp((pl.v - 3) / 5, .15, .8));
   }
   function setWant(d) {
     if (!pl || !(state === 'play' || state === 'intro' || state === 'tutpause')) return;
@@ -501,7 +490,7 @@
   function nitro() {
     if (state !== 'play' || !pl || pl.cd > 0) return;
     pl.nitroT = NITRO_T; pl.cd = NITRO_CD;
-    au('tone', 200, .4, 'sawtooth', .07, 700); au('hit', .35, .08, 900, 'lowpass');
+    au('nitro');
     sparks.burst(pl.x, pl.z, '#5ef0ff', 16, 2, 2);
     spawnRing(pl.x, pl.z, '#5ef0ff', .45, .3, 1.6, .7);
     shake = Math.max(shake, .12); buzz(15); ui('flash', '94,240,255', .1);
@@ -592,7 +581,7 @@
   function closeShave(c) {
     closes++; money += 50; shake = Math.max(shake, .08);
     floatAt(pl.x, pl.z, 'Close shave +$50', '#ff8a92', 20);
-    au('tone', 990, .06, 'square', .05); au('tone', 1480, .08, 'square', .04, null, .06); buzz(12);
+    au('whoosh', panOf(c.x, c.z) - panOf(pl.x, pl.z)); buzz(12);
     sparks.burst((pl.x + c.x) / 2, (pl.z + c.z) / 2, '#ffd0d4', 10, 2.5, 3, .6);
   }
   function stepHeli() {
@@ -600,7 +589,7 @@
       if (!heli.on) {
         heli.on = true; heli.fade = 0; heli.spotT = 0; heli.spotted = false;
         const ex = M.NX * S / 2 + 4; heli.x = pl.x < 0 ? ex : -ex; heli.z = -(M.NZ * S / 2 + 3);
-        au('hit', .9, .05, 200, 'lowpass');
+        au('chopperIn');
         if (!heliHinted) { heliHinted = true; if (tut < 0 || tut >= 5) hint('Chopper overhead! Stay in its light 1.5s and new cops go live twice as fast. Outrun it.', 5); }
       }
       heli.fade = Math.min(1, heli.fade + STEP * .8);
@@ -609,7 +598,7 @@
       const inside = d < 1.05 && heli.fade > .9;
       heli.spotT = inside ? Math.min(SPOT_TIME + .5, heli.spotT + STEP) : Math.max(0, heli.spotT - STEP * 1.5);
       const was = heli.spotted; heli.spotted = heli.spotT >= SPOT_TIME;
-      if (heli.spotted && !was) { floatAt(pl.x, pl.z, 'SPOTTED', '#ff6070', 24); au('radio'); ui('flash', '255,80,90', .14); buzz(20); }
+      if (heli.spotted && !was) { floatAt(pl.x, pl.z, 'SPOTTED', '#ff6070', 24); au('spotted'); ui('flash', '255,80,90', .14); buzz(20); }
       if (!heli.spotted && was && heli.spotT < SPOT_TIME * .5) { floatAt(pl.x, pl.z, 'Lost them', '#cfe0ff', 18); heli.spotT = 0; }
     } else { heli.on = false; heli.spotT = 0; heli.spotted = false; heli.fade = Math.max(0, heli.fade - STEP); }
   }
@@ -622,7 +611,7 @@
       if (heat > heatShown && heat >= 2 && state === 'play') {
         heatShown = heat;
         ui('banner', 'HEAT ' + '★'.repeat(heat), heat === 3 ? 'Chopper in the air — avoid the searchlight' : heat >= 5 ? 'Every unit in the city' : 'More units on your tail', 1100);
-        au('tone', 330, .25, 'sawtooth', .05, 220);
+        au('heatUp', heat);
       }
     }
   }
@@ -636,7 +625,7 @@
     if (jewel) {
       jewel.t += STEP;
       if (Math.hypot(jewel.x - pl.x, jewel.z - pl.z) < .62) grabJewel();
-      else if (jewel.t >= jewel.life) { smoke.burst(jewel.x, jewel.z, '#5a4f6a', 8, 1, 1.5, 1); sparks.burst(jewel.x, jewel.z, '#ff6ad5', 8, 1.2, 2, .5); jewel = null; jewelG.visible = jewelRing.visible = false; au('tone', 400, .2, 'triangle', .04, 200); }
+      else if (jewel.t >= jewel.life) { smoke.burst(jewel.x, jewel.z, '#5a4f6a', 8, 1, 1.5, 1); sparks.burst(jewel.x, jewel.z, '#ff6ad5', 8, 1.2, 2, .5); jewel = null; jewelG.visible = jewelRing.visible = false; au('jewelLost'); }
     }
     if (tut === 3 && cops.length >= 2) { tut = 4; hint(window.matchMedia && window.matchMedia('(pointer:fine)').matches ? 'Tap or press Space for nitro' : 'Tap for nitro'); }
     updateHeat();
@@ -651,7 +640,7 @@
       for (const c of gone) { sparks.burst(c.x, c.z, '#3d8bff', 26, 3); spawnRing(c.x, c.z, '#3d8bff', .6, .3, 1.8, .8); }
       removeCops(gone);
       money += 150; floatAt(it.x, it.z, 'Off shift! +$150', '#7fb2ff', 24);
-      ui('flash', '61,123,255', .22); au('tone', 520, .12, 'triangle', .1); au('tone', 780, .2, 'triangle', .1, null, .1); buzz(25);
+      ui('flash', '61,123,255', .22); au('badge'); buzz(25);
       updateHeat();
     } else {
       heists++;
@@ -659,8 +648,7 @@
       streak = quick ? Math.min(streak + 1, 5) : 0; bestStreak = Math.max(bestStreak, streak);
       const m = quick ? streak + 1 : 1, v = 100 * m; money += v;
       floatAt(it.x, it.z, (quick ? 'Clean ×' + m + ' ' : '') + '+' + HT.fmt(v), '#ffc23d', quick ? 22 + m * 2 : 22);
-      const f0 = 660 * Math.pow(1.122, streak);
-      [1, 1.26, 1.5, 2].forEach((r, q) => au('tone', f0 * r, .12, 'square', .05, null, q * .055));
+      au('cash', streak, quick);
       buzz(quick ? 18 : 10);
       sparks.burst(it.x, it.z, '#ffc23d', 30 + m * 6, 3.5, 6);
       spawnRing(it.x, it.z, '#ffc23d', .5, .3, 1.6 + m * .2, .9);
@@ -668,7 +656,7 @@
       if (L.goal === Infinity && heists % 8 === 0) {
         waves++; waveMul = Math.pow(1.04, waves);
         ui('banner', 'HEAT WAVE', 'The city runs hotter — speed +' + Math.round((waveMul - 1) * 100) + '%', 1500);
-        ui('flash', '255,120,40', .25); au('tone', 110, .6, 'sawtooth', .07, 330); buzz(30);
+        ui('flash', '255,120,40', .25); au('stinger', 'wave'); buzz(30);
       }
       if (tut === 1 && nc) { tut = 2; state = 'tutpause'; tutPauseT = 0; highlightCop = nc; hint('That route you just drove? A cop drives it now. Forever.'); }
       else if (tut === 1) { tut = 3; }
@@ -677,7 +665,7 @@
     rec = newRec(); segT = 0;
     if (heists >= L.goal && it.kind !== 'exit') {
       placeItem('exit'); floatAt(item.x, item.z, 'Safehouse', '#5ef0a0', 22);
-      au('tone', 660, .3, 'triangle', .08, 990);
+      au('safehouse');
       ui('banner', 'Safehouse open!', 'Get there — follow the green beam', 1300);
       if (jewel) { jewel = null; jewelG.visible = jewelRing.visible = false; }
       if (tut >= 0) { tut = 6; hint('Safehouse is open — get there!'); }
@@ -691,7 +679,7 @@
     floatAt(jewel.x, jewel.z, 'BIG SCORE +$500', '#ff9ae6', 28);
     sparks.burst(jewel.x, jewel.z, '#7ff0ff', 40, 4, 7); sparks.burst(jewel.x, jewel.z, '#ff6ad5', 30, 3, 6);
     spawnRing(jewel.x, jewel.z, '#ff6ad5', .7, .3, 2.6, 1);
-    [1047, 1319, 1568, 2093, 2637].forEach((f, q) => au('tone', f, .14, 'triangle', .06, null, q * .05));
+    au('jewel');
     ui('flash', '255,106,213', .2); buzz([15, 30, 15]); shake = Math.max(shake, .12);
     jewel = null; jewelG.visible = jewelRing.visible = false;
   }
@@ -705,13 +693,14 @@
     smoke.burst(crash.x, crash.z, '#3a3d48', 14, 1.2, 1.5, 1.6);
     spawnRing(crash.x, crash.z, '#ff3344', .8, .3, 3, 1);
     ui('flash', '255,51,68', .45);
-    au('hit', .5, .25, 500, 'lowpass'); au('tone', 90, .5, 'sawtooth', .1, 40); au('siren', 1.5); au('engineOff');
+    au('engineOff'); au('crash'); au('siren', 2, panOf(c.x, c.z)); au('stinger', 'busted');
     buzz([40, 60, 40, 60, 80]); hint(null);
     if (tut >= 2) saveTut();
     const endless = lvl < 0, nb = endless && money > (HT.save.best || 0);
     if (nb) HT.save.best = money;
     HT.save.cash = (HT.save.cash || 0) + money;
     try { HT.persist(); } catch (e) { }
+    if (nb && money > 0) au('stinger', 'record', 1.3);
     crash.stats = { money, heists, goal: L.goal, time: +lvT.toFixed(1), closes, bestStreak, caughtBy: c.label || '', level: lvl, endless, newBest: nb && money > 0, best: HT.save.best || 0 };
   }
   function win() {
@@ -720,7 +709,7 @@
     ui('flash', '94,240,160', .3);
     sparks.burst(pl.x, pl.z, '#5ef0a0', 50, 4, 7); sparks.burst(pl.x, pl.z, '#ffc23d', 40, 4, 7);
     spawnRing(pl.x, pl.z, '#5ef0a0', .9, .3, 3.5, 1);
-    [523, 659, 784, 1046].forEach((f, k) => au('tone', f, .25, 'triangle', .09, null, k * .11));
+    au('stinger', 'clear');
     buzz([20, 30, 20, 30, 60]); au('engineOff'); hint(null);
     loot.visible = ring.visible = false;
     jewel = null; jewelG.visible = jewelRing.visible = false;
@@ -777,15 +766,19 @@
 
   /* ---------- camera ---------- */
   function playPose(out) {
-    const few = clamp(1 - cops.length / 5, 0, 1), na = pl ? clamp(pl.nitroT / .25, 0, 1) * (pl.nitroT > 0 ? 1 : 0) : 0;
+    const n = cops.length, na = pl ? clamp(pl.nitroT / .25, 0, 1) * (pl.nitroT > 0 ? 1 : 0) : 0;
     const px = pl ? carRoot.position.x : 0, pz = pl ? carRoot.position.z : 0;
-    out.lx = fitLook.x + (px - fitLook.x) * .1; out.ly = 0; out.lz = fitLook.z + (pz - fitLook.z) * .1;
-    out.dist = fitDist * (1 - .05 * few) * (1 - .035 * na); out.elev = ELEV; out.yaw = 0; out.fov = FOV + 6 * na;
+    const zoom = 1 + .045 * Math.min(n, 5), v = view(), asp = v.w / Math.max(1, v.h);
+    const halfW = VIEW_W * zoom / 2 * Math.max(1, asp), hx = M.NX * S / 2, hz = M.NZ * S / 2;
+    const mx = Math.max(0, hx - halfW + 1.0);
+    out.lx = clamp(px + la.x, -mx, mx); out.ly = 0; out.lz = clamp(pz + la.z - .5, -hz + 1.5, hz - .5);
+    out.dist = fitDist * zoom * (1 - .05 * na); out.elev = ELEV; out.yaw = 0; out.fov = FOV + 7 * na;
     return out;
   }
   const poseT = { lx: 0, ly: 0, lz: 0, dist: 0, elev: 0, yaw: 0, fov: 0 };
   function lerpPose(a, b, t, out) { for (const k of ['lx', 'ly', 'lz', 'dist', 'elev', 'fov']) out[k] = a[k] + (b[k] - a[k]) * t; out.yaw = a.yaw + angTo(a.yaw, b.yaw) * t; return out; }
   function updateCamera(rdt) {
+    if (pl && state === 'play') { const k = 1 - Math.exp(-rdt * 1.6), sp = clamp(pl.v / 4, 0, 1.3); la.x += (pl.d.x * 1.5 * sp - la.x) * k; la.z += (pl.d.z * 2.3 * sp - la.z) * k; }
     if (state === 'intro') {
       const t = ease(clamp(stateT / introLen, 0, 1));
       lerpPose(camFrom, playPose(poseT), t, cam);
@@ -793,11 +786,11 @@
       let target, rate = 3;
       if (crash && crash.kind === 'bust' && (state === 'busting' || state === 'ended')) {
         const t = ease(clamp(stateT / .85, 0, 1));
-        target = { lx: crash.x, ly: 0, lz: crash.z, dist: fitDist * .42, elev: 1.0, yaw: .18 * t, fov: FOV - 4 };
+        target = { lx: crash.x, ly: 0, lz: crash.z, dist: fitDist * .6, elev: 1.0, yaw: .18 * t, fov: FOV - 4 };
         rate = 2 + 4 * t;
       } else if (state === 'clearing' || state === 'ended') {
         const t = clamp(stateT / 1.3, 0, 1);
-        target = { lx: crash.x, ly: .2, lz: crash.z, dist: fitDist * .3, elev: .78, yaw: -.6 * t, fov: FOV + 4 };
+        target = { lx: crash.x, ly: .2, lz: crash.z, dist: fitDist * .45, elev: .78, yaw: -.6 * t, fov: FOV + 4 };
         rate = 2.2;
       } else if (state === 'tutpause' && highlightCop) {
         playPose(poseT);
@@ -813,6 +806,7 @@
     tmpV2.set(cam.lx, cam.ly, cam.lz);
     if (shake > 0) { const a = shake * shake * 1.6; camera.position.x += rand(-a, a); camera.position.y += rand(-a, a); camera.position.z += rand(-a, a) * .6; tmpV2.x += rand(-a, a) * .3; tmpV2.z += rand(-a, a) * .3; }
     camera.lookAt(tmpV2);
+    moon.target.position.set(cam.lx, 0, cam.lz); moon.position.set(cam.lx - 7, 16, cam.lz + 5);
     if (Math.abs(camera.fov - cam.fov) > .01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
     shake = Math.max(0, shake - rdt * 1.2);
   }
@@ -952,6 +946,17 @@
     });
   }
 
+  /* ---------- positional audio (siren of nearest live cop, chopper rotor) ---------- */
+  const panV = new THREE.Vector3();
+  function panOf(x, z) { if (!camera) return 0; panV.set(x, .3, z).project(camera); return clamp(panV.x, -1, 1) || 0; }
+  function audioScene() {
+    let best = null, bd = 1e9;
+    for (const c of cops) { if (c.leaving || st - c.born < c.grace) continue; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c; } }
+    au('copNear', best ? bd : null, best ? panOf(best.x, best.z) : 0);
+    if (heli && heli.on && heli.fade > 0) { const d = Math.hypot(heli.x - pl.x, heli.z - pl.z); au('chopper', heli.fade * (heli.spotted ? 1 : .45 + .4 * clamp(1 - d / 8, 0, 1)), panOf(heli.x, heli.z)); }
+    else au('chopper', 0);
+  }
+
   /* ---------- main update ---------- */
   function update(dt) {
     if (!scene || paused || state === 'idle') return;
@@ -961,7 +966,7 @@
     if (hintT > 0) { hintT -= dt; if (hintT <= 0) { hintT = 0; ui('hint', null); } }
 
     if (state === 'intro') {
-      if (stateT >= introLen) { state = 'play'; stateT = 0; acc = 0; au('engineOn'); au('tone', 140, .25, 'sawtooth', .07, 320); if (tut === 0) hint('Swipe to turn at the next junction'); }
+      if (stateT >= introLen) { state = 'play'; stateT = 0; acc = 0; au('engineOn'); au('go'); if (tut === 0) hint('Swipe to turn at the next junction'); }
     } else if (state === 'tutpause') {
       tutPauseT += dt;
       if (tutPauseT >= 1.2) { state = 'play'; acc = 0; tut = 3; hintT = 3.5; }
@@ -984,28 +989,29 @@
     updateArrows();
     updateHeliVisual(sdt);
     sparks.update(sdt); smoke.update(sdt); lines.update(sdt); skid.update(sdt); updateRings(sdt);
-    if (rain && rain.tick) rain.tick(sdt, 0, 0);
+    if (rain && rain.tick) rain.tick(sdt, cam.lx, cam.lz + 2);
     if (city && city.userData.tick) city.userData.tick(sdt);
     updateCamera(dt);
-    if (state === 'play' && (engT += dt) > .05) { engT = 0; au('engineSet', pl.v, pl.nitroT > 0); }
+    if (state === 'play' && (engT += dt) > .05) { engT = 0; au('engineSet', pl.v, pl.nitroT > 0); audioScene(); }
     pushHud();
   }
 
   /* ---------- lifecycle ---------- */
   function begin(fast) {
     reset();
-    state = 'intro'; stateT = 0; introLen = fast ? .9 : 1.6; paused = false;
+    la.x = 0; la.z = 0; state = 'intro'; stateT = 0; introLen = fast ? .9 : 1.6; paused = false;
     const f = pl.d, cx = gx(M.start.i), cz = gz(M.start.j);
     Object.assign(camFrom, { lx: cx + f.x * 2.6, ly: .35, lz: cz + f.z * 2.6, dist: fast ? 6 : 3.4, elev: fast ? .55 : .3, yaw: Math.atan2(-f.x, -f.z), fov: 52 });
     Object.assign(cam, camFrom);
     updateCar(0, 1); updateCamera(0);
     const sub = lvl < 0 ? 'No safehouse. How long can you last?' : 'Pull ' + L.goal + ' heists, then reach the safehouse';
     ui('banner', lvl < 0 ? L.name : 'Level ' + (lvl + 1) + ' · ' + L.name, sub, fast ? 1000 : 1800);
-    au('setLayer', 1);
+    au('setLayer', 1); au('intro', introLen);
     pushHud();
   }
   function start(k) {
     init(); listen();
+    if (typeof HT.hideLoading === 'function') HT.hideLoading();
     au('init');
     lvl = k; L = k < 0 ? HT.ENDLESS : HT.LEVELS[clamp(k | 0, 0, HT.LEVELS.length - 1)];
     ensurePlayerCar();

@@ -78,7 +78,7 @@
   function headlights(g, ud, lensMat, color) {
     addBox(g, lensMat, .1, .038, .02, -.15, .166, .468); addBox(g, lensMat, .1, .038, .02, .15, .166, .468);
     ud.heads = [addGlow(g, color, .5, .85, -.15, .166, .5), addGlow(g, color, .5, .85, .15, .166, .5)];
-    ud.beam = addPool(g, '#ffd9a0', .9, 1.5, .2, 0, 1.15);
+    ud.beam = addPool(g, '#ffd9a0', 1.0, 2.0, .34, 0, 1.4);
     const spot = new THREE.SpotLight('#fff1cc', 2.4, 7, .55, .6, 1.2);
     spot.position.set(0, .3, .3); spot.visible = false;
     const tgt = new THREE.Object3D(); tgt.position.set(0, 0, 3); g.add(tgt); spot.target = tgt; g.add(spot);
@@ -118,6 +118,7 @@
     headlights(g, ud, basic('#fff4d6'), '#fff1d0');
     taillights(g, ud, basic('#ff2a36'));
     ud.under = addPool(g, '#ff3d8b', 1.05, 1.55, .6, 0, 0); ud.under.visible = false;
+    ud.halo = addPool(g, '#ffc23d', 1.5, 1.8, .3, 0, 0); ud.xray = addGlow(g, '#ffd27a', .9, .35, 0, .45, 0); ud.xray.material.depthTest = false; ud.xray.renderOrder = 5;
     ud.underStrip = addBox(g, basic('#ff3d8b'), .4, .01, .7, 0, .06, 0); ud.underStrip.visible = false;
 
     ud.setSkin = function (i) {
@@ -162,7 +163,8 @@
     addBox(g, redM, .16, .034, .07, -.088, .405, -.1); addBox(g, bluM, .16, .034, .07, .088, .405, -.1);
     ud.barR = redM; ud.barB = bluM;
     ud.sirR = addGlow(g, '#ff2a3a', 1.1, 1, -.1, .42, -.1); ud.sirB = addGlow(g, '#3d6bff', 1.1, 1, .1, .42, -.1);
-    ud.flashPool = addPool(g, '#ff2030', 2.6, 2.6, .55, 0, -.05);
+    ud.sirR.material.depthTest = ud.sirB.material.depthTest = false; ud.sirR.renderOrder = ud.sirB.renderOrder = 5; // light bars read through buildings
+    ud.flashPool = addPool(g, '#ff2030', 3.2, 3.2, .6, 0, -.05);
     ud.phase = Math.random();
     ud.wheels = wheels(g, tire, rim, trim, sh);
     headlights(g, ud, basic('#f4f8ff'), '#eef4ff');

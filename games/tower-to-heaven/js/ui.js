@@ -4,7 +4,7 @@
   var U = S.ui = {};
   var $ = S.$;
   var SCREENS = { name: 'scrName', ranks: 'scrRanks', home: 'scrHome', modes: 'scrModes', builds: 'scrBuilds', missions: 'scrMissions', settings: 'scrSettings', pause: 'scrPause', over: 'scrOver' };
-  var cur = null, floats = [], fading = false, hudCache = {}, resetArm = 0;
+  var cur = null, floats = [], fading = false, hudCache = {}, resetArm = 0, backTo = null;
   var proj = null;
 
   var ICON = {
@@ -24,8 +24,16 @@
       b.addEventListener('click', function () { click(); U.show(b.getAttribute('data-go')); });
     });
     document.querySelectorAll('[data-back]').forEach(function (b) {
-      b.addEventListener('click', function () { click(); U.show('home'); });
+      b.addEventListener('click', function () {
+        click();
+        // screens opened from pause or results return there; otherwise home
+        var t = backTo; backTo = null;
+        if (t === 'pause' && S.game.state !== 'paused') t = null;
+        if (t === 'over' && S.game.state !== 'over') t = null;
+        U.show(t || 'home');
+      });
     });
+    $('pSettings').addEventListener('click', function () { click(); backTo = 'pause'; U.show('settings'); });
     $('btnPlay').addEventListener('click', function () { click(); S.game.start(S.save.mode); });
     $('btnPause').addEventListener('click', function (e) { e.stopPropagation(); click(); S.game.pause(); });
     $('btnResume').addEventListener('click', function () { click(); S.game.resume(); });
@@ -33,6 +41,9 @@
     $('btnQuit').addEventListener('click', function () { click(); S.game.home(); });
     $('btnRetry').addEventListener('click', function () { click(); S.game.restart(); });
     $('btnHome').addEventListener('click', function () { click(); S.game.home(); });
+    $('oRanks').addEventListener('click', function () { click(); if (resMode) rkMode = resMode; backTo = 'over'; U.show('ranks'); });
+    $('oBuilds').addEventListener('click', function () { click(); backTo = 'over'; U.show('builds'); });
+    $('oShare').addEventListener('click', function () { click(); shareRun(); });
     $('qMusic').addEventListener('click', function () { toggle('music'); renderQuick(); });
     $('qSfx').addEventListener('click', function () { toggle('sfx'); renderQuick(); });
     $('nameForm').addEventListener('submit', function (e) {
@@ -150,30 +161,45 @@
         '<span class="mc-txt"><span class="mc-name">' + esc(m.name) + ' <span class="chip">' + esc(m.tag) + '</span></span>' +
         '<span class="mc-desc">' + esc(m.desc) + '</span>' +
         '<span class="mc-best">Best <b>' + S.fmt(S.save.best[id] || 0) + '</b></span></span>' +
-        '<span class="mc-go">Play</span>';
+        '<span class="mc-go gbtn pri">Play</span>';
       b.addEventListener('click', function () { click(); S.game.start(id); });
       el.appendChild(b);
     });
   }
 
+  /* build thumbnail: a mini tower drawn from the theme's own texture (or its palette when no texture is available),
+     over a sky tinted by the theme's lantern colour. Works for any theme in S.THEMES. */
+  function buildThumb(th) {
+    var pal = th.palette && th.palette.length ? th.palette : ['#cfc0a8'], url = '';
+    try { url = (S.tex && S.tex.preview) ? S.tex.preview(th) : ''; } catch (e) { url = ''; }
+    var glow = th.kind === 'neon' || th.glow, lan = th.lantern || pal[0], slabs = '';
+    for (var k = 0; k < 5; k++) {
+      var col = pal[(k * 2 + 1) % pal.length], wv = 82 - k * 9 + (k % 2) * 3, off = (k % 2 ? 4 : -3);
+      var st = 'width:' + wv + '%;margin-left:' + off + '%;background-color:' + (glow ? '#1c1530' : col) + ';';
+      if (url) st += 'background-image:url(' + url + ');' + (glow || th.kind === 'glass' ? 'background-blend-mode:normal;' : '');
+      else st += 'background-image:linear-gradient(' + col + ',' + pal[(k * 2) % pal.length] + ');';
+      if (glow) st += 'box-shadow:0 0 10px ' + col + ',0 2px 4px rgba(0,0,0,.4);';
+      slabs += '<span class="bp-slab" style="' + st + '"></span>';
+    }
+    var sw = pal.slice(0, 6).map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
+    return '<span class="bp" aria-hidden="true" style="--lan:' + lan + '"><span class="bp-sky"></span><span class="bp-tower">' + slabs + '</span>' +
+      '<span class="bp-sw">' + sw + '</span></span>';
+  }
+  var LOCK = '<svg class="lk" viewBox="0 0 11 13" aria-hidden="true"><path fill="currentColor" d="M2.5 5.5V4a3 3 0 0 1 6 0v1.5h.7c.4 0 .8.4.8.8v5.9c0 .4-.4.8-.8.8H1.8c-.4 0-.8-.4-.8-.8V6.3c0-.4.4-.8.8-.8zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z"/></svg>';
   function renderBuilds() {
-    var el = $('buildList'); el.innerHTML = '';
+    var el = $('buildList'), scroll = el.scrollTop, nOwned = 0;
+    el.innerHTML = '';
     S.THEMES.forEach(function (th) {
       var owned = S.save.owned.indexOf(th.id) >= 0, eq = S.save.skin === th.id, afford = S.save.coins >= th.price;
+      if (owned) nOwned++;
       var card = document.createElement('button');
-      card.className = 'build-card' + (eq ? ' eq' : '') + (owned ? ' owned' : '') + (!owned && !afford ? ' locked' : '');
-      var url = S.tex.preview(th), glow = th.kind === 'neon';
-      var slabs = '';
-      for (var k = 0; k < 4; k++) {
-        var col = th.palette[(k * 2 + 1) % th.palette.length], wv = 78 - k * 9 + (k % 2) * 4, off = (k % 2 ? 4 : -3);
-        slabs += '<span class="bp-slab" style="width:' + wv + '%;margin-left:' + off + '%;background-color:' + (glow ? '#1c1530' : col) +
-          ';background-image:url(' + url + ');' + (glow ? 'box-shadow:0 0 10px ' + col + ';' : '') + (glow || th.kind === 'glass' ? 'background-blend-mode:normal' : '') + '"></span>';
-      }
-      var action = eq ? '<span class="bc-state">Equipped</span>' : owned ? '<span class="bc-state">Equip</span>' :
-        '<span class="bc-price">' + COIN + S.fmt(th.price) + '</span>';
-      card.innerHTML = '<span class="bp" aria-hidden="true">' + slabs + '</span><span class="bc-name">' + esc(th.name) + '</span>' +
-        '<span class="bc-desc">' + esc(th.desc) + '</span>' + action;
-      card.setAttribute('aria-label', th.name + (eq ? ', equipped' : owned ? ', owned, tap to equip' : ', costs ' + th.price + ' coins'));
+      card.className = 'build-card' + (eq ? ' eq' : '') + (owned ? ' owned' : '') + (!owned && !afford ? ' locked' : '') + (!owned && afford ? ' ready' : '');
+      var action = eq ? '<span class="bc-state">Equipped</span>' : owned ? '<span class="bc-state gbtn sec">Equip</span>' :
+        '<span class="bc-price gbtn ' + (afford ? 'pri' : 'off') + '">' + COIN + S.fmt(th.price) + (afford ? '' : LOCK) + '</span>';
+      var tag = eq ? '<span class="bc-tag eq">&#10003;</span>' : (!owned && afford) ? '<span class="bc-tag new">New</span>' : '';
+      card.innerHTML = buildThumb(th) + tag + '<span class="bc-name">' + esc(th.name) + '</span>' +
+        '<span class="bc-desc">' + esc(th.desc || '') + '</span>' + action;
+      card.setAttribute('aria-label', th.name + (eq ? ', equipped' : owned ? ', owned, tap to equip' : ', costs ' + th.price + ' coins' + (afford ? '' : ', locked')));
       card.addEventListener('click', function () {
         if (owned) {
           if (!eq) { S.save.skin = th.id; S.persist('skin'); S.game.setTheme(th.id); click(); }
@@ -192,6 +218,9 @@
       });
       el.appendChild(card);
     });
+    el.scrollTop = scroll;
+    $('bOwned').textContent = nOwned + '/' + S.THEMES.length;
+    bar($('bOwnedBar'), nOwned / Math.max(1, S.THEMES.length));
   }
 
   function renderMissions() {
@@ -224,9 +253,9 @@
   }
   function renderSettings() {
     var el = $('setList');
-    el.innerHTML = '<div class="set-row"><span><b>Name</b><small id="setNameV"></small></span><button class="btn sm" id="setName">Change</button></div>' + sw('Music', 'music') + sw('Sound effects', 'sfx') + sw('Haptics', 'haptics', 'Vibration on supported phones') +
-      '<div class="set-row"><span><b>Tutorial</b><small>Show the first-run hint again</small></span><button class="btn sm" id="setTut">Show</button></div>' +
-      '<div class="set-row"><span><b>Reset progress</b><small>Coins, builds, bests and missions</small></span><button class="btn sm danger" id="setReset">Reset</button></div>' +
+    el.innerHTML = '<div class="set-row"><span><b>Name</b><small id="setNameV"></small></span><button class="btn gbtn sec sm" id="setName">Change</button></div>' + sw('Music', 'music') + sw('Sound effects', 'sfx') + sw('Haptics', 'haptics', 'Vibration on supported phones') +
+      '<div class="set-row"><span><b>Tutorial</b><small>Show the first-run hint again</small></span><button class="btn gbtn sec sm" id="setTut">Show</button></div>' +
+      '<div class="set-row"><span><b>Reset progress</b><small>Coins, builds, bests and missions</small></span><button class="btn gbtn danger sm" id="setReset">Reset</button></div>' +
       '<p class="fine">Keys: Space or Enter drops a floor, Esc pauses.</p>';
     el.querySelectorAll('.switch').forEach(function (b) {
       b.addEventListener('click', function () { toggle(b.getAttribute('data-k')); renderSettings(); });
@@ -249,7 +278,10 @@
   }
   function renderPause() {
     var m = S.game.mode();
-    $('pauseInfo').textContent = m.name + ' · Best ' + S.fmt(S.save.best[m.id] || 0);
+    $('pauseMode').textContent = m.name + ' · Floor';
+    $('pauseFloor').textContent = S.fmt(hudCache.fl || 0);
+    var pb = S.save.best[m.id] || 0, pf = hudCache.fl || 0;
+    $('pauseInfo').textContent = pf > pb && pb > 0 ? 'New best pace' : 'Best ' + S.fmt(Math.max(pb, pf));
     renderQuick();
   }
 
@@ -269,22 +301,40 @@
     var list = $('rkList'), note = $('rkNote'), st = S.board.state, req = ++rkReq, mode = rkMode;
     var you = S.save.name || 'You', myBest = S.save.best[mode] || 0;
     list.innerHTML = '';
-    if (st === 'connecting') { note.textContent = 'Connecting to the leaderboard...'; return; }
+    if (st === 'connecting') { note.textContent = 'Connecting to the leaderboard...'; skeleton(list); return; }
     if (st === 'offline') {
       note.textContent = 'The global leaderboard is not reachable from this copy of the game. Your own best is below.';
       list.appendChild(rkRow(1, you, myBest, true, true));
       return;
     }
-    note.textContent = st === 'readonly' ? 'You can view the board, but this link does not let you post scores.' : 'Loading...';
+    note.textContent = st === 'readonly' ? 'You can view the board, but this link does not let you post scores.' : 'Loading the top builders...';
+    skeleton(list);
     S.board.top(mode, function (rows, myRank) {
       if (req !== rkReq) return;
-      if (!rows) { note.textContent = 'The leaderboard can\'t be reached right now. Try again in a moment.'; return; }
+      list.innerHTML = '';
+      if (!rows) {
+        note.textContent = 'The leaderboard can\'t be reached right now.';
+        list.appendChild(rkEmpty('Can\'t reach the board', 'Check your connection and try again.', 'Retry', function () { renderRanks(); }));
+        return;
+      }
       note.textContent = rows.length ? (myRank ? 'You are #' + myRank + ' of ' + rows.length + ' in ' + S.MODES[mode].name + '.' : 'Top builders in ' + S.MODES[mode].name + '.') :
         'No towers yet. Play a run and claim the top spot.';
       var me = S.board.me();
+      if (!rows.length) list.appendChild(rkEmpty('No towers yet', 'Be the first name on the ' + S.MODES[mode].name + ' board.', 'Play ' + S.MODES[mode].name, function () { S.game.start(mode); }));
       rows.forEach(function (r, i) { list.appendChild(rkRow(i + 1, r.name, r.floors, r.id === me)); });
       if (!myRank && myBest > 0 && rows.length) list.appendChild(rkRow('–', you, myBest, true));
     });
+  }
+  function skeleton(list) {
+    for (var i = 0; i < 5; i++) { var li = document.createElement('li'); li.className = 'rk sk'; li.style.animationDelay = (i * 0.08) + 's';
+      li.innerHTML = '<span class="rk-n"></span><span class="sk-bar" style="width:' + (60 - i * 7) + '%"></span><span class="sk-bar sm"></span>'; list.appendChild(li); }
+  }
+  function rkEmpty(title, sub, btn, fn) {
+    var li = document.createElement('li'); li.className = 'rk-empty';
+    li.innerHTML = '<span class="re-ico" aria-hidden="true">' + ICON.classic + '</span><b>' + esc(title) + '</b><span>' + esc(sub) + '</span>' +
+      (btn ? '<button class="btn gbtn pri sm">' + esc(btn) + '</button>' : '');
+    var b = li.querySelector('button'); if (b) b.addEventListener('click', function () { click(); fn(); });
+    return li;
   }
   function rkRow(rank, name, floors, me, solo) {
     var li = document.createElement('li');
@@ -296,15 +346,17 @@
     return li;
   }
 
-  var overAt = 0;
+  var overAt = 0, resMode = null, lastRes = null;
   U.showResults = function (r) {
-    overAt = performance.now();
+    overAt = performance.now(); resMode = r.mode.id; lastRes = r;
     $('oMode').textContent = r.mode.name;
     $('oFloor').textContent = S.fmt(r.floors);
     $('oFloorLbl').textContent = r.floors === 1 ? 'floor raised' : 'floors raised';
     var first = r.isBest && !r.prev;
     $('oNew').textContent = first ? 'First tower' : 'New best';
     $('oNew').classList.toggle('on', r.isBest);
+    $('oTitle').textContent = first ? 'First tower' : r.isBest ? 'New best!' : 'Tower fell';
+    $('oTitle').classList.toggle('gold', r.isBest);
     $('results').classList.toggle('best', r.isBest && !first);
 
     // chase bar: how close this run came to the best (or how far it beat it)
@@ -333,6 +385,7 @@
     });
     ul.style.display = r.missions.length ? '' : 'none';
     renderGoals();
+    var nb = U.nextBuild(); $('oBuildDot').classList.toggle('on', !!nb && S.save.coins >= nb.price);
     var rk = $('oRank'); rk.style.display = 'none';
     if (S.board.state === 'online' && r.floors > 0) setTimeout(function () {
       S.board.top(r.mode.id, function (rows, myRank) {
@@ -353,6 +406,21 @@
     if (r.isBest) S.buzz([20, 40, 20]);
   };
 
+  function shareRun() {
+    var r = lastRes; if (!r) return;
+    var txt = 'I raised ' + r.floors + (r.floors === 1 ? ' floor' : ' floors') + ' in Tower to Heaven (' + r.mode.name + '). How high can you build?';
+    var url = location.href.split('#')[0];
+    try {
+      if (navigator.share) { navigator.share({ title: 'Tower to Heaven', text: txt, url: url }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt + ' ' + url).then(function () { U.toast('Copied', 'Paste it to challenge a friend.', 0); },
+          function () { U.toast('Share', txt, 0); });
+        return;
+      }
+    } catch (e) {}
+    U.toast('Share', txt, 0);
+  }
+
   /* next goals on the results card: the open mission closest to done, and the next build */
   function renderGoals() {
     var box = $('oGoals'), html = '', best = null, bestF = -1;
@@ -372,7 +440,7 @@
       html += '<div class="goal' + (ready ? ' ready' : '') + '"><span class="g-ico" aria-hidden="true">&#9650;</span><span class="g-mid"><span class="g-t">' +
         (ready ? 'Unlock <b>' + esc(nb.name) + '</b>' : 'Next build: <b>' + esc(nb.name) + '</b>') + '</span><span class="bar"><i style="width:' +
         Math.round(Math.min(1, S.save.coins / nb.price) * 100) + '%"></i></span></span>' +
-        (ready ? '<button class="btn sm" id="oUnlock">' + COIN + S.fmt(nb.price) + '</button>' : '<span class="g-r">' + COIN + S.fmt(S.save.coins) + '/' + S.fmt(nb.price) + '</span>') + '</div>';
+        (ready ? '<button class="btn gbtn pri sm" id="oUnlock">' + COIN + S.fmt(nb.price) + '</button>' : '<span class="g-r">' + COIN + S.fmt(S.save.coins) + '/' + S.fmt(nb.price) + '</span>') + '</div>';
     }
     box.innerHTML = html;
     box.style.display = html ? '' : 'none';
@@ -390,15 +458,22 @@
   U.setHud = function (fl, best, streak, coins) {
     if (hudCache.fl !== fl) {
       $('hFloor').textContent = fl;
-      if (fl > 0) { var e = $('hFloor'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+      if (fl > 0) {
+        var e = $('hFloor'), perf = streak > 0 && streak > (hudCache.streak || 0);
+        e.classList.remove('pop', 'perf'); void e.offsetWidth; e.classList.add(perf ? 'perf' : 'pop');
+      }
     }
     if (hudCache.best !== best) $('hBest').textContent = 'Best ' + S.fmt(best);
     if (hudCache.streak !== streak) {
       var c = $('hCombo');
       c.textContent = streak > 1 ? 'Perfect x' + streak : '';
       c.classList.toggle('hot', streak >= 5);
+      if (streak > 1) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
     }
-    if (hudCache.coins !== coins) $('hCoins').textContent = S.fmt(coins);
+    if (hudCache.coins !== coins) {
+      $('hCoins').textContent = S.fmt(coins);
+      if (coins > 0) { var cp = $('hCoins').parentNode; cp.classList.remove('pop'); void cp.offsetWidth; cp.classList.add('pop'); }
+    }
     hudCache = { fl: fl, best: best, streak: streak, coins: coins };
   };
   U.tutorial = function (on) { $('tut').classList.toggle('on', !!on); };
@@ -427,6 +502,7 @@
     var d = document.createElement('div');
     d.className = 'fl'; d.textContent = txt; d.style.color = color; d.style.fontSize = (size || 20) + 'px';
     $('floats').appendChild(d);
+    floats.forEach(function (o) { o.l = Math.min(o.l, 0.3); });
     floats.push({ el: d, x: x, y: y, z: z, l: 1 });
     if (floats.length > 8) { var o = floats.shift(); o.el.remove(); }
   };

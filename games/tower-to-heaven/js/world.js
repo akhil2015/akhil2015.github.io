@@ -7,7 +7,7 @@
 
   var renderer, scene, camera, composer = null, bloom = null, useBloom = false;
   var hemi, key, rim, topLight, skyG, skyMat, starMat, auroraMat, ridgeG, ridgeMats = [], rockMat;
-  var clouds = [], birds = [], birdG, spark, dust, rings = [], ringIdx = 0;
+  var clouds = [], birdG, spark, dust, rings = [], ringIdx = 0;
   var wind = { n: 48, acc: 0, idx: 0 };
   var time = 0, cloudCount = 26;
 
@@ -207,15 +207,266 @@
     }
   }
 
+  /* ---------- birds ----------
+     One merged, CPU-posed mesh (one draw call). Each bird is 17 triangles: a small body, a fanned tail and two
+     2-segment wings whose outer half lags the inner one, so a flap bends through the wrist. Birds alternate
+     flapping and gliding, fly in loose V flocks that cross the sky behind the tower at different depths,
+     and now and then a single bird swoops past the top or lands on an exposed ledge. Purely cosmetic. */
+  var BMAX = 28, BTRI = 17, BV = BTRI * 3;
+  var BD = { list: [], flocks: [], pos: null, col: null, geo: null, mesh: null, nextFlock: 1.5, nextLone: 9, lone: null };
+  W.birds = BD;
+  var bM = new THREE.Matrix4(), bQ = new THREE.Quaternion(), bE = new THREE.Euler(0, 0, 0, 'YXZ'), bP = new THREE.Vector3(), bS = new THREE.Vector3();
+  var bBase = new THREE.Color(), bRim = new THREE.Color();
+  // vertex slots: body N Bk Bl SL SR Tm TL TR | per wing Rf Rb Ef Eb T Tb
+  var BODY = [[0, 0.01, 0.3], [0, 0.055, 0.02], [0, -0.055, 0.03], [-0.065, 0, 0.07], [0.065, 0, 0.07], [0, 0.015, -0.16], [-0.1, 0.02, -0.37], [0.1, 0.02, -0.37]];
+  var BODY_TRI = [[0, 4, 1], [0, 1, 3], [1, 4, 5], [1, 5, 3], [0, 2, 4], [0, 3, 2], [2, 5, 4], [2, 3, 5], [5, 7, 6]];
+  var BODY_RIM = [0.35, 0.9, 0, 0.2, 0.2, 0.3, 0, 0];
+  var WING_TRI = [[0, 2, 3], [0, 3, 1], [2, 4, 3], [3, 4, 5]];
+  var WING_RIM = [0.6, 0, 1, 0.15, 1, 0.1];
+  var bRimK = new Float32Array(BV);
+  var bpts = [];
+  for (var bi = 0; bi < 20; bi++) bpts.push([0, 0, 0]);
+
   function initBirds() {
     birdG = new THREE.Group(); scene.add(birdG);
-    var g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.12, 0, 0, 0.16, -0.75, 0, -0.08], 3));
-    var m = new THREE.MeshBasicMaterial({ color: 0x2a2030, side: THREE.DoubleSide });
-    for (var i = 0; i < 7; i++) {
-      var b = new THREE.Group(), l = new THREE.Mesh(g, m), r = new THREE.Mesh(g, m);
-      r.scale.x = -1; b.add(l); b.add(r); birdG.add(b);
-      birds.push({ g: b, l: l, r: r, a: Math.random() * 6.283, rad: S.rand(8, 15), y: S.rand(-3, 5), sp: S.rand(0.18, 0.3), ph: Math.random() * 6.283 });
+    BD.pos = new Float32Array(BMAX * BV * 3); BD.col = new Float32Array(BMAX * BV * 3);
+    var g = BD.geo = new THREE.BufferGeometry();
+    var pa = new THREE.BufferAttribute(BD.pos, 3), ca = new THREE.BufferAttribute(BD.col, 3);
+    pa.setUsage(THREE.DynamicDrawUsage); ca.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', pa); g.setAttribute('color', ca); g.setDrawRange(0, 0);
+    var m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+    BD.mesh = new THREE.Mesh(g, m); BD.mesh.frustumCulled = false; BD.mesh.renderOrder = 1;
+    birdG.add(BD.mesh);
+    // per-vertex rim weight (leading edges and the back catch the low sun)
+    var k = 0;
+    BODY_TRI.forEach(function (t) { t.forEach(function (v) { bRimK[k++] = BODY_RIM[v]; }); });
+    for (var s = 0; s < 2; s++) WING_TRI.forEach(function (t) { t.forEach(function (v) { bRimK[k++] = WING_RIM[v]; }); });
+    for (var i = 0; i < BMAX; i++) BD.list.push({ on: false });
+  }
+  function birdSlot() { for (var i = 0; i < BD.list.length; i++) if (!BD.list[i].on) return BD.list[i]; return null; }
+  function newBird(b, s) {
+    b.on = true; b.s = s; b.ph = Math.random() * 6.283; b.fr = S.rand(2.6, 3.6) / Math.sqrt(s); b.amp = 0.6; b.fold = 0;
+    b.flap = Math.random() < 0.7; b.ft = S.rand(0.6, 2.6); b.alt = 0; b.yaw = 0; b.pitch = 0; b.roll = 0; b.x = b.y = b.z = 0;
+    b.ampF = S.rand(0.75, 0.95); b.wob = Math.random() * 6.283; b.flare = 0;
+    return b;
+  }
+  /* flapping / gliding rhythm */
+  function birdBeat(b, dt, forceFlap) {
+    b.ft -= dt;
+    if (b.ft <= 0) { b.flap = !b.flap; b.ft = b.flap ? S.rand(0.8, 2.4) : S.rand(1.2, 3.8); }
+    var flap = b.flap || forceFlap, tgt = flap ? b.ampF : 0.05;
+    if (b.flare > 0) tgt = 1.15;
+    b.amp += (tgt - b.amp) * Math.min(1, dt * 3.5);
+    b.ph += dt * 6.283 * b.fr * (flap || b.flare > 0 ? (b.flare > 0 ? 0.7 : 1) : 0.35);
+    b.alt += (flap ? 0.22 : -0.12) * dt * b.s; b.alt = S.clamp(b.alt, -0.8, 0.8);
+  }
+  /* writes the posed bird into the shared buffers at slot k */
+  function poseBird(b, k) {
+    var i, a = b.amp, ph = b.ph, f = b.fold, dih = 0.1 + (1 - Math.min(1, a)) * 0.12;
+    for (i = 0; i < 8; i++) { bpts[i][0] = BODY[i][0]; bpts[i][1] = BODY[i][1]; bpts[i][2] = BODY[i][2]; }
+    var bob = -0.05 * a * Math.cos(ph);
+    for (var sd = 0; sd < 2; sd++) {
+      var sx = sd ? 1 : -1, o = 8 + sd * 6;
+      var t1 = dih + a * Math.sin(ph), t2 = t1 + 0.18 + a * 0.6 * Math.sin(ph - 1.1);
+      var ex = sx * (0.05 + 0.3 * Math.cos(t1)), ey = 0.01 + 0.3 * Math.sin(t1);
+      var tx = ex + sx * 0.4 * Math.cos(t2), ty = ey + 0.4 * Math.sin(t2), ux = ex + sx * 0.28 * Math.cos(t2), uy = ey + 0.28 * Math.sin(t2);
+      var P = [[sx * 0.05, 0.01, 0.11], [sx * 0.05, 0.01, -0.09], [ex, ey, 0.09], [ex, ey, -0.13], [tx, ty, -0.12 - 0.04 * a], [ux, uy, -0.25]];
+      var F = [[sx * 0.05, 0.01, 0.11], [sx * 0.05, 0.01, -0.09], [sx * 0.07, 0.035, 0.03], [sx * 0.08, 0.03, -0.12], [sx * 0.05, 0.045, -0.31], [sx * 0.075, 0.035, -0.27]];
+      for (i = 0; i < 6; i++) for (var c = 0; c < 3; c++) bpts[o + i][c] = P[i][c] + (F[i][c] - P[i][c]) * f;
+    }
+    for (i = 0; i < 20; i++) bpts[i][1] -= bob;
+    bE.set(b.pitch, b.yaw, b.roll); bQ.setFromEuler(bE); bP.set(b.x, b.y, b.z); bS.set(b.s, b.s, b.s);
+    bM.compose(bP, bQ, bS);
+    var e = bM.elements, pos = BD.pos, col = BD.col, w = k * BV * 3, n = 0;
+    function put(p) {
+      var x = p[0], y = p[1], z = p[2];
+      pos[w] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[w + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[w + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      var rk = bRimK[n++] * 0.55;
+      col[w] = bBase.r + bRim.r * rk; col[w + 1] = bBase.g + bRim.g * rk; col[w + 2] = bBase.b + bRim.b * rk;
+      w += 3;
+    }
+    BODY_TRI.forEach(function (t) { put(bpts[t[0]]); put(bpts[t[1]]); put(bpts[t[2]]); });
+    for (var s2 = 0; s2 < 2; s2++) { var off = 8 + s2 * 6; WING_TRI.forEach(function (t) { put(bpts[off + t[0]]); put(bpts[off + t[1]]); put(bpts[off + t[2]]); }); }
+  }
+  function headTo(b, dx, dy, dz, dt, rate) {
+    var yaw = Math.atan2(dx, dz), d = ((yaw - b.yaw + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI;
+    var turn = d * Math.min(1, dt * (rate || 4));
+    b.yaw += turn;
+    b.roll += (S.clamp(-turn / Math.max(dt, 1e-3) * 0.35, -0.7, 0.7) - b.roll) * Math.min(1, dt * 3);
+    b.pitch += (S.clamp(-Math.atan2(dy, Math.hypot(dx, dz) + 1e-4), -0.6, 0.6) - b.pitch) * Math.min(1, dt * 3);
+  }
+
+  /* a flock crossing the view behind the tower */
+  function spawnFlock(cp, L) {
+    var fx = L.x - cp.x, fz = L.z - cp.z, fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+    var rx = -fz, rz = fx;
+    var far = Math.random() < 0.55, depth = far ? S.rand(30, 95) : S.rand(7, 22);
+    var px = L.x + fx * depth + rx * S.rand(-8, 8), pz = L.z + fz * depth + rz * S.rand(-8, 8);
+    var dist = Math.hypot(px - cp.x, pz - cp.z), th = Math.tan(FOV * Math.PI / 360);
+    var py = L.y + S.rand(-0.15, 0.5) * dist * th;
+    var side = Math.random() < 0.5 ? -1 : 1, ang = S.rand(-0.45, 0.45);
+    var hx = (rx * Math.cos(ang) - fx * Math.sin(ang)) * side, hz = (rz * Math.cos(ang) - fz * Math.sin(ang)) * side;
+    var span = dist * th * Math.max(0.5, camera.aspect) + 10;
+    var n = far ? 4 + ((Math.random() * 4) | 0) : 2 + ((Math.random() * 3) | 0);
+    var sz = far ? S.rand(1.0, 1.5) : S.rand(0.45, 0.75), sp = (far ? 3.2 : 2.4) + dist * 0.03;
+    var F = { birds: [], x: px - hx * span, y: py, z: pz - hz * span, hx: hx, hz: hz, sp: sp, left: span * 2 / sp, t: Math.random() * 10, gap: sz * S.rand(1.3, 1.8), vee: Math.random() < 0.7 };
+    for (var i = 0; i < n; i++) {
+      var b = birdSlot(); if (!b) break;
+      newBird(b, sz * S.rand(0.85, 1.12));
+      var rank = Math.ceil(i / 2), sd = i % 2 ? 1 : -1;
+      b.ox = F.vee ? sd * rank * F.gap * 0.95 + S.rand(-0.2, 0.2) * F.gap : S.rand(-2, 2) * F.gap;
+      b.oz = F.vee ? -rank * F.gap * 0.8 + S.rand(-0.25, 0.25) * F.gap : S.rand(-2, 1.5) * F.gap;
+      b.oy = S.rand(-0.3, 0.3) * F.gap;
+      // followers keep roughly the leader's rhythm, a beat behind
+      if (i > 0 && F.vee) { var ld = F.birds[0]; b.flap = ld.flap; b.ft = ld.ft + rank * 0.12; b.ph = ld.ph - rank * 0.5; b.fr = ld.fr * S.rand(0.95, 1.05); }
+      b.yaw = Math.atan2(hx, hz);
+      F.birds.push(b);
+    }
+    BD.flocks.push(F);
+  }
+  function updFlock(F, dt, cp, L) {
+    F.t += dt; F.left -= dt;
+    F.x += F.hx * F.sp * dt; F.z += F.hz * F.sp * dt; F.y += Math.sin(F.t * 0.3) * 0.15 * dt;
+    var rx = F.hz, rz = -F.hx; // right of heading
+    F.birds.forEach(function (b) {
+      birdBeat(b, dt);
+      var w1 = Math.sin(F.t * 0.7 + b.wob) * 0.35 * F.gap, w2 = Math.sin(F.t * 0.5 + b.wob * 1.7) * 0.25 * F.gap;
+      var nx = F.x + rx * (b.ox + w1) + F.hx * (b.oz + w2), nz = F.z + rz * (b.ox + w1) + F.hz * (b.oz + w2);
+      var ny = F.y + b.oy + b.alt + Math.sin(F.t * 0.9 + b.wob) * 0.2 * F.gap;
+      if (b.x || b.z) headTo(b, nx - b.x, ny - b.y, nz - b.z, dt, 3);
+      b.x = nx; b.y = ny; b.z = nz;
+    });
+    var th = Math.tan(FOV * Math.PI / 360), dist = Math.hypot(F.x - cp.x, F.z - cp.z);
+    var off = Math.abs(F.y - cp.y) > dist * th * 1.6 + 6; // the camera has climbed away from it
+    if (F.left <= 0 || off) { F.birds.forEach(function (b) { b.on = false; }); return false; }
+    return true;
+  }
+
+  /* lone bird: 'pass' arcs behind the top; 'in' -> 'sit' -> 'out' lands on a ledge */
+  function spawnLone(o, cp) {
+    var b = birdSlot(); if (!b) return;
+    var st = o.state, spot = S.game && S.game.perchSpot && (st === 'menu' || Math.random() < 0.6) ? S.game.perchSpot() : null;
+    newBird(b, spot ? 0.42 : S.rand(0.5, 0.65));
+    var L = { b: b, t: 0, st0: st };
+    if (spot) {
+      var mp = spot.mesh.position, ox = spot.x, oz = spot.z, ol = Math.hypot(ox, oz);
+      if (ol < 0.2) { ox = cp.x - mp.x; oz = cp.z - mp.z; ol = Math.hypot(ox, oz) || 1; }
+      // come in from beside / behind the tower rather than straight at the camera
+      var ca = Math.atan2(cp.x - mp.x, cp.z - mp.z), oa = Math.atan2(ox, oz), side = (((oa - ca) % 6.283) + 6.283) % 6.283 < Math.PI ? 1 : -1;
+      var ia = ca + side * S.rand(1.3, 2.2);
+      L.mode = 'in'; L.spot = spot; L.dur = S.rand(4, 5.2); L.sit = st === 'menu' ? 999 : S.rand(6, 11);
+      L.ox = Math.sin(oa); L.oz = Math.cos(oa);
+      L.ax = Math.sin(ia) * 18; L.az = Math.cos(ia) * 18; L.ay = S.rand(4, 7);
+      L.look = oa;
+    } else {
+      if (st !== 'play') { b.on = false; return; }
+      var ca2 = Math.atan2(cp.x - o.lookX, cp.z - o.lookZ), dir = Math.random() < 0.5 ? 1 : -1;
+      L.mode = 'pass'; L.r = S.rand(5.2, 7); L.a0 = ca2 + dir * Math.PI * 0.55; L.da = dir * Math.PI * 0.9; L.dur = L.r * Math.abs(L.da) / 3.6;
+      L.h = S.rand(2.2, 3.2); b.flap = true; b.ft = S.rand(0.6, 1.2);
+    }
+    BD.lone = L;
+  }
+  function bez(a, c, b, t) { var u = 1 - t; return u * u * a + 2 * u * t * c + t * t * b; }
+  function updLone(dt, o, cp) {
+    var L = BD.lone, b = L.b, px = b.x, py = b.y, pz = b.z;
+    L.t += dt;
+    if (L.mode === 'pass') {
+      var k = Math.min(1, L.t / L.dur), a = L.a0 + L.da * k;
+      if (k < 1) {
+        birdBeat(b, dt);
+        b.x = o.lookX + Math.sin(a) * L.r; b.z = o.lookZ + Math.cos(a) * L.r; b.y = o.topY + L.h + Math.sin(k * Math.PI) * 0.6 + b.alt;
+      } else { // leave on the tangent, climbing
+        birdBeat(b, dt, true);
+        var ta = a + Math.sign(L.da) * Math.PI / 2;
+        b.x += Math.sin(ta) * 4 * dt; b.z += Math.cos(ta) * 4 * dt; b.y += 1.2 * dt;
+        if (L.t > L.dur + 6) { b.on = false; BD.lone = null; return; }
+      }
+      if (L.t > dt) headTo(b, b.x - px, b.y - py, b.z - pz, dt, 6);
+      return;
+    }
+    var m = L.spot.mesh, gone = !m.parent || m.userData.fall || (L.st0 === 'menu') !== (o.state === 'menu');
+    var tx = m.position.x + L.spot.x, ty = m.position.y + L.spot.y, tz = m.position.z + L.spot.z;
+    if (L.mode === 'in') {
+      if (gone) { L.mode = 'out'; L.t = 0; L.fx = b.x; L.fy = b.y; L.fz = b.z; return; }
+      var u = Math.min(1, L.t / L.dur), e = 1 - Math.pow(1 - u, 2.2);
+      var sx = tx + L.ax, sy = ty + L.ay, sz = tz + L.az, cx = tx + L.ox * 3.5, cy = ty + 2.2, cz = tz + L.oz * 3.5;
+      b.x = bez(sx, cx, tx, e); b.y = bez(sy, cy, ty, e); b.z = bez(sz, cz, tz, e);
+      b.flare = u > 0.8 ? 1 : 0;
+      birdBeat(b, dt, u < 0.25);
+      if (u > 0.9) b.fold = Math.min(1, b.fold + dt * 3);
+      if (L.t > dt) headTo(b, b.x - px, b.y - py, b.z - pz, dt, 5);
+      if (b.flare) b.pitch += (-0.5 - b.pitch) * Math.min(1, dt * 6);
+      if (u >= 1) { L.mode = 'sit'; L.t = 0; b.flare = 0; L.nextLook = 1; }
+    } else if (L.mode === 'sit') {
+      b.x = tx; b.y = ty; b.z = tz; b.fold = Math.min(1, b.fold + dt * 4); b.amp += (0 - b.amp) * Math.min(1, dt * 6); b.flare = 0;
+      b.roll *= 0.9; b.pitch += (-0.25 - b.pitch) * Math.min(1, dt * 5);
+      L.nextLook -= dt;
+      if (L.nextLook <= 0) { L.nextLook = S.rand(0.6, 2.2); L.look = Math.atan2(L.ox, L.oz) + S.rand(-1.4, 1.4); if (Math.random() < 0.2) b.fold = 0.55; }
+      var d = ((L.look - b.yaw + Math.PI) % 6.283 + 6.283) % 6.283 - Math.PI;
+      b.yaw += d * Math.min(1, dt * 10);
+      var far = ty < cp.y - 14;
+      if (gone || far || L.t > L.sit) { L.mode = 'out'; L.t = 0; L.fx = tx; L.fy = ty; L.fz = tz; b.flap = true; b.ft = 2; }
+    } else {
+      var v = Math.min(1, L.t / 3.5), ee = v * v;
+      b.fold = Math.max(0, b.fold - dt * 5); b.flare = 0;
+      birdBeat(b, dt, true);
+      b.x = L.fx + L.ox * 18 * ee; b.z = L.fz + L.oz * 18 * ee; b.y = L.fy + 8 * ee + v * 0.6;
+      headTo(b, b.x - px + L.ox * 1e-3, b.y - py, b.z - pz + L.oz * 1e-3, dt, 8);
+      if (v >= 1) { b.on = false; BD.lone = null; }
+    }
+  }
+  var bL = new THREE.Vector3();
+  function updBirds(dt, o) {
+    var cp = camera.position, day = W.night < 0.65;
+    bL.set(o.lookX, o.lookY, o.lookZ);
+    BD.flocks = BD.flocks.filter(function (F) { return updFlock(F, dt, cp, bL); });
+    BD.nextFlock -= dt;
+    if (BD.nextFlock <= 0) {
+      BD.nextFlock = S.rand(3, 9);
+      if (day && BD.flocks.length < 3) spawnFlock(cp, bL);
+    }
+    if (BD.lone) updLone(dt, o, cp);
+    else {
+      BD.nextLone -= dt;
+      if (BD.nextLone <= 0) { BD.nextLone = o.state === 'menu' ? S.rand(6, 12) : S.rand(16, 32); if (day && (o.state === 'play' || o.state === 'menu')) spawnLone(o, cp); }
+    }
+    // dark silhouettes tinted by the sky, with a warm rim from the sun side
+    bBase.copy(SK.r3).multiplyScalar(0.42);
+    bRim.copy(SK.rim).lerp(SK.sun, 0.5).multiplyScalar(SK.rimI * 0.9 + 0.08);
+    var k = 0;
+    for (var i = 0; i < BD.list.length; i++) if (BD.list[i].on) poseBird(BD.list[i], k++);
+    BD.geo.setDrawRange(0, k * BV);
+    if (k) { BD.geo.attributes.position.needsUpdate = true; BD.geo.attributes.color.needsUpdate = true; }
+    birdG.visible = k > 0;
+  }
+
+  /* ---------- per-build ambient accents (a few particles around the working top) ---------- */
+  var fxAcc = 0;
+  var SPR = ['#ff4f8a', '#4fc8ff', '#ffd23f', '#6be06b', '#a06bff', '#ff8f3f'];
+  function themeFx(dt, o) {
+    var th = o.theme; if (!th || !th.fx || (o.state !== 'play' && o.state !== 'menu' && o.state !== 'paused')) return;
+    if (o.state === 'paused') return;
+    var rate = { petals: 7, leaves: 2.5, sprinkles: 3, motes: 3, steam: 1.6, snow: 9, glints: 3, embers: 8, data: 7 }[th.fx] || 0;
+    var menu = o.state === 'menu', cx = o.lookX, cz = o.lookZ, ty = menu ? o.lookY : o.topY, hw = (o.topW || 3) / 2, hd = (o.topD || 3) / 2;
+    var spanY = menu ? 14 : 5;
+    fxAcc += dt * rate * (menu ? 1.6 : 1);
+    while (fxAcc > 1) {
+      fxAcc--;
+      var r1 = Math.random(), sx, sz;
+      // a point on a random side face of the tower
+      if (r1 < 0.5) { sx = cx + (Math.random() < 0.5 ? -hw : hw) * 1.02; sz = cz + S.rand(-hd, hd); } else { sz = cz + (Math.random() < 0.5 ? -hd : hd) * 1.02; sx = cx + S.rand(-hw, hw); }
+      var fy = ty - Math.random() * spanY;
+      switch (th.fx) {
+        case 'petals': dust.emit(cx + S.rand(-6, 6), ty + S.rand(1, 5), cz + S.rand(-6, 6), S.rand(0.3, 0.9), S.rand(-0.5, -0.2), S.rand(-0.3, 0.3), Math.random() < 0.5 ? '#ffb7cf' : '#ffd8e6', S.rand(4, 6), S.rand(0.1, 0.15), 0, 0.03, 0.1); break;
+        case 'leaves': dust.emit(sx, fy, sz, S.rand(-0.4, 0.4), S.rand(-0.4, -0.1), S.rand(-0.4, 0.4), Math.random() < 0.6 ? '#6f9a3a' : '#a8a040', S.rand(3.5, 5), S.rand(0.1, 0.15), 0, 0.08, 0.4); break;
+        case 'sprinkles': dust.emit(sx, ty + 0.2, sz, S.rand(-0.5, 0.5), S.rand(0.5, 1.4), S.rand(-0.5, 0.5), SPR[(Math.random() * SPR.length) | 0], S.rand(1.2, 2), S.rand(0.07, 0.1), 0, 2.5, 0.2); break;
+        case 'motes': spark.emit(cx + S.rand(-4, 4), fy, cz + S.rand(-4, 4), S.rand(-0.2, 0.2), S.rand(0.05, 0.3), S.rand(-0.2, 0.2), '#ffc060', S.rand(2.5, 4), S.rand(0.08, 0.13), 0, -0.02, 0.2); break;
+        case 'steam': dust.emit(sx, fy, sz, S.rand(-0.2, 0.2), S.rand(0.5, 0.9), S.rand(-0.2, 0.2), '#efe6dc', S.rand(1.4, 2.2), S.rand(0.25, 0.4), 2.2, -0.2, 1.2); break;
+        case 'snow': spark.emit(cx + S.rand(-7, 7), ty + S.rand(2, 7), cz + S.rand(-7, 7), S.rand(-0.2, 0.2), S.rand(-0.7, -0.4), S.rand(-0.2, 0.2), '#e6f8ff', S.rand(5, 7), S.rand(0.05, 0.09), 0, 0, 0.1); break;
+        case 'glints': spark.emit(sx, fy, sz, 0, 0.05, 0, '#fff4c0', S.rand(0.25, 0.45), S.rand(0.18, 0.3), -0.8, 0, 0); break;
+        case 'embers': spark.emit(sx, fy, sz, S.rand(-0.3, 0.3), S.rand(0.6, 1.4), S.rand(-0.3, 0.3), Math.random() < 0.7 ? '#ff7a2a' : '#ffc050', S.rand(1.4, 2.4), S.rand(0.06, 0.11), 0, -0.4, 0.4); break;
+        case 'data': spark.emit(sx, fy, sz, 0, S.rand(1.2, 2.2), 0, th.palette[(Math.random() * th.palette.length) | 0], S.rand(0.8, 1.4), S.rand(0.05, 0.08), 0, 0, 0); break;
+      }
     }
   }
 
@@ -358,19 +609,8 @@
       sp.visible = c.mat.opacity > 0.01;
     }
 
-    // birds circle the working height in daylight
-    birdG.visible = W.night < 0.7;
-    if (birdG.visible) {
-      birdG.position.y += ((o.lookY + 2) - birdG.position.y) * Math.min(1, rdt * 0.5);
-      for (var b = 0; b < birds.length; b++) {
-        var bd = birds[b];
-        bd.a += bd.sp * rdt;
-        bd.g.position.set(Math.cos(bd.a) * bd.rad, bd.y + Math.sin(time * 0.7 + bd.ph) * 0.6, Math.sin(bd.a) * bd.rad);
-        bd.g.rotation.y = -bd.a;
-        var fl = Math.sin(time * 9 + bd.ph) * 0.65;
-        bd.l.rotation.z = fl; bd.r.rotation.z = -fl;
-      }
-    }
+    updBirds(rdt, o);
+    themeFx(dt, o);
 
     spark.update(dt); dust.update(dt);
 

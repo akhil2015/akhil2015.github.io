@@ -39,6 +39,18 @@
   addEventListener('resize', resize);
   addEventListener('orientationchange', () => setTimeout(resize, 200));
 
+  /* render one frame (also used by headless tests where rAF stalls) */
+  HT.renderFrame = function (dt) {
+    if (!scene || !cam) return;
+    if (composer && HT.settings.quality === 'high') composer.render(dt || 1 / 60); else r.render(scene, cam);
+  };
+  HT.drawCalls = function () {
+    if (!scene || !cam) return 0;
+    const ar = r.info.autoReset; r.info.autoReset = false; r.info.reset(); r.render(scene, cam);
+    const n = r.info.render.calls; r.info.autoReset = ar; return n;
+  };
+  HT.hideLoading = function () { loading.classList.add('off'); setTimeout(() => { loading.style.display = 'none'; }, 450); };
+
   let last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
@@ -47,9 +59,7 @@
       if (HT.mode === 'game' && HT.game) HT.game.update(dt);
       else if (HT.title) HT.title.update(dt);
     } catch (e) { if (!errLogged) { console.error(e); errLogged = true; } }
-    if (scene && cam) {
-      if (composer && HT.settings.quality === 'high') composer.render(dt); else r.render(scene, cam);
-    }
+    HT.renderFrame(dt);
   }
 
   try {
@@ -60,5 +70,5 @@
   HT.applyQuality();
   HT.ui.go('start');
   requestAnimationFrame(loop);
-  setTimeout(() => loading.classList.add('off'), 250);
+  setTimeout(HT.hideLoading, 250);
 })(window.HT);

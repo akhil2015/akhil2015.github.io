@@ -1,10 +1,14 @@
-/* Arcade leaderboard client: talks to the Google Sheets web app in lb-config.js.
+/* Studio leaderboard client. Backend chosen by lb-config.js:
+     { supabase: 'https://<ref>.supabase.co', key: '<anon public key>', game }  -> Supabase (preferred)
+     { url: '<Apps Script /exec URL>', game }                                   -> Google Sheet (legacy)
    window.LB = { ready, name(), setName(n), id(), submit(mode, score, meta) -> Promise<{best, rank}|null>,
                  top(mode, limit) -> Promise<rows|null> }
    Posts are text/plain so the browser sends no CORS preflight (Apps Script cannot answer one). */
 (function () {
   'use strict';
   var cfg = window.LB_CONFIG || {}, URL = cfg.url || '', GAME = cfg.game || '';
+  var SB = (cfg.supabase || '').replace(/\/+$/, ''), KEY = cfg.key || '';
+  var sbH = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
   function get(k, d) { try { var v = localStorage.getItem('arcade.' + k); return v == null ? d : v; } catch (e) { return d; } }
   function set(k, v) { try { localStorage.setItem('arcade.' + k, v); } catch (e) {} }
   function clean(n) { return String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
@@ -20,7 +24,7 @@
   var cache = {};
 
   window.LB = {
-    ready: !!(URL && GAME),
+    ready: !!(GAME && ((SB && KEY) || URL)),
     clean: clean,
     id: function () { return pid; },
     name: function () { return clean(get('name', '')); },
@@ -29,6 +33,11 @@
       if (!this.ready || !(score > 0)) return Promise.resolve(null);
       var body = JSON.stringify({ game: GAME, mode: mode, id: pid, name: this.name() || 'Player', score: Math.floor(score), meta: meta || {} });
       cache = {};
+      if (SB) {
+        var rpc = JSON.stringify({ p_game: GAME, p_mode: mode, p_id: pid, p_name: this.name() || 'Player', p_score: Math.floor(score), p_meta: meta || {} });
+        return timeout(fetch(SB + '/rest/v1/rpc/submit_score', { method: 'POST', headers: sbH, body: rpc })
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.ok ? j : null; }).catch(function () { return null; }), 12000);
+      }
       return timeout(fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
         .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? j : null; }).catch(function () { return null; }), 12000);
     },
@@ -36,8 +45,11 @@
       if (!this.ready) return Promise.resolve(null);
       var key = mode + ':' + (limit || 50);
       if (cache[key] && Date.now() - cache[key].at < 15000) return Promise.resolve(cache[key].rows);
-      var u = URL + '?action=top&game=' + encodeURIComponent(GAME) + '&mode=' + encodeURIComponent(mode) + '&limit=' + (limit || 50);
-      return timeout(fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+      var n = Math.min(100, limit || 50), req;
+      if (SB) req = fetch(SB + '/rest/v1/scores?select=id:player_id,name,score:best&game=eq.' + encodeURIComponent(GAME) + '&mode=eq.' + encodeURIComponent(mode) +
+        '&best=gt.0&order=best.desc,updated.asc&limit=' + n, { headers: sbH }).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) { return rows ? { ok: true, rows: rows } : null; });
+      else req = fetch(URL + '?action=top&game=' + encodeURIComponent(GAME) + '&mode=' + encodeURIComponent(mode) + '&limit=' + n).then(function (r) { return r.json(); });
+      return timeout(req.then(function (j) {
         if (!j || !j.ok) return null;
         var rows = j.rows.map(function (r) { return { id: String(r.id), name: clean(r.name) || 'Player', score: +r.score || 0, me: String(r.id) === pid }; });
         cache[key] = { rows: rows, at: Date.now() };

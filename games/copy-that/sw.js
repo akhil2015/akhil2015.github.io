@@ -1,5 +1,5 @@
 /* Offline support. build.sh replaces the version and the asset list. */
-var VERSION = '20261205135329', ASSETS = ["./", "css/style.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "js/cars.js", "js/core.js", "js/game.js", "js/lb-config.js", "js/lb.js", "js/main.js", "js/pwa.js", "js/title.js", "js/ui.js", "js/world.js", "manifest.webmanifest", "screen.png", "thumb.png"];
+var VERSION = '20261205145215', ASSETS = ["./", "css/style.css", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png", "index.html", "js/cars.js", "js/core.js", "js/game.js", "js/lb-config.js", "js/lb.js", "js/main.js", "js/pwa.js", "js/title.js", "js/ui.js", "js/world.js", "manifest.webmanifest", "screen.png", "thumb.png"];
 var PREFIX = 'game:' + self.registration.scope + ':', CACHE = PREFIX + VERSION;   // per game, so the two games never evict each other
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
@@ -19,8 +19,9 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(req, { ignoreSearch: url.origin === location.origin }).then(function (hit) {
       var net = fetch(req).then(function (r) { if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone()); return r; });
-      if (hit) { if (!cdn) net.catch(function () { }); return hit; }              // stale-while-revalidate
-      return net.catch(function () { return req.mode === 'navigate' ? c.match('./') : Response.error(); });
+      if (cdn && hit) return hit;                                                     // versioned libraries: cache first
+      // own files + fonts: network first (always fresh after a deploy), cache when offline
+      return net.catch(function () { return hit || (req.mode === 'navigate' ? c.match('./') : Response.error()); });
     });
   }));
 });
