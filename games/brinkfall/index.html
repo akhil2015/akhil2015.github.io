@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#7cc0f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brinkfall">
+<meta name="description" content="Brinkfall: plan your hop, aim your strike, and be the last one standing on a crumbling sky island. Online multiplayer for 2-6 players.">
+<meta property="og:title" content="Brinkfall">
+<meta property="og:description" content="Simultaneous-turn tactics on a crumbling sky island. Knock your friends into the clouds.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237cc0f5'/%3E%3Cpath d='M12 34h40l-6 6H18z' fill='%2379cc54'/%3E%3Cpath d='M18 40h28l-14 16z' fill='%23b9a48e'/%3E%3Cellipse cx='32' cy='24' rx='9' ry='10' fill='%23ff5a54'/%3E%3Ccircle cx='28.5' cy='22' r='2.4' fill='%23fff'/%3E%3Ccircle cx='35.5' cy='22' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
+<title>Brinkfall</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage" aria-label="Brinkfall game board"></div>
+<div id="tags" class="hidden" aria-hidden="true"></div>
+<div id="coach" aria-live="polite"><div class="coach-card"><b id="coachStep">1/3</b><p id="coachText"></p></div><span class="coach-dot" id="coachDot"></span></div>
+
+<!-- connection pill -->
+<div id="conn" class="conn" data-s="offline" aria-live="polite"><i></i><span id="connTxt">Offline</span></div>
+
+<!-- ===== HOME ===== -->
+<section class="screen" id="scrHome" aria-hidden="true">
+  <div class="home-top">
+    <button class="chip me-chip" id="meChip" aria-label="Change your name"><span class="av" id="meAv"></span><span id="meName">Player</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
+    <button class="icon-btn" id="btnMute" aria-label="Sound on" aria-pressed="false">
+      <svg class="ic snd-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <svg class="ic snd-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="logo">
+    <h1>Brink<span>fall</span></h1>
+    <p>Last one standing on a crumbling sky island</p>
+  </div>
+  <div class="grow"></div>
+  <div class="home-menu">
+    <button class="btn rejoin" id="btnRejoin" style="display:none"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Rejoin room <b id="rejoinCode"></b></span></button>
+    <button class="btn primary big" id="btnQuick"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg><span>Quick match</span></button>
+    <div class="row2">
+      <button class="btn" id="btnCreate"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Create room</span></button>
+      <button class="btn" id="btnJoin"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7l5 5-5 5M15 12H3M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Join code</span></button>
+    </div>
+    <div class="row2">
+      <button class="btn" id="btnPractice"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="4" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="#fff"/><circle cx="15" cy="14" r="1.8" fill="#fff"/><path d="M12 8V4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="3.5" r="1.8" fill="currentColor"/></svg><span>Practice</span></button>
+      <button class="btn" id="btnHow"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1 1-1.1 1.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1.4" fill="currentColor"/></svg><span>How to play</span></button>
+    </div>
+    <p class="foot">Bluexebra</p>
+  </div>
+</section>
+
+<!-- ===== LOBBY ===== -->
+<section class="screen" id="scrLobby" aria-hidden="true">
+  <div class="sheet lobby">
+    <header class="sheet-head">
+      <button class="icon-btn" id="lobbyLeave" aria-label="Leave room"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h2 id="lobbyTitle">Room</h2>
+      <span class="icon-gap"></span>
+    </header>
+    <div class="code-card" id="codeCard">
+      <small id="codeLbl">Room code</small>
+      <div class="code" id="lobbyCode">----</div>
+      <div class="code-actions">
+        <button class="btn sm" id="btnShare"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Share link</span></button>
+        <button class="btn sm" id="btnCopy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>Copy</span></button>
+      </div>
+    </div>
+    <div class="lobby-status" id="lobbyStatus">Waiting for players</div>
+    <ul class="plist" id="lobbyList"></ul>
+    <div class="lobby-actions">
+      <button class="btn" id="btnAddBot"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="4" fill="currentColor"/><circle cx="9" cy="14" r="1.8" fill="#fff"/><circle cx="15" cy="14" r="1.8" fill="#fff"/><path d="M12 8V4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Add bot</span></button>
+      <button class="btn" id="btnReady"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Ready</span></button>
+      <button class="btn primary" id="btnStart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Start</span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ===== GAME HUD ===== -->
+<section class="screen" id="scrGame" aria-hidden="true">
+  <div class="hud">
+    <button class="icon-btn" id="btnPause" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.6" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6" fill="currentColor"/></svg></button>
+    <div class="hud-mid"><b id="hudRound">Round 1</b><span id="hudTurn">Turn 1 / 14</span></div>
+    <div class="timer" id="timer" aria-label="Time left"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="tr-bg" cx="24" cy="24" r="20"/><circle class="tr-fg" id="timerArc" cx="24" cy="24" r="20"/></svg><span id="timerTxt">12</span></div>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="banner" id="banner"></div>
+  <div class="feed" id="feed" aria-live="polite"></div>
+
+  <div class="panel" id="panel">
+    <div class="steps">
+      <button class="step" id="stepMove" data-mode="move"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18c3-9 9-12 14-12M14 3l5 3-3 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="st-t"><small>Move</small><b id="stepMoveV">Stay</b></span></button>
+      <button class="step strike" id="stepStrike" data-mode="strike"><span class="st-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></span><span class="st-t"><small>Strike</small><b id="stepStrikeV">None</b></span></button>
+    </div>
+    <p class="hint" id="hint">Tap a glowing tile to move</p>
+    <button class="btn primary lock" id="btnLock"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>Lock in</span></button>
+  </div>
+  <div class="waiting" id="waiting"><span class="spin" aria-hidden="true"></span><span id="waitTxt">Locked in</span></div>
+</section>
+
+<!-- ===== OVERLAYS ===== -->
+<section class="overlay" id="ovPause" aria-hidden="true">
+  <div class="card">
+    <h2>Paused</h2>
+    <p class="sub" id="pauseSub">Practice is paused.</p>
+    <button class="btn primary big" id="btnResume"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Resume</span></button>
+    <div class="row2">
+      <button class="btn" id="btnPauseMute"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span id="pauseMuteTxt">Sound on</span></button>
+      <button class="btn" id="btnRestart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Restart</span></button>
+    </div>
+    <button class="btn danger" id="btnLeave"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Leave to home</span></button>
+  </div>
+</section>
+
+<section class="overlay" id="ovRound" aria-hidden="true">
+  <div class="card results">
+    <small class="kicker" id="rrKicker">Round 1 of 3</small>
+    <h2 id="rrTitle">Round over</h2>
+    <ol class="rlist" id="rrList"></ol>
+    <div class="rr-foot"><span id="rrNext">Next round in 6</span><button class="btn sm" id="btnNextRound">Next round</button></div>
+  </div>
+</section>
+
+<section class="overlay" id="ovMatch" aria-hidden="true">
+  <div class="card results match">
+    <small class="kicker">Match over</small>
+    <h2 id="mTitle">You win!</h2>
+    <div class="podium" id="podium"></div>
+    <ol class="rlist" id="mList"></ol>
+    <button class="btn primary big" id="btnAgain"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Play again</span></button>
+    <button class="btn" id="btnHome"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Home</span></button>
+  </div>
+</section>
+
+<section class="overlay" id="ovHow" aria-hidden="true">
+  <div class="card how">
+    <header class="sheet-head"><span class="icon-gap"></span><h2>How to play</h2><button class="icon-btn" data-close aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></header>
+    <ol class="how-list">
+      <li><span class="hi hi-move"><svg viewBox="0 0 24 24"><path d="M5 18c3-9 9-12 14-12M14 3l5 3-3 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Plan a hop</b><p>Everyone plans at the same time. Tap a glowing tile up to 2 steps away, or stay put.</p></div></li>
+      <li><span class="hi hi-strike"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></span><div><b>Aim a strike</b><p>Pick any tile within 3 steps of where you stand now. A strike cracks a tile. A cracked tile that is hit again falls.</p></div></li>
+      <li><span class="hi hi-lock"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><div><b>Lock in within 12 s</b><p>Then all plans reveal at once: hops first, then strikes. Two players landing on the same tile bonk and bounce back.</p></div></li>
+      <li><span class="hi hi-warn"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z" fill="currentColor"/><path d="M12 10v5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.3" fill="#fff"/></svg></span><div><b>The island shrinks</b><p>After turns 6, 9 and 12 the outer ring crumbles. Striped tiles are next.</p></div></li>
+      <li><span class="hi hi-win"><svg viewBox="0 0 24 24"><path d="M5 4h14v4a7 7 0 0 1-14 0zM9 18h6M12 15v3M8 21h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><b>Outlast everyone</b><p>Standing on a broken tile means you fall. Last one up gets 5 points, then 3, 2, 1. Best of 3 rounds wins.</p></div></li>
+    </ol>
+    <button class="btn primary big" data-close><span>Got it</span></button>
+  </div>
+</section>
+
+<section class="overlay" id="ovJoin" aria-hidden="true">
+  <div class="card">
+    <h2>Join a room</h2>
+    <p class="sub">Enter the 4-letter code from your friend.</p>
+    <input class="code-in" id="joinIn" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="ABCD" aria-label="Room code">
+    <p class="err" id="joinErr"></p>
+    <div class="row2">
+      <button class="btn" data-close><span>Cancel</span></button>
+      <button class="btn primary" id="btnJoinGo"><span>Join</span></button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay" id="ovName" aria-hidden="true">
+  <div class="card">
+    <h2>Your name</h2>
+    <p class="sub">Shown above your figure. Shared across Bluexebra games.</p>
+    <input class="name-in" id="nameIn" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Player" aria-label="Your name">
+    <div class="row2">
+      <button class="btn" data-close><span>Cancel</span></button>
+      <button class="btn primary" id="btnNameGo"><span>Save</span></button>
+    </div>
+  </div>
+</section>
+
+<section class="overlay" id="ovPractice" aria-hidden="true">
+  <div class="card">
+    <h2>Practice vs bots</h2>
+    <p class="sub">Offline. Same rules, no timer pressure from real people.</p>
+    <div class="botpick" id="botPick" role="group" aria-label="Number of bots"></div>
+    <div class="row2">
+      <button class="btn" data-close><span>Cancel</span></button>
+      <button class="btn primary" id="btnPracticeGo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><span>Play</span></button>
+    </div>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="boot"><div class="boot-title">Brinkfall</div><div id="bootMsg">Raising the island...</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js/mp-config.js"></script>
+<script src="js/net.js"></script>
+<script src="js/core.js"></script>
+<script src="js/pwa.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

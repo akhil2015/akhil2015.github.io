@@ -1843,7 +1843,6 @@
         }
       }
 
-      W._dbg = W._dbg || []; W._dbg.push([0, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
       /* ---------- buildings: cornice, ledges, sills, door, balconies, fire escapes, roofs ---------- */
       /* window-sill ledge across a +z wall: just a top and a front quad */
       const sill = (x, y, z, w, col) => { const x0 = x - w / 2, x1 = x + w / 2, z1 = z + .014; MG.quad(PAINT, [x0, y, z1], [x1, y, z1], [x1, y, z], [x0, y, z], 0, 1, 0, [0, 0, 1, 1], col); MG.quad(PAINT, [x0, y - .008, z1], [x1, y - .008, z1], [x1, y, z1], [x0, y, z1], 0, 0, 1, [0, 0, 1, 1], col); };
@@ -1900,6 +1899,10 @@
         /* roof clutter */
         if (tall) {
           const R = P(b.x, b.z, 0), hw = b.w / 2 - .06, hd = b.d / 2 - .06, rx = () => (rng() * 2 - 1) * hw * .8, rz = () => (rng() * 2 - 1) * hd * .8;
+          /* roof surface: membrane patches, glowing skylights, corner beacons */
+          for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) R.quad(rx() * .6, top + .003 + k * .001, rz() * .6, b.w * (.2 + rng() * .3), b.d * (.2 + rng() * .3), pick(['#2e323c', '#363a44', '#262a30', '#3a3630'], rng), { flat: 1 });
+          if (rng() < .55) { const x = rx() * .7, z = rz() * .7, sl = pick(['#ffe0a0', '#cfe8ff', '#ffd27a'], rng); for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) { R.box(x + k * .07, top, z, .055, .018, .08, '#4a4e58'); R.quad(x + k * .07, top + .02, z, .045, .07, sl, { flat: 1 }); } glowAt(sl, .3, .35, b.x + x, top + .05, b.z + z); }
+          if (b.h > .5 && rng() < .5) for (const [a, c] of [[-1, -1], [1, 1]]) glowAt('#ff3030', .16, .8, b.x + a * hw, top + .03, b.z + c * hd);
           if (rng() < .45) { const x = rx(), z = rz(); R.box(x, top, z, .13, .09, .11, '#3a3e48'); R.box(x, top + .005, z + .056, .045, .07, .004, '#1a1c22'); R.box(x, top + .09, z, .15, .01, .13, '#2a2e36'); }
           for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) R.cyl(rx(), top, rz(), .016, .016, .04 + rng() * .04, '#6a6e78', 6);
           if (rng() < .3) { const x = rx(), z = rz(); R.beam([x, top, z], [x, top + .25, z], .008, '#8a8e98'); R.beam([x - .04, top + .2, z], [x + .04, top + .2, z], .006, '#8a8e98'); }
@@ -1926,11 +1929,9 @@
           }
         }
       }
-      W._dbg = W._dbg || []; W._dbg.push([1, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
       /* tower tops: rooftop plant, aviation masts */
       for (const t of TOPS) if (inMap(t.x, t.z) && t.w > .3) { const R = P(t.x, t.z, 0); R.box(.0, t.top, 0, t.w * .5, .06, t.d * .4, '#3a3e48'); R.box(0, t.top + .06, 0, t.w * .55, .01, t.d * .45, '#4a4e58'); for (let k = 0; k < 3; k++) R.box((k - 1) * t.w * .15, t.top + .07, 0, .05, .05, .05, '#5a5e68'); }
 
-      W._dbg = W._dbg || []; W._dbg.push([2, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
       /* ---------- shop awnings (+ café terraces, lanterns) ---------- */
       const AWN = { downtown: [.55, ['#1a4a2a', '#6a1a1a', '#1a2a5a', '#3a3a3a'], 0], harbor: [.65, ['#2a5ab8', '#c83a2a', '#e8a020', '#2a8a4a'], 1], oldtown: [.85, ['#a8202a', '#1a5a3a', '#1a2a5a'], 1],
         market: [.9, ['#e8302a', '#f0a020', '#2a8ae8', '#e83a8a', '#2aa84a'], 1], uptown: [.55, ['#1a3a2a', '#5a1a2a', '#1a1a3a'], 0], docks: [.7, ['#2a5ab8', '#c83a2a', '#e8a020'], 1],
@@ -1953,7 +1954,6 @@
         if (CK === 'financial' && f.face === 'z' && rng() < .4) for (const a of [-1, 1]) { const vx = a * (L / 2 + .06); F.box(vx, Y, .03, .07, .13, .05, pick(['#e8e8e8', '#c82020', '#2a6ad8'], rng)); F.box(vx, Y + .045, .056, .055, .07, .002, '#e8f4ff', { flat: 1 }); const p = F.wp(vx, Y + .08, .08); glowAt('#cfeaff', .28, .55, p.x, p.y, p.z); }
       }
 
-      W._dbg = W._dbg || []; W._dbg.push([3, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
       /* ---------- sidewalk furniture + city props ---------- */
       const bin = F => { F.box(0, Y, 0, .04, .055, .04, '#2a4a32'); F.box(0, Y + .055, 0, .046, .008, .046, '#1a1a1a'); };
       const hydrant = (F, c) => { F.cyl(0, Y, 0, .014, .014, .05, c, 6); F.box(0, Y + .05, 0, .024, .012, .024, c); F.box(0, Y + .022, 0, .045, .012, .012, c); };
@@ -2023,7 +2023,6 @@
       }
       if (CK === 'kingpin') for (const key in blockR) { if (key === LMK || rng() > .25) continue; const R = blockR[key]; pine(R.x0 + .06, R.z0 + (R.z1 - R.z0) * (.3 + rng() * .4)); }
 
-      W._dbg = W._dbg || []; W._dbg.push([4, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
       /* ---------- road furniture: manholes, kerb drains, lane arrows ---------- */
       for (const e of openEdges) {
         if (e.river) continue;
@@ -2066,7 +2065,6 @@
           if (rng() < .5) { const px = e.hz ? e.x + (rng() - .5) : e.x - hw - .02, pz = e.hz ? e.z - hw - .02 : e.z + (rng() - .5); poleB.add(px, .34, pz, 0, .03, .68, .03); box('#2a2a2e', px, .6, pz, .12, .015, .015); if (CK !== 'financial') box('#3a3e48', px, .5, pz + .02, .05, .07, .04); }
         }
       }
-      W._dbg = W._dbg || []; W._dbg.push([5, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
       if (wires.length) { const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); city.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#07070a' }))); }
     }
 

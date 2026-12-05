@@ -4,7 +4,7 @@
   const W = HT.world;
   const S = W.S, STEP = 1 / 60, MAXSEG = 420;
   const HIT = .56, NEAR = 1.0, NEAR_OUT = 1.15;
-  const ELEV = 1.0, FOV = 46, ARC = .55, VIEW_W = 8.2; // tilted 3/4 chase view, fixed north-up so swipes = world directions
+  const ELEV = 1.0, FOV = 46, ARC = .68, VIEW_W = 8.2; // tilted 3/4 chase view, fixed north-up so swipes = world directions
   const NITRO_T = 1.1, NITRO_CD = 4.5, NITRO_MUL = 1.75;
   const GRACE = 1.2, GRACE_SPOT = .6, SPOT_TIME = 1.5;
   const BUST_HOLD = 1.85; // busting beat (real seconds) before the result screen
@@ -368,7 +368,7 @@
     const sn = M.start;
     const d = [{ x: 0, z: -1 }, { x: 1, z: 0 }, { x: -1, z: 0 }].find(q => W.valid(sn.i, sn.j, q)) || { x: 0, z: -1 };
     const hd = Math.atan2(d.x, d.z), x = gx(sn.i), z = gz(sn.j);
-    pl = { x, z, d, want: null, stopped: false, last: null, v: 0, nitroT: 0, cd: 0, turn: null, hd, tx: x, tz: z, ox: 0, oz: 0, vx: x, vz: z, pvx: x, pvz: z, vhd: hd, pvhd: hd, acc: 0, yawRate: 0, slip: 0, spin: 0, lastWheel: null, body: newBody(), rb: null };
+    pl = { x, z, d, want: null, stopped: false, last: null, v: 0, nitroT: 0, cd: 0, turn: null, hd, tx: x, tz: z, ox: 0, oz: 0, vx: x, vz: z, pvx: x, pvz: z, ovx: 0, ovz: 0, v0: 0, ha: 0, hr: 0, aim: null, vhd: hd, pvhd: hd, acc: 0, yawRate: 0, slip: 0, spin: 0, lastWheel: null, body: newBody(), rb: null };
     money = 0; shown = 0; heists = 0; streak = 0; bestStreak = 0; closes = 0; segT = 0; lvT = 0; st = 0; acc = 0;
     rec = newRec(); jewel = null; waves = 0; waveMul = 1; heat = 0; heatShown = 0; layer = 1; au('setLayer', 1);
     heli = { on: false, x: 0, z: 0, fade: 0, spotT: 0, spotted: false };
@@ -405,7 +405,7 @@
     const line = ribbon(px, pz, n, opt.patrol ? .07 : .09, opt.color, opt.patrol ? .2 : .3);
     const mesh = getCopMesh();
     const c = { px, pz, n, i: opt.i || 0, d: 1, x: px[opt.i || 0], z: pz[opt.i || 0], ox: 0, oz: 0, born: opt.born, grace: opt.grace || 0, mesh, line, hd: 0, label: opt.label, color: opt.color, near: false, op: -1, baseOp: line.material.opacity, v: -1, acc: 0, yr: 0, phd: null, body: newBody(), rb: null, conv: null };
-    c.ox = c.x; c.oz = c.z;
+    c.ox = c.x; c.oz = c.z; c.pi = c.i;
     const j = Math.min(n - 1, c.i + 4); c.hd = Math.atan2(px[j] - c.x, pz[j] - c.z) || 0;
     mesh.position.set(c.x, 0, c.z); mesh.rotation.set(0, c.hd, 0);
     cops.push(c); return c;
@@ -492,8 +492,20 @@
     if (kind === 'u') { au('screech', 1); buzz(8); }
     else if (pl.v > 3) au('screech', clamp((pl.v - 3) / 5, .15, .8));
   }
+  /* input can change the logic position/arc mid-step (late swipe snaps back to the node, U-turn, arc starting inside ARC):
+     carry the visual car across that change as a spring offset that preserves its position AND velocity */
+  function rebase(a) {
+    const b = visualTarget();
+    pl.ox += a[0] - b[0]; pl.oz += a[1] - b[1]; pl.tx = b[0]; pl.tz = b[1];
+    pl.ovx += pl.v0 * a[3] - pl.v * b[3]; pl.ovz += pl.v0 * a[4] - pl.v * b[4];
+  }
   function setWant(d) {
     if (!pl || !(state === 'play' || state === 'intro' || state === 'tutpause')) return;
+    const a = visualTarget(); pl.v0 = pl.v;
+    setWantRaw(d);
+    if (state === 'play') rebase(a);
+  }
+  function setWantRaw(d) {
     if (same(d, pl.d) && !pl.stopped) { pl.want = null; return; }
     if (!pl.stopped && opp(d, pl.d)) {
       pl.d = d; pl.want = null; pl.turn = null; pl.v *= .5; pl.spin = (Math.random() < .5 ? 1 : -1) * .02;
@@ -557,7 +569,7 @@
       tx = a * ax + b * N.x + c * bx; tz = a * az + b * N.z + c * bz;
       hx = din.x * (1 - u) + dout.x * u; hz = din.z * (1 - u) + dout.z * u;
     }
-    return [tx, tz, Math.atan2(hx, hz)];
+    return [tx, tz, Math.atan2(hx, hz), pl.stopped ? 0 : hx, pl.stopped ? 0 : hz]; // [3],[4]: path velocity per unit logic speed
   }
 
   /* ---------- simulation step (fixed 60Hz) ---------- */
@@ -575,20 +587,30 @@
     pl.acc += ((pl.v - v0) / STEP - pl.acc) * .15;
     recPush(pl.x, pl.z);
     /* visual */
-    const [tx, tz, thd] = visualTarget();
-    if (Math.hypot(tx - pl.tx, tz - pl.tz) > pl.v * STEP * 2 + .03) { pl.ox += pl.tx - tx; pl.oz += pl.tz - tz; }
-    const dec = Math.exp(-STEP * 14); pl.ox *= dec; pl.oz *= dec;
+    const [tx, tz, thd, hx, hz] = visualTarget();
+    if (Math.hypot(tx - pl.tx, tz - pl.tz) > pl.v * STEP * 2 + .03) { pl.ox += pl.tx - tx; pl.oz += pl.tz - tz; } // safety net for any other logic jump
+    /* offset decays as a critically damped spring (no velocity kick, unlike a plain exponential decay) */
+    const OW = 9;
+    pl.ovx += (-OW * OW * pl.ox - 2 * OW * pl.ovx) * STEP; pl.ovz += (-OW * OW * pl.oz - 2 * OW * pl.ovz) * STEP;
+    pl.ox += pl.ovx * STEP; pl.oz += pl.ovz * STEP;
     pl.tx = tx; pl.tz = tz;
     pl.pvx = pl.vx; pl.pvz = pl.vz; pl.pvhd = pl.vhd;
     pl.vx = tx + pl.ox; pl.vz = tz + pl.oz;
     if (!pl.stopped || pl.v > .05) {
-      const da = angTo(pl.vhd, thd) + pl.spin; pl.spin = 0;
-      pl.vhd += da * Math.min(1, STEP * 16);
+      /* nose follows the actual visual path (path tangent + offset motion), so the car never crabs sideways */
+      const mvx = pl.v * hx + pl.ovx, mvz = pl.v * hz + pl.ovz, ms = Math.hypot(mvx, mvz);
+      const aim = ms > .6 ? thd + clamp(angTo(thd, Math.atan2(mvx, mvz)), -.25, .25) : thd;
+      /* heading = exact path tangent (no lag through the arc); sudden aim jumps (late swipe, U-turn) are
+         absorbed into an angular offset that springs back critically damped instead of snapping */
+      if (pl.aim != null) { const j = angTo(pl.aim, aim); if (Math.abs(j) > .3) pl.ha -= Math.PI - Math.abs(j) < .05 && pl.spin ? Math.sign(pl.spin) * Math.PI : j; }
+      pl.spin = 0; pl.aim = aim;
+      const HW = 13; pl.hr += (-HW * HW * pl.ha - 2 * HW * pl.hr) * STEP; pl.ha += pl.hr * STEP;
+      pl.vhd = aim + pl.ha;
     }
   }
   function stepCops(live) {
     for (const c of cops) {
-      c.ox = c.x; c.oz = c.z;
+      c.ox = c.x; c.oz = c.z; c.pi = c.i; // pi: previous path index (visual interpolation only)
       c.i += c.d; if (c.i >= c.n - 1) { c.i = c.n - 1; c.d = -1; } else if (c.i <= 0) { c.i = 0; c.d = 1; }
       c.x = c.px[c.i]; c.z = c.pz[c.i];
       const cv = Math.hypot(c.x - c.ox, c.z - c.oz) / STEP;
@@ -800,14 +822,41 @@
     const zoom = 1 + .045 * Math.min(n, 5), v = view(), asp = v.w / Math.max(1, v.h);
     const halfW = VIEW_W * zoom / 2 * Math.max(1, asp), hx = M.NX * S / 2, hz = M.NZ * S / 2;
     const mx = Math.max(0, hx - halfW + 1.0);
-    out.lx = clamp(px + la.x, -mx, mx); out.ly = 0; out.lz = clamp(pz + la.z - .5, -hz + 1.5, hz - .5);
+    out.lx = softClamp(px + la.x, -mx, mx, 1.4); out.ly = 0; out.lz = softClamp(pz + la.z - .5, -hz + 1.5, hz - .5, 1.4);
     out.dist = fitDist * zoom * (1 - .05 * na); out.elev = ELEV; out.yaw = 0; out.fov = FOV + 7 * na;
     return out;
+  }
+  /* C1 clamp: identity in the middle, eases into the map edge instead of the camera stopping dead */
+  function softClamp(x, lo, hi, k) {
+    if (lo > hi) return (lo + hi) / 2;
+    k = Math.min(k, (hi - lo) / 2);
+    if (x > hi - k) return hi - k + k * Math.tanh((x - hi + k) / k);
+    if (x < lo + k) return lo + k - k * Math.tanh((lo + k - x) / k);
+    return x;
+  }
+  /* critically damped follow with velocity feed-forward: no lag on steady motion, no velocity kinks on changes */
+  const CK = ['lx', 'ly', 'lz', 'dist', 'elev', 'fov'], camV = {}, camPT = {}; CK.forEach(k => { camV[k] = 0; camPT[k] = null; });
+  const laV = { x: 0, z: 0, vx: 0, vz: 0 };
+  function camFollow(target, w, dt) {
+    const n = Math.min(8, Math.ceil(dt / SUB)), h = dt / n;
+    for (const k of CK) {
+      const T = target[k], tv = camPT[k] == null ? 0 : clamp((T - camPT[k]) / dt, -14, 14); camPT[k] = T;
+      for (let q = 0; q < n; q++) { camV[k] += (w * w * (T - cam[k]) + 2 * w * (tv - camV[k])) * h; cam[k] += camV[k] * h; }
+    }
+    cam.yaw += angTo(cam.yaw, target.yaw) * (1 - Math.exp(-dt * 4));
   }
   const poseT = { lx: 0, ly: 0, lz: 0, dist: 0, elev: 0, yaw: 0, fov: 0 };
   function lerpPose(a, b, t, out) { for (const k of ['lx', 'ly', 'lz', 'dist', 'elev', 'fov']) out[k] = a[k] + (b[k] - a[k]) * t; out.yaw = a.yaw + angTo(a.yaw, b.yaw) * t; return out; }
   function updateCamera(rdt) {
-    if (pl && state === 'play') { const k = 1 - Math.exp(-rdt * 1.6), sp = clamp(pl.v / 4, 0, 1.3); la.x += (pl.d.x * 1.5 * sp - la.x) * k; la.z += (pl.d.z * 2.3 * sp - la.z) * k; }
+    if (pl && state === 'play' && rdt > 0) {
+      /* look-ahead from the car's smoothed visual velocity (continuous through corners), not the discrete grid direction */
+      const vx = (pl.vx - pl.pvx) / STEP, vz = (pl.vz - pl.pvz) / STEP, kv = 1 - Math.exp(-rdt * 6);
+      laV.vx += (vx - laV.vx) * kv; laV.vz += (vz - laV.vz) * kv;
+      const tx = clamp(laV.vx * .375, -1.95, 1.95), tz = clamp(laV.vz * .575, -3, 3), w = 2.2;
+      laV.x += (w * w * (tx - la.x) - 2 * w * laV.x) * rdt; la.x += laV.x * rdt;
+      laV.z += (w * w * (tz - la.z) - 2 * w * laV.z) * rdt; la.z += laV.z * rdt;
+    }
+    const prevCam = state === 'play' || state === 'tutpause' ? null : CK.map(k => cam[k]);
     if (state === 'intro') {
       const t = ease(clamp(stateT / introLen, 0, 1));
       lerpPose(camFrom, playPose(poseT), t, cam);
@@ -828,13 +877,19 @@
         target = Object.assign({}, poseT, { lx: poseT.lx + (hx - poseT.lx) * .25, lz: poseT.lz + (hz - poseT.lz) * .25, dist: poseT.dist * .93 });
         rate = 3;
       } else { target = playPose(poseT); rate = 4; }
-      lerpPose(cam, target, 1 - Math.exp(-rdt * rate), cam);
-      if (state === 'play') cam.fov += (target.fov - cam.fov) * Math.min(1, rdt * 8);
+      if ((state === 'play' || state === 'tutpause') && rdt > 0) { camFollow(target, 4.5, rdt); cam.fov += (target.fov - cam.fov) * Math.min(1, rdt * 8); camV.fov = 0; }
+      else lerpPose(cam, target, 1 - Math.exp(-rdt * rate), cam);
     }
+    /* outside the follow, keep the spring's velocity in sync so the hand-off (intro → play) is seamless */
+    if (prevCam && rdt > 0) CK.forEach((k, q) => { camV[k] = (cam[k] - prevCam[q]) / rdt; camPT[k] = null; });
     const ce = Math.cos(cam.elev);
     camera.position.set(cam.lx + Math.sin(cam.yaw) * ce * cam.dist, cam.ly + Math.sin(cam.elev) * cam.dist, cam.lz + Math.cos(cam.yaw) * ce * cam.dist);
     tmpV2.set(cam.lx, cam.ly, cam.lz);
-    if (shake > 0) { const a = shake * shake * 1.6; camera.position.x += rand(-a, a); camera.position.y += rand(-a, a); camera.position.z += rand(-a, a) * .6; tmpV2.x += rand(-a, a) * .3; tmpV2.z += rand(-a, a) * .3; }
+    if (shake > 0) { // smooth, frame-rate independent shake (summed sines) instead of per-frame white noise
+      const a = shake * shake * 1.6, t = rt;
+      const n1 = Math.sin(t * 37.3) * .6 + Math.sin(t * 23.1 + 1.3) * .4, n2 = Math.sin(t * 31.7 + 2.1) * .6 + Math.sin(t * 19.3 + .4) * .4, n3 = Math.sin(t * 27.9 + 4.2) * .6 + Math.sin(t * 41.3 + 3.1) * .4;
+      camera.position.x += a * n1; camera.position.y += a * n2; camera.position.z += a * n3 * .6; tmpV2.x += a * n2 * .3; tmpV2.z += a * n1 * .3;
+    }
     camera.lookAt(tmpV2);
     moon.target.position.set(cam.lx, 0, cam.lz); moon.position.set(cam.lx - 7, 16, cam.lz + 5);
     if (Math.abs(camera.fov - cam.fov) > .01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
@@ -971,7 +1026,7 @@
         c.baseOp = 0; c.line.material.opacity = 0; c.hd = Math.atan2(-d.x, -d.z); c.mesh.rotation.y = c.hd; bd = Math.hypot(bx0 - sx, bz0 - sz);
       }
       const fhd = Math.atan2(px - sx, pz - sz) + rand(.3, .6) * (Math.random() < .5 ? -1 : 1);
-      c.conv = { sx: c.x, sz: c.z, shd: c.hd, ax: px + d.x * (R + 1.1), az: pz + d.z * (R + 1.1), ex: sx, ez: sz, hd: fhd, t0: .12 + k * .14, dur: clamp(bd / 7, .65, 1.1), done: false, lsp: 0 };
+      c.conv = { sx: c.mesh.position.x, sz: c.mesh.position.z, shd: c.hd, ax: px + d.x * (R + 1.1), az: pz + d.z * (R + 1.1), ex: sx, ez: sz, hd: fhd, t0: .12 + k * .14, dur: clamp(bd / 7, .65, 1.1), done: false, lsp: 0 };
       k++;
     }
   }
@@ -988,12 +1043,12 @@
     else if (state !== 'play') pl.acc *= 1 - expK(8, dt);
     const v = R ? 0 : pl.v, lat = v * pl.yawRate; // centripetal acceleration through the corner
     /* junction bump: front axle hits the crosswalk lip, springs ring out */
-    if (pl.last !== B.node) { if (pl.last && v > 1.2 && state === 'play') { B.heave.v -= .045 * v; B.pitch.v += .035 * v; } B.node = pl.last; }
+    if (pl.last !== B.node) { if (pl.last && v > 1.2 && state === 'play') { B.heave.v -= .02 * v; B.pitch.v += .015 * v; } B.node = pl.last; }
     /* weight transfer: drift angle, body roll to the outside, dive/squat — all damped springs */
-    const slip = spring(B.slip, R ? 0 : clamp(lat * .0085, -.4, .4) * clamp(v / 3, 0, 1), 11, .62, dt);
-    const roll = spring(B.roll, R ? 0 : clamp(lat * .0028, -.13, .13), 15, .45, dt);
-    const pitch = spring(B.pitch, R ? 0 : clamp(-pl.acc * .0095, -.085, .085), 13, .5, dt);
-    const heave = spring(B.heave, 0, 20, .42, dt);
+    const slip = spring(B.slip, R ? 0 : clamp(lat * .0045, -.16, .16) * clamp(v / 3, 0, 1), 16, .9, dt);
+    const roll = spring(B.roll, R ? 0 : clamp(lat * .0022, -.1, .1), 14, .7, dt);
+    const pitch = spring(B.pitch, R ? 0 : clamp(-pl.acc * .008, -.07, .07), 12, .7, dt);
+    const heave = spring(B.heave, 0, 18, .6, dt);
     pl.slip = slip;
     let ox = 0, oz = 0, oa = 0;
     if (R) {
@@ -1010,7 +1065,7 @@
     if (R) { const rs = Math.hypot(R.vx, R.vz) + Math.abs(R.w) * .22; skA = rs > .4 ? clamp((rs - .4) / 2.5, .15, .7) : 0; sm = rs > 1 ? 30 * clamp(rs / 4, 0, 1.5) : 0; }
     else if (state === 'play') {
       const ss = Math.abs(slip);
-      if (ss > .18 && v > 1.6) { skA = clamp((ss - .1) * 1.6 * clamp(v / 5, .5, 1.3), .2, .62); sm = ss > .24 ? 45 * ss * clamp(v / 5, .4, 1.5) : 0; }
+      if (ss > .1 && v > 2) { skA = clamp((ss - .06) * 2.2 * clamp(v / 5, .5, 1.3), .12, .4); sm = ss > .13 && v > 4.5 ? 60 * (ss - .1) * clamp(v / 5, .4, 1.5) : 0; }
       if (pl.acc > 12 && v > .05 && v < 2.2) { skA = Math.max(skA, .3); sm = Math.max(sm, 16); } // launch wheelspin
     }
     const nW = R ? 4 : 2, ch = Math.cos(yaw), sh = Math.sin(yaw);
@@ -1028,11 +1083,22 @@
       for (let q = 0, n = emitN(84, dt); q < n; q++) { const side = rand(-.9, .9); lines.emit(x + fz * side + fx * rand(-.2, 1.2), rand(.08, .6), z - fx * side + fz * rand(-.2, 1.2), fx, fz, rand(.4, .9), 7); }
     }
   }
+  /* cop paths are grid polylines with hard 90° corners: render them through a short moving average so units
+     round corners instead of pivoting (straight runs are unchanged; logic/collision still use the raw path) */
+  const CSM = 6, cpA = [0, 0], cpB = [0, 0];
+  function pathAt(c, i, out) {
+    i = clamp(i, 0, c.n - 1);
+    const K = Math.min(CSM, i, c.n - 1 - i); let sx = 0, sz = 0;
+    for (let q = -K; q <= K; q++) { sx += c.px[i + q]; sz += c.pz[i + q]; }
+    out[0] = sx / (2 * K + 1); out[1] = sz / (2 * K + 1); return out;
+  }
   function updateCops(dt, alpha) {
     const live = state === 'play';
     for (const c of cops.slice()) {
-      let x = c.ox + (c.x - c.ox) * alpha, z = c.oz + (c.z - c.oz) * alpha;
-      const j = clamp(c.i + c.d * 4, 0, c.n - 1), hx = c.px[j] - c.x, hz = c.pz[j] - c.z;
+      pathAt(c, c.pi == null ? c.i : c.pi, cpA); pathAt(c, c.i, cpB);
+      let x = cpA[0] + (cpB[0] - cpA[0]) * alpha, z = cpA[1] + (cpB[1] - cpA[1]) * alpha;
+      pathAt(c, c.i + c.d * 3, cpA); pathAt(c, c.i - c.d * 2, cpB);
+      const hx = cpA[0] - cpB[0], hz = cpA[1] - cpB[1];
       let sp = live || state === 'intro' ? Math.hypot(c.x - c.ox, c.z - c.oz) / STEP : 0, acc = live ? c.acc : 0;
       if (c.conv && crash) {
         /* drive in on a curve from where it was, braking (ease-out) into its slot, then swing to its box-in angle */
@@ -1244,6 +1310,13 @@
       if (rnd() < .35) { g.fillStyle = rnd() < .5 ? 'rgba(255,214,120,.85)' : 'rgba(120,230,255,.8)'; g.fillRect(X(x - w / 2 + rnd() * w) - .5, Z(z - d / 2 + rnd() * d) - .5, 1.2, 1.2); }
     }
     for (const [x, z, s] of mini.tree) { g.fillStyle = '#2f8a4c'; g.beginPath(); g.arc(X(x), Z(z), Math.max(1.1, s * sc * .9), 0, 6.2832); g.fill(); g.fillStyle = 'rgba(160,255,170,.25)'; g.beginPath(); g.arc(X(x) - .4, Z(z) - .4, Math.max(.5, s * sc * .4), 0, 6.2832); g.fill(); }
+    if (mini.landmark) {   /* the city's monument block: gold plaza with a star */
+      const L = mini.landmark, lx = X(L.x - L.w / 2), lz = Z(L.z - L.d / 2), lw = L.w * sc, ld = L.d * sc, cx = X(L.x), cz = Z(L.z), r = Math.min(lw, ld) * .32;
+      g.fillStyle = '#3a3220'; g.fillRect(lx, lz, lw, ld); g.strokeStyle = 'rgba(255,208,112,.85)'; g.lineWidth = 1.2; g.strokeRect(lx + .6, lz + .6, lw - 1.2, ld - 1.2);
+      g.shadowColor = '#ffd070'; g.shadowBlur = 8; g.fillStyle = '#ffd070'; g.beginPath();
+      for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? r * .42 : r; g.lineTo(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr); }
+      g.closePath(); g.fill(); g.shadowBlur = 0;
+    }
     /* roads: asphalt with square caps so junctions close, then paint */
     const roadOf = e => { const ave = e[0] === 'v' ? ais.indexOf(+e.slice(1).split(',')[0]) >= 0 : ajs.indexOf(+e.split(',')[1]) >= 0; return { ave, alley: al.has(e), hw: ave ? .7 : al.has(e) ? .26 : .4 }; };
     const each = fn => { for (let i = 0; i < M.NX; i++) for (let j = 0; j <= M.NZ; j++) fn('h' + i + ',' + j, i, j, i + 1, j); for (let i = 0; i <= M.NX; i++) for (let j = 0; j < M.NZ; j++) fn('v' + i + ',' + j, i, j, i, j + 1); };
@@ -1340,7 +1413,7 @@
   /* ---------- lifecycle ---------- */
   function begin(fast) {
     reset();
-    la.x = 0; la.z = 0; state = 'intro'; stateT = 0; introLen = fast ? .9 : 1.6; paused = false;
+    la.x = 0; la.z = 0; laV.x = laV.z = laV.vx = laV.vz = 0; state = 'intro'; stateT = 0; introLen = fast ? .9 : 1.6; paused = false;
     const f = pl.d, cx = gx(M.start.i), cz = gz(M.start.j);
     Object.assign(camFrom, { lx: cx + f.x * 2.6, ly: .35, lz: cz + f.z * 2.6, dist: fast ? 6 : 3.4, elev: fast ? .55 : .3, yaw: Math.atan2(-f.x, -f.z), fov: 52 });
     Object.assign(cam, camFrom);
