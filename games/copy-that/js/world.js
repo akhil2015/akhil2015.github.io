@@ -356,11 +356,16 @@
     market: { base: '#2a1620', cols: 4, rows: 4, cw: .16, fh: .14, lit: .52, colors: ['#ff9ad0', '#ffd27a', '#ff6a6a', '#9fe3ff'], dark: '#0a0609', frame: '#3e2430', trim: '#4a2a3a' },
     teal: { base: '#10221f', cols: 8, rows: 8, cw: .12, fh: .12, lit: .36, colors: ['#7dffd8', '#d0fff0', '#ffd27a'], dark: '#06100e', frame: '#183a33', trim: '#1f4a44' },
     haussmann: { base: '#5e5444', cols: 4, rows: 4, cw: .14, fh: .16, lit: .46, colors: ['#ffd890', '#ffe7b8', '#ffc070'], dark: '#141008', frame: '#7a6e58', balcony: 1, trim: '#4a505a' },
-    deco: { base: '#241c30', cols: 4, rows: 8, cw: .14, fh: .12, lit: .4, colors: ['#ffb0e0', '#c0b0ff', '#ffd27a'], dark: '#0a0810', frame: '#3a2a48', mull: 1, trim: '#4a3a5e' }
+    deco: { base: '#241c30', cols: 4, rows: 8, cw: .14, fh: .12, lit: .4, colors: ['#ffb0e0', '#c0b0ff', '#ffd27a'], dark: '#0a0810', frame: '#3a2a48', mull: 1, trim: '#4a3a5e' },
+    /* San Francisco painted ladies: pastel clapboard, white window frames (each variant picks its own pastel) */
+    victorian: { base: ['#6a4a7a', '#3e6a8a', '#8a5048', '#4a7a5a', '#8a7a3e', '#7a3e5a'], clap: 1, cols: 3, rows: 3, cw: .15, fh: .15, lit: .55, colors: ['#ffd890', '#ffe7b8', '#ffc070'], dark: '#120c10', frame: '#e8e0d0', trim: '#d8d0c0' },
+    /* Rome: ochre / terracotta plaster with green shutters */
+    ochre: { base: ['#8a5428', '#9a6232', '#7a4422', '#94582a'], cols: 4, rows: 4, cw: .15, fh: .15, lit: .45, colors: ['#ffd27a', '#ffc070', '#ffe0a8'], dark: '#140a05', shutter: '#3e5a3a', trim: '#b07a48' }
   };
   function facadeTex(o) {
     const t = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = o.base; g.fillRect(0, 0, w, h);
+      g.fillStyle = Array.isArray(o.base) ? pick(o.base) : o.base; g.fillRect(0, 0, w, h);
+      if (o.clap) { g.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 5) g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,255,255,.08)'; for (let y = 2; y < h; y += 5) g.fillRect(0, y, w, 1); }
       for (let i = 0; i < 500; i++) { g.fillStyle = 'rgba(255,255,255,' + (Math.random() * .035) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
       if (o.brick) { g.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < h; y += 6) { g.fillRect(0, y, w, 1); for (let x = (y / 6) % 2 ? 0 : 6; x < w; x += 12) g.fillRect(x, y, 1, 6); } }
       if (o.ribs) for (let x = 0; x < w; x += 6) { g.fillStyle = (x / 6) % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.3)'; g.fillRect(x, 0, 3, h); }
@@ -382,6 +387,7 @@
           g.fillStyle = on ? (rowLit ? rowCol : pick(o.colors)) : (l < o.lit + .08 ? '#2a3044' : o.dark); g.fillRect(x, y, ww, hh);
           if (on && Math.random() < .35) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x, y, ww * (.3 + Math.random() * .4), hh); }
           if (on) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x, y + hh - 2, ww, 2); }
+          if (o.shutter) { g.fillStyle = o.shutter; g.fillRect(x - ww * .34, y, ww * .3, hh); g.fillRect(x + ww * 1.04, y, ww * .3, hh); }
           if (o.balcony) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x - 3, y + hh + 2, ww + 6, 2); }
         }
         if (o.mull) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, r * rh, w, 1); }
@@ -447,43 +453,52 @@
   K.prism = lazy(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .8 }));
 
   /* sign atlas: every shop sign, blade sign and billboard lives in one texture → one material.
-     Each city has its own set of invented, locally flavoured shop names (16 words, 16 blades, 8 ads). */
+     Each city's signs name its real, well-known public places (streets, markets, neighbourhoods,
+     squares) mixed with generic local shop types - never real businesses or brands. 16 words, 16 blades, 8 ads.
+     A '|' in a word forces a two-line sign; long multi-word names wrap to two lines automatically. */
   const GEN_ADS = [['KAIJU COLA', '#ff3d8b'], ['NIGHT OWL', '#3df0ff'], ['VOLT', '#ffcf3d'], ['LUCKY 8', '#ff6a3d'], ['ORBIT', '#b06bff'], ['ZERO GRAV', '#3df0ff'], ['COPY THAT', '#ff3d8b'], ['NEO SUSHI', '#7dff6a']];
   const SIGN_SETS = {
-    downtown: { words: ['DELI', 'BODEGA', 'PIZZA', 'BAGELS', 'DINER', 'HOT DOGS', 'PAWN SHOP', 'LIQUOR', 'LAUNDROMAT', 'NEWSSTAND', 'CHEESECAKE', 'KNISHES', 'PRETZELS', 'HOTEL', 'JAZZ CLUB', 'OPEN 24 HR'],
-      blades: ['DELI', 'BAR', 'OPEN', 'PIZZA', 'HOTEL', 'JAZZ', 'PAWN', 'BAGEL', 'TAXI', 'INN', 'GYM', 'RX', 'CLUB', 'LIVE', 'DINER', 'DONUT'],
-      ads: [['BIG APPLE', '#ff3d3d'], ['BROADWAY', '#ffcf3d'], ['MIDTOWN FM', '#3df0ff'], ['5 BORO PIZZA', '#ff6a3d']] },
-    harbor: { words: ['IRANI CAFE', 'BOMBAY CHAAT', 'VADA PAV', 'PAAN HOUSE', 'CUTTING CHAI', 'JUICE CENTRE', 'PAV BHAJI', 'BHEL PURI', 'KHAU GALLI', 'LODGE', 'TAILORS', 'SWEET MART', 'MOBILE SHOP', 'DOSA CORNER', 'BAR & RESTO', 'FALOODA'],
-      blades: ['CHAI', 'PAAN', 'LODGE', 'BAR', 'OPEN', 'DOSA', 'JUICE', 'HOTEL', 'VADA', 'STD', 'TAXI', 'SODA', 'BHEL', 'KULFI', 'CAFE', 'RX'],
-      ads: [['FILMI NITE', '#ff3d8b'], ['MASALA COLA', '#ffcf3d'], ['MONSOON FM', '#3df0ff'], ['SEA FACE', '#7dff6a']] },
-    oldtown: { words: ['BOULANGERIE', 'CAFE', 'TABAC', 'BISTRO', 'BRASSERIE', 'CREPERIE', 'PATISSERIE', 'FROMAGERIE', 'HOTEL', 'CAVE A VIN', 'PHARMACIE', 'LIBRAIRIE', 'FLEURS', 'CABARET', 'FROMAGES', 'CHOCOLAT'],
-      blades: ['TABAC', 'CAFE', 'HOTEL', 'BAR', 'BISTRO', 'VINS', 'PAIN', 'CREPES', 'JAZZ', 'CLUB', 'OUVERT', 'METRO', 'LIVRES', 'FLEURS', 'CAVE', 'BIERE'],
-      ads: [['LA NUIT', '#ff3d8b'], ['PARIS SOIR', '#ffcf3d'], ['BELLE VIE', '#b06bff'], ['CHEZ MOI', '#3df0ff']] },
-    market: { words: ['GUPTA SWEETS', 'PARATHA', 'CHAAT', 'LASSI', 'JALEBI', 'KEBABS', 'SAREE HOUSE', 'SHARMA DHABA', 'PAAN', 'CHAI', 'KULFI', 'KHAN TAILORS', 'DRY FRUITS', 'BIRYANI', 'ATTAR', 'CHOLE KULCHE'],
-      blades: ['CHAI', 'PAAN', 'LASSI', 'DHABA', 'KULFI', 'CHAAT', 'SWEET', 'HOTEL', 'OPEN', 'NAAN', 'TIKKA', 'SAREE', 'ATTAR', 'MEHNDI', 'STD', 'RX'],
-      ads: [['DILLI NIGHTS', '#ff3d8b'], ['MASALA FM', '#ffcf3d'], ['CHANDNI', '#3df0ff'], ['GOLD STAR', '#ff6a3d']] },
-    uptown: { words: ['THE RED LION', 'CHIPPY', 'FISH & CHIPS', 'PUB', 'CURRY HOUSE', 'OFF LICENCE', 'NEWSAGENT', 'BOOKMAKER', 'KEBAB', 'CAFF', 'PIE & MASH', 'TEA ROOM', 'LAUNDERETTE', 'HOTEL', 'OYSTER BAR', 'THE BULLDOG'],
-      blades: ['PUB', 'INN', 'ALE', 'CHIPS', 'PIES', 'BAR', 'TEA', 'GIN', 'OPEN', 'HOTEL', 'CAFE', 'BOOKS', 'CLUB', 'JAZZ', 'KEBAB', 'CURRY'],
-      ads: [['SOHO NIGHTS', '#ff3d8b'], ['TEA TIME', '#ffcf3d'], ['FOGGY DAY', '#3df0ff'], ['DOUBLE DECK', '#ff3d3d']] },
-    docks: { words: ['GHOSH SWEETS', 'MISHTI DOI', 'ROSOGOLLA', 'SANDESH', 'DAS CABIN', 'KATHI ROLL', 'PHUCHKA', 'TEA STALL', 'BOOK DEN', 'JHAL MURI', 'FISH FRY', 'BIRYANI', 'LODGE', 'ADDA CAFE', 'MOGLAI', 'TELEBHAJA'],
-      blades: ['CHA', 'ROLL', 'MISHTI', 'CABIN', 'DOI', 'LODGE', 'PAAN', 'BOOKS', 'HOTEL', 'BAR', 'OPEN', 'CHOP', 'FISH', 'STD', 'RX', 'CHAI'],
-      ads: [['ADDA NIGHTS', '#ff3d8b'], ['MISHTI DOI', '#ffcf3d'], ['TRAM 24', '#3df0ff'], ['HOOGHLY FM', '#ff9a30']] },
-    projects: { words: ['SPÄTI', 'IMBISS', 'CURRYWURST', 'DÖNER', 'KNEIPE', 'BÄCKEREI', 'KIOSK', 'CLUB', 'APOTHEKE', 'BIERGARTEN', 'LOTTO', 'HOTEL', 'BUCHLADEN', 'KAFFEE', 'TECHNO', 'FAHRRAD'],
-      blades: ['BAR', 'SPÄTI', 'BIER', 'KIOSK', 'CLUB', 'IMBISS', 'DÖNER', 'KAFFEE', 'HOTEL', 'OFFEN', 'TECHNO', 'LOTTO', 'WURST', 'RAVE', 'KINO', 'APO'],
-      ads: [['BERLIN NACHT', '#ff3d8b'], ['KLUB 24', '#3df0ff'], ['OST WEST', '#a6f03f'], ['TECHNO TAG', '#b06bff']] },
-    financial: { words: ['RAMEN', 'IZAKAYA', 'PACHINKO', 'KARAOKE', 'SUSHI', 'YAKITORI', 'UDON', 'GYOZA', 'SAKE BAR', 'MANGA', 'ARCADE', 'SOBA', 'TEMPURA', 'KISSATEN', 'PURIKURA', 'DONBURI'],
-      blades: ['RAMEN', 'SUSHI', 'SAKE', 'UDON', 'SOBA', 'KTV', 'BAR', 'HOTEL', 'OPEN', 'MANGA', 'GAME', 'NOODLE', 'BENTO', 'GYOZA', 'YAKI', 'SAKE'],
-      ads: [['NEON TOKYO', '#ff3d8b'], ['SHIBUYA NITE', '#3df0ff'], ['KAIJU COLA', '#ffcf3d'], ['GACHA GO', '#7dff6a']] },
-    bridges: { words: ['TAQUERIA', 'SOURDOUGH', 'BURRITOS', 'CHOWDER', 'CRAB SHACK', 'DIM SUM', 'COFFEE', 'BOOKS', 'DINER', 'VINTAGE', 'NOODLES', 'BREWERY', 'OYSTERS', 'FORTUNES', 'MISSION TACOS', 'CABLE CAFE'],
-      blades: ['TACOS', 'CRAB', 'BEER', 'BAR', 'OPEN', 'HOTEL', 'BOOKS', 'DIMSUM', 'JAZZ', 'CLUB', 'BREW', 'PHO', 'INN', 'SOUR', 'COFFEE', 'FOG'],
-      ads: [['FOG CITY', '#9fd0ff'], ['BAY NIGHTS', '#ff3d8b'], ['GOLDEN HOUR', '#ffcf3d'], ['CABLE CAR', '#ff6a3d']] },
-    kingpin: { words: ['TRATTORIA', 'GELATERIA', 'PIZZERIA', 'OSTERIA', 'ENOTECA', 'CAFFE', 'TABACCHI', 'FORNO', 'PANIFICIO', 'ALIMENTARI', 'FARMACIA', 'ALBERGO', 'VINI', 'BAR', 'SUPPLI', 'CORNETTI'],
-      blades: ['BAR', 'VINI', 'GELATO', 'PIZZA', 'CAFFE', 'HOTEL', 'FORNO', 'TABACCHI', 'APERTO', 'PASTA', 'OSTERIA', 'SPQR', 'ROMA', 'NOTTE', 'BIRRA', 'ESPRESSO'],
-      ads: [['DOLCE NOTTE', '#ffd070'], ['ROMA NOTTE', '#ff3d3d'], ['SPQR', '#e0b040'], ['AMORE', '#ff3d8b']] }
+    downtown: { words: ['TIMES SQUARE', 'BROADWAY', 'SOHO', 'CANAL ST', 'HARLEM', 'BROOKLYN', 'WALL ST', 'CHELSEA', 'LITTLE ITALY', 'BLEECKER ST', 'BOWERY DELI', 'DELI', 'BAGELS', 'PIZZA', 'BODEGA', 'DINER'],
+      blades: ['SOHO', 'NOHO', 'DELI', 'BAR', 'PIZZA', 'HOTEL', 'TRIBECA', 'BRONX', 'QUEENS', 'BAGEL', 'DUMBO', 'DINER', 'JAZZ', 'OPEN', 'HARLEM', 'TAXI'],
+      ads: [['BIG APPLE', '#ff3d3d'], ['BROADWAY', '#ffcf3d'], ['5TH AVENUE', '#3df0ff'], ['CENTRAL PARK', '#7dff6a'], ['CONEY ISLAND', '#ff6a3d'], ['LOWER EAST SIDE', '#ff3d8b'], ['MIDTOWN', '#b06bff'], ['QUEENSBORO', '#3df0ff']] },
+    harbor: { words: ['CRAWFORD MARKET', 'COLABA CAUSEWAY', 'DADAR', 'CHOWPATTY', 'BANDRA', 'JUHU', 'MARINE DRIVE', 'LINKING ROAD', 'ZAVERI BAZAAR', 'CHOR BAZAAR', 'FORT', 'VADA PAV', 'CUTTING CHAI', 'PAV BHAJI', 'IRANI CAFE', 'JUICE CENTRE'],
+      blades: ['CHAI', 'DADAR', 'JUHU', 'WORLI', 'VADA', 'BHEL', 'FORT', 'PAAN', 'LODGE', 'SION', 'KURLA', 'JUICE', 'HOTEL', 'POWAI', 'DOSA', 'TAXI'],
+      ads: [['GATEWAY', '#ffcf3d'], ['MARINE DRIVE', '#3df0ff'], ['BANDSTAND', '#ff3d8b'], ['HAJI ALI', '#7dff6a'], ['GIRGAON', '#ff6a3d'], ['COLABA', '#b06bff'], ['ANDHERI', '#3df0ff'], ['MAHIM', '#ffcf3d']] },
+    oldtown: { words: ['MONTMARTRE', 'LE MARAIS', 'PIGALLE', 'BASTILLE', 'RUE DE RIVOLI', 'SAINT-GERMAIN', 'QUARTIER LATIN', 'CHAMPS-ÉLYSÉES', 'BELLEVILLE', 'OPÉRA', 'BOULANGERIE', 'BRASSERIE', 'TABAC', 'CAFÉ', 'CRÊPERIE', 'PÂTISSERIE'],
+      blades: ['TABAC', 'CAFÉ', 'MÉTRO', 'PIGALLE', 'HÔTEL', 'BISTRO', 'OPÉRA', 'VINS', 'PAIN', 'MARAIS', 'CRÊPES', 'JAZZ', 'BAR', 'LOUVRE', 'FLEURS', 'CAVE'],
+      ads: [['PARIS SOIR', '#ffcf3d'], ['MONTPARNASSE', '#3df0ff'], ['CANAL ST-MARTIN', '#7dff6a'], ['SAINT-MICHEL', '#ff3d8b'], ['LES HALLES', '#b06bff'], ['RÉPUBLIQUE', '#ff6a3d'], ['TROCADÉRO', '#ffcf3d'], ['LA NUIT', '#ff3d8b']] },
+    market: { words: ['CHANDNI CHOWK', 'KHAN MARKET', 'SAROJINI NAGAR', 'PAHARGANJ', 'HAUZ KHAS', 'CONNAUGHT PLACE', 'KAROL BAGH', 'LAJPAT NAGAR', 'DILLI HAAT', 'JANPATH', 'CHAWRI BAZAAR', 'PARATHA', 'CHAAT', 'LASSI', 'JALEBI', 'KEBABS'],
+      blades: ['CHAI', 'PAAN', 'LASSI', 'DHABA', 'CHAAT', 'KULFI', 'SAKET', 'DWARKA', 'HOTEL', 'NAAN', 'TIKKA', 'SAREE', 'ROHINI', 'MEHRAULI', 'ATTAR', 'STD'],
+      ads: [['DILLI NIGHTS', '#ff3d8b'], ['CONNAUGHT PL', '#ffcf3d'], ['PURANI DILLI', '#ff6a3d'], ['LODHI GARDEN', '#7dff6a'], ['RED FORT', '#ff3d3d'], ['KARTAVYA PATH', '#3df0ff'], ['NIZAMUDDIN', '#b06bff'], ['MAJNU KA TILLA', '#ffcf3d']] },
+    uptown: { words: ['CARNABY ST', 'SOHO', 'CAMDEN', 'BRICK LANE', 'PICCADILLY', 'COVENT GARDEN', 'OXFORD ST', 'SHOREDITCH', 'BOROUGH MARKET', 'NOTTING HILL', 'PORTOBELLO RD', 'FISH & CHIPS', 'PUB', 'NEWSAGENT', 'CURRY HOUSE', 'PIE & MASH'],
+      blades: ['PUB', 'INN', 'SOHO', 'CHIPS', 'CAMDEN', 'BAR', 'TEA', 'GIN', 'STRAND', 'HOTEL', 'BRIXTON', 'HACKNEY', 'MAYFAIR', 'KEBAB', 'ALE', 'PIES'],
+      ads: [['WEST END', '#ffcf3d'], ['SOHO NIGHTS', '#ff3d8b'], ['LEICESTER SQ', '#3df0ff'], ['TRAFALGAR SQ', '#9fe3ff'], ['KINGS CROSS', '#ff3d3d'], ['SOUTH BANK', '#7dff6a'], ['BAKER ST', '#b06bff'], ['ABBEY ROAD', '#ff6a3d']] },
+    docks: { words: ['PARK STREET', 'COLLEGE STREET', 'NEW MARKET', 'GARIAHAT', 'SALT LAKE', 'ESPLANADE', 'BURRABAZAR', 'SHYAMBAZAR', 'KUMARTULI', 'DHARMATALA', 'HATIBAGAN', 'KATHI ROLL', 'PHUCHKA', 'MISHTI DOI', 'ROSOGOLLA', 'TEA STALL'],
+      blades: ['CHA', 'ROLL', 'MISHTI', 'CABIN', 'BOWBAZAR', 'LODGE', 'PAAN', 'BOOKS', 'HOWRAH', 'SEALDAH', 'TOLLY', 'BEHALA', 'DUM DUM', 'JADAVPUR', 'FISH', 'CHAI'],
+      ads: [['CHOWRINGHEE', '#ffcf3d'], ['MAIDAN', '#7dff6a'], ['PRINSEP GHAT', '#3df0ff'], ['BALLYGUNGE', '#ff3d8b'], ['SOVABAZAR', '#ff9a30'], ['TRAM 24', '#3df0ff'], ['HOOGHLY', '#ff9a30'], ['ADDA NIGHTS', '#b06bff']] },
+    projects: { words: ['KREUZBERG', 'ALEXANDER-|PLATZ', "KU'DAMM", 'MITTE', 'FRIEDRICHS-|HAIN', 'PRENZLAUER|BERG', 'NEUKÖLLN', 'WARSCHAUER|STRASSE', 'HACKESCHER|MARKT', 'SCHÖNEBERG', 'SPÄTI', 'CURRYWURST', 'DÖNER', 'IMBISS', 'BÄCKEREI', 'KNEIPE'],
+      blades: ['SPÄTI', 'BIER', 'KIOSK', 'CLUB', 'MITTE', 'IMBISS', 'DÖNER', 'WEDDING', 'HOTEL', 'KINO', 'TECHNO', 'LOTTO', 'PANKOW', 'RAVE', 'MOABIT', 'APOTHEKE'],
+      ads: [['BERLIN NACHT', '#ff3d8b'], ['TEMPELHOF', '#3df0ff'], ['SPREE', '#9fe3ff'], ['TIERGARTEN', '#7dff6a'], ['OBERBAUM', '#ff6a3d'], ['GÖRLITZER PARK', '#a6f03f'], ['KOTTI', '#b06bff'], ['OST WEST', '#ffcf3d']] },
+    financial: { words: ['SHIBUYA', 'SHINJUKU', 'AKIHABARA', 'GINZA', 'HARAJUKU', 'ROPPONGI', 'ASAKUSA', 'IKEBUKURO', 'UENO', 'KABUKICHO', 'GOLDEN GAI', 'RAMEN', 'IZAKAYA', 'KARAOKE', 'SUSHI', 'YAKITORI'],
+      blades: ['RAMEN', 'SUSHI', 'SAKE', 'UDON', 'SOBA', 'GINZA', 'UENO', 'HOTEL', 'SHIBUYA', 'MANGA', 'GAME', 'ODAIBA', 'NAKANO', 'GYOZA', 'KTV', 'BENTO'],
+      ads: [['NEON TOKYO', '#ff3d8b'], ['SHIBUYA NITE', '#3df0ff'], ['OMOTESANDO', '#ffcf3d'], ['TSUKIJI', '#ff6a3d'], ['SHIMOKITA', '#b06bff'], ['ODAIBA', '#3df0ff'], ['KAIJU COLA', '#ffcf3d'], ['YANAKA', '#7dff6a']] },
+    bridges: { words: ['MISSION', 'CHINATOWN', 'CASTRO', 'HAIGHT ST', 'NOB HILL', "FISHERMAN'S|WHARF", 'NORTH BEACH', 'UNION SQUARE', 'LOMBARD ST', 'EMBARCADERO', 'SOMA', 'TAQUERIA', 'SOURDOUGH', 'DIM SUM', 'BURRITOS', 'CHOWDER'],
+      blades: ['TACOS', 'CRAB', 'SOMA', 'MISSION', 'CASTRO', 'HOTEL', 'BOOKS', 'DIM SUM', 'JAZZ', 'MARINA', 'BREW', 'PHO', 'SUNSET', 'RICHMOND', 'COFFEE', 'FOG'],
+      ads: [['FOG CITY', '#9fd0ff'], ['GOLDEN GATE', '#ff6a3d'], ['HAIGHT ASHBURY', '#b06bff'], ['TWIN PEAKS', '#7dff6a'], ['ALCATRAZ', '#ffcf3d'], ['CABLE CAR', '#ff3d3d'], ['DOLORES PARK', '#3df0ff'], ['BAY NIGHTS', '#ff3d8b']] },
+    kingpin: { words: ['TRASTEVERE', 'MONTI', 'TESTACCIO', 'VIA DEL CORSO', "CAMPO DE' FIORI", 'TERMINI', 'PIAZZA NAVONA', 'VIA VENETO', 'SAN LORENZO', 'PIGNETO', 'TRATTORIA', 'GELATERIA', 'PIZZERIA', 'OSTERIA', 'FORNO', 'TABACCHI'],
+      blades: ['BAR', 'VINI', 'GELATO', 'PIZZA', 'CAFFÈ', 'MONTI', 'FORNO', 'PRATI', 'APERTO', 'PASTA', 'OSTERIA', 'SPQR', 'ROMA', 'PARIOLI', 'BIRRA', 'OSTIENSE'],
+      ads: [['ROMA NOTTE', '#ff3d3d'], ['DOLCE VITA', '#ffd070'], ['FONTANA DI TREVI', '#3df0ff'], ['PIAZZA DI SPAGNA', '#ff3d8b'], ['APPIA ANTICA', '#e0b040'], ['AVENTINO', '#7dff6a'], ['FORO ROMANO', '#ff6a3d'], ['SPQR', '#e0b040']] }
   };
   let SIGN_CUR = SIGN_SETS.downtown, ADS = SIGN_CUR.ads.concat(GEN_ADS).slice(0, 8);
   W.SIGN = { words: 16, blades: 16, ads: 8, NEON };
   W.SIGN_SETS = SIGN_SETS;
+  /* split a sign word into one or two lines: '|' forces a break; a long multi-word name breaks at the space nearest its middle */
+  function signLines(g, word, font, maxW) {
+    if (word.indexOf('|') >= 0) return word.split('|');
+    g.font = font; if (g.measureText(word).width <= maxW * 1.12 || word.indexOf(' ') < 0) return [word];
+    let best = -1; for (let k = 0; k < word.length; k++) if (word[k] === ' ' && (best < 0 || Math.abs(k - word.length / 2) < Math.abs(best - word.length / 2))) best = k;
+    return [word.slice(0, best), word.slice(best + 1)];
+  }
   function signAtlas(set) {
     const SIGN_WORDS = set.words, BLADES = set.blades, ADS = set.ads.concat(GEN_ADS).slice(0, 8);
     const A = 1024, t = canvasTex(A, A, (g) => {
@@ -494,8 +509,12 @@
         g.save(); g.translate(x, y);
         g.fillStyle = 'rgba(10,8,20,.9)'; g.fillRect(6, 8, 244, 64);
         g.strokeStyle = col; g.lineWidth = 4; g.shadowColor = col; g.shadowBlur = 14; g.strokeRect(10, 12, 236, 56);
-        g.font = '800 42px Arial Black, Arial, sans-serif'; const s = Math.min(1, 210 / g.measureText(word).width);
-        g.translate(128, 42); g.scale(s, 1); g.fillStyle = '#fff'; g.shadowBlur = 18; g.fillText(word, 0, 0); g.fillStyle = col; g.shadowBlur = 0; g.globalAlpha = .55; g.fillText(word, 0, 0);
+        const L = signLines(g, word, '800 42px Arial Black, Arial, sans-serif', 222), two = L.length > 1;
+        g.font = two ? '800 25px Arial Black, Arial, sans-serif' : '800 42px Arial Black, Arial, sans-serif';
+        L.forEach((ln, q) => {
+          const s = Math.min(two ? 1.15 : 1, (two ? 222 : 214) / g.measureText(ln).width);
+          g.save(); g.translate(128, two ? 28 + q * 27 : 42); g.scale(s, two ? 1.06 : 1); g.fillStyle = '#fff'; g.shadowBlur = 18; g.fillText(ln, 0, 0); g.fillStyle = col; g.shadowBlur = 0; g.globalAlpha = .55; g.fillText(ln, 0, 0); g.restore();
+        });
         g.restore();
       });
       BLADES.forEach((word, i) => {          // 16 vertical blade signs 64×256 at y 320..576
@@ -513,8 +532,8 @@
         g.save(); g.translate(x, y);
         const gr = g.createLinearGradient(0, 0, 512, 112); gr.addColorStop(0, 'rgba(14,10,30,.95)'); gr.addColorStop(1, 'rgba(30,10,30,.95)'); g.fillStyle = gr; g.fillRect(6, 6, 500, 100);
         g.strokeStyle = col; g.lineWidth = 6; g.shadowColor = col; g.shadowBlur = 20; g.strokeRect(12, 12, 488, 88);
-        g.font = '900 60px Arial Black, Arial, sans-serif'; const s = Math.min(1, 440 / g.measureText(word).width);
-        g.translate(256, 58); g.scale(s, 1); g.fillStyle = col; g.shadowBlur = 26; g.fillText(word, 0, 0); g.fillStyle = '#fff'; g.shadowBlur = 8; g.globalAlpha = .85; g.fillText(word, 0, 0);
+        g.font = '900 60px Arial Black, Arial, sans-serif'; const s = Math.min(1, 460 / g.measureText(word).width), sy = s < .75 ? Math.min(1, s * 1.35) : 1;
+        g.translate(256, 58); g.scale(s, sy); g.fillStyle = col; g.shadowBlur = 26; g.fillText(word, 0, 0); g.fillStyle = '#fff'; g.shadowBlur = 8; g.globalAlpha = .85; g.fillText(word, 0, 0);
         g.restore();
       });
     });
@@ -559,8 +578,8 @@
     docks: { styles: ['warehouse', 'rust', 'warehouse'], towerP: 0, shopP: .1, aves: [1, 1], alleys: .22, billP: .12, ware: .7, crown: ['#ff9a30'] },
     projects: { styles: ['concrete', 'concrete', 'brown', 'teal'], towerP: .12, shopP: .2, aves: [1, 1], alleys: .32, billP: .08, slab: .45, crown: ['#a6f03f'] },
     financial: { styles: ['glass', 'tower', 'glass', 'office'], towerP: .45, shopP: .18, aves: [2, 2], alleys: .06, billP: .35, signs: .5, crown: ['#7fb8ff', '#ffffff', '#3df0ff'] },
-    bridges: { styles: ['brick', 'office', 'teal', 'deco'], towerP: .1, shopP: .3, aves: [1, 1], alleys: .3, billP: .25, crown: ['#9fd0ff', '#ffc070'] },
-    kingpin: { styles: ['gold', 'glass', 'tower', 'deco'], towerP: .35, shopP: .2, aves: [2, 1], alleys: .2, billP: .3, crown: ['#ffd070', '#ff3d3d'] }
+    bridges: { styles: ['victorian', 'victorian', 'brick', 'office', 'teal', 'deco'], roofs: .45, towerP: .1, shopP: .3, aves: [1, 1], alleys: .3, billP: .25, crown: ['#9fd0ff', '#ffc070'] },
+    kingpin: { styles: ['ochre', 'ochre', 'ochre', 'gold', 'glass', 'tower'], roofs: .3, towerP: .35, shopP: .2, aves: [2, 1], alleys: .2, billP: .3, crown: ['#ffd070', '#ff3d3d'] }
   };
   /* city flavour: which city each district is, parked-car palettes (taxi colours), roof slates */
   const CITY_X = {
@@ -572,11 +591,12 @@
     docks: { city: 'Kolkata', cars: ['#f2c200', '#f2c200', '#f2c200', '#d8d8d8', '#1b1b1f', '#f2c200'] },
     projects: { city: 'Berlin', cars: ['#e8dcc0', '#e8dcc0', '#d8d8d8', '#1b1b1f', '#2a3a5a', '#5d6d7e'] },
     financial: { city: 'Tokyo', cars: ['#d8d8d8', '#1b1b1f', '#2a6a4a', '#e8e8e0', '#c0392b', '#f2c200'] },
-    bridges: { city: 'San Francisco', cars: ['#8a1c1c', '#e8dcc0', '#2e5a8a', '#d8d8d8', '#1b1b1f', '#f2c200'] },
-    kingpin: { city: 'Rome', cars: ['#e8e8e0', '#e8e8e0', '#d8d8d8', '#1b1b1f', '#c0392b', '#2e86c1'] }
+    bridges: { city: 'San Francisco', cars: ['#8a1c1c', '#e8dcc0', '#2e5a8a', '#d8d8d8', '#1b1b1f', '#f2c200'], roofCols: ['#3a3e48', '#4a3a3a', '#2e3a44'] },
+    kingpin: { city: 'Rome', cars: ['#e8e8e0', '#e8e8e0', '#d8d8d8', '#1b1b1f', '#c0392b', '#2e86c1'], roofCols: ['#a04a28', '#b0582e', '#8a3e22'] }
   };
   for (const k in THEME_X) Object.assign(W.THEMES[k], THEME_X[k], CITY_X[k]);
 
+  const UQUAD = (() => { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).toNonIndexed(); g.computeVertexNormals(); return g; })();
   const UBOX = (() => { const g = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0).toNonIndexed(); g.computeVertexNormals(); return g; })();
   /* Colosseum arcade: one lit arch per texture tile, tiled round the ellipse */
   K.arch = lazy(() => {
@@ -645,7 +665,8 @@
         F.box(0, .16, 0, .74, .12, .74, '#a89a80'); F.box(0, .28, 0, .56, .5, .56, '#c4b494'); F.box(0, .78, 0, .64, .06, .64, '#b0a080');
         for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) F.box(a * .2, .4, b * .2, a ? .3 : .3, .26, b ? .3 : .3, '#d2c2a0');
         const y = .84, CU = '#62c2a6';
-        F.cyl(0, y, 0, .22, .14, .78, CU, 9);                      // robe
+        F.put(fluted(.22, .14, .78, 9, .84), 0, y, 0, CU, {});        // robe with folds
+        F.cyl(0, y, 0, .235, .2, .08, '#4aa88c', 12);                // robe hem
         F.cyl(0, y + .62, 0, .15, .12, .32, CU, 9);                // torso
         F.cyl(0, y + .94, 0, .045, .045, .05, CU, 6);              // neck
         F.sph(0, y + 1.04, 0, .075, CU, { ws: 8, hs: 6 });          // head
@@ -661,14 +682,7 @@
         F.pool('#7dffd8', 2.6, .18, 0, 0);
       }
       /* Empire State: stepped art-deco shaft, lit crown, mast */
-      { const x = 2.7, z = N - 3.0, F = A.frame(x, z, 1, 0); A.zone(x, z, 1.2, 1.0);
-        A.shell('deco', x, z, 1.3, 1.0, 0, .7); A.shell('office', x, z, .92, .72, .7, 2.5, 0); A.shell('office', x, z, .7, .56, 3.2, .4, 0); A.shell('deco', x, z, .52, .44, 3.6, .3, 0);
-        for (const [w, d, y] of [[1.32, 1.02, .7], [.94, .74, 3.2], [.72, .58, 3.6]]) F.box(0, y - .03, 0, w, .03, d, '#ffd27a', { flat: 1 });
-        const T = [['#ffe9b0', .4, 3.9], ['#ffd27a', .33, 4.02], ['#ffe9b0', .26, 4.14], ['#ffd27a', .19, 4.26]];
-        for (const [c, w, y] of T) F.box(0, y, 0, w, .12, w * .85, c, { flat: 1 });
-        F.cyl(0, 4.38, 0, .08, .05, .36, '#c8c8d8', 8); F.beam([0, 4.74, 0], [0, 5.3, 0], .022, '#c8c8d8'); A.blink(x, 5.32, z, .6);
-        F.glow('#ffd27a', 2.0, .35, 0, 4.1, .1); F.glow('#ffffff', .7, .5, 0, 4.55, 0);
-      }
+      
     },
     /* ---------------- Mumbai: Gateway of India on the bunder, Marine Drive necklace, CST dome ---------------- */
     harbor(A) {
@@ -676,16 +690,7 @@
       A.bay(-A.HX - 1.5, .6, cz, true);
       A.zoneR(-40, .6, N - 60, N - 1.2);
       /* Gateway of India */
-      { const s = 1.3, x = -2.5, z = N - 1.95, F = A.frame(x, z, s, 0), BAS = '#d9b274';
-        A.flood(0, 2.2);
-        F.box(0, 0, 0, 2.4, .08, 1.0, '#8a7a62');
-        F.shape(archFacade(1, 1.25, .26, .78, [[-.63, .12, .12, .5], [.63, .12, .12, .5], [-.63, .78, .08, .95], [.63, .78, .08, .95]]), .7, 0, .08, -.35, BAS);
-        F.box(0, 1.33, 0, 2.1, .06, .8, '#c49c60'); F.box(0, 1.39, 0, 1.98, .14, .7, BAS);
-        F.box(0, 1.53, .1, .9, .1, .3, '#e0bc80');
-        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { F.cyl(a * .8, 1.39, b * .24, .1, .09, .34, BAS, 8); F.sph(a * .8, 1.73, b * .24, .1, '#e8c88a', { half: 1, ws: 8, hs: 4 }); F.cone(a * .8, 1.82, b * .24, .025, .1, '#e8c88a', 6); }
-        for (let k = 0; k < 7; k++) F.glow('#ffd890', .4, .45, -1.05 + k * .35, .12, .58);
-        F.glow('#ffcf80', 3.4, .12, 0, .9, .4); F.pool('#ffcf80', 3, .3, 0, .9);
-      }
+      
       /* Marine Drive: the Queen's Necklace curving round the bay, art-deco frontage behind it */
       { const cx = -3.4, R = 6.6, a0 = 1.08 * PI, a1 = 1.68 * PI, n = 26, F = A.frame(0, 0, 1, 0);
         for (let k = 0; k < n; k++) {
@@ -714,23 +719,7 @@
     /* ---------------- Paris: Eiffel Tower and the Arc de Triomphe ---------------- */
     oldtown(A) {
       const N = -A.HZ;
-      { const s = 1.12, x = -2.5, z = N - 3.6, F = A.frame(x, z, s, 0), G = '#d0963a', gold = () => G; A.zone(x, z, 1.6, 1.6); A.flood(0, 5.4);
-        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {       /* four splayed piers */
-          const P0 = [a * .95, 0, b * .95], P1 = [a * .6, 1.0, b * .6];
-          for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) F.beam([P0[0] + u * .17, 0, P0[2] + v * .17], [P1[0] + u * .11, 1.0, P1[2] + v * .11], .04, G);
-          for (const y of [.33, .66]) { const k = y, cxp = P0[0] + (P1[0] - P0[0]) * k, czp = P0[2] + (P1[2] - P0[2]) * k, hw = .17 - .06 * k; F.box(cxp, y, czp, hw * 2, .03, hw * 2, G); }
-          F.cyl(P0[0], 0, P0[2], .26, .24, .06, '#6a5a40', 4, { ry: PI / 4 });
-        }
-        for (const [px, pz, ry] of [[0, .78, 0], [0, -.78, 0], [.78, 0, PI / 2], [-.78, 0, PI / 2]]) F.put(new THREE.TorusGeometry(.52, .035, 4, 14, PI), px, .42, pz, G, { ry });
-        F.box(0, .98, 0, 1.5, .1, 1.5, '#b07a2a'); for (const b of [1, -1]) F.box(0, 1.06, b * .7, 1.44, .03, .02, '#ffcf70', { flat: 1 }); for (const a of [1, -1]) F.box(a * .7, 1.06, 0, .02, .03, 1.44, '#ffcf70', { flat: 1 });
-        lattice(F, [[1.11, .52], [1.6, .41], [2.1, .32]], gold, .07);
-        F.box(0, 2.1, 0, .78, .07, .78, '#b07a2a');
-        lattice(F, [[2.17, .3], [2.7, .2], [3.3, .125], [3.9, .075], [4.4, .045]], gold, .06);
-        F.box(0, 4.4, 0, .14, .14, .14, '#ffd27a', { flat: 1 }); F.cyl(0, 4.54, 0, .03, .015, .5, G, 6);
-        for (let k = 0; k < 70; k++) { const y = A.rng() * 4.4, hw = y < 1 ? .95 - y * .35 : y < 2.1 ? .52 - (y - 1.1) * .2 : .3 - (y - 2.17) * .115; const sd = A.rng() * 4 | 0, u = (A.rng() * 2 - 1) * hw; F.glow(A.rng() < .25 ? '#ffffff' : '#ffc860', .14, .9, sd < 2 ? u : (sd === 2 ? hw : -hw), y, sd < 2 ? (sd ? hw : -hw) : u); }
-        F.glow('#ffb040', 4.2, .1, 0, 2.2, 0); F.glow('#fff2c0', .9, .8, 0, 4.6, 0);
-        F.pool('#ffb040', 3.6, .3, 0, 0);
-      }
+      
       { const s = 1.05, x = 3.1, z = N - 2.7, F = A.frame(x, z, s, 0), ST = '#d8c6a0'; A.zone(x, z, 1.1, .8); A.flood(0, 1.6);
         F.box(0, 0, 0, 1.5, .06, .7, '#8a7a62');
         F.shape(archFacade(.66, 1.2, .2, .62, [[-.48, .14, .08, .42], [.48, .14, .08, .42]]), .5, 0, .06, -.25, ST);
@@ -744,16 +733,7 @@
     /* ---------------- Delhi: India Gate with the eternal flame, Qutub Minar ---------------- */
     market(A) {
       const N = -A.HZ;
-      { const s = 1.25, x = -1.9, z = N - 2.8, F = A.frame(x, z, s, 0), ST = '#cc9c6c'; A.zone(x, z, 1.2, .9); A.flood(0, 3.2);
-        F.box(0, 0, 0, 1.6, .06, .7, '#7a6450');
-        F.shape(archFacade(.65, 1.95, .24, .95), .46, 0, .06, -.23, ST);
-        F.box(0, 2.01, 0, 1.42, .08, .56, '#b88a5c'); F.box(0, 2.09, 0, 1.06, .3, .44, ST); F.box(0, 2.39, 0, .74, .08, .34, '#b88a5c');
-        F.cyl(0, 2.47, 0, .22, .2, .07, ST, 10); F.sph(0, 2.54, 0, .19, '#d8ac7c', { half: 1, ws: 10, hs: 4, sy: .55 });
-        F.box(0, 1.55, .235, .5, .1, .02, '#ffe0a0', { flat: 1 });
-        F.box(0, .06, .75, .3, .12, .3, '#2a2420');
-        A.flame(F.wp(0, .28, .75), .9, '#ff9a30'); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.glow('#ffb050', .35, .9, a * .3, .2, .75 + b * .3);
-        F.glow('#ffcf90', 3.2, .22, 0, 1.2, .3); F.pool('#ffb060', 3, .32, 0, .6);
-      }
+      
       { const s = 1.0, x = 3.1, z = N - 3.3, F = A.frame(x, z, s, 0); A.zone(x, z, .9, .9); A.flood(0, 4.4);
         F.cyl(0, 0, 0, .6, .58, .08, '#6a5040', 12);
         const T = [[1.15, .44, .36, '#bb5c3c', 12], [.9, .34, .29, '#c26440', 14], [.75, .28, .23, '#bb5c3c', 16], [.55, .225, .19, '#ddcab0', 16], [.5, .185, .15, '#c87050', 16]];
@@ -771,20 +751,7 @@
     /* ---------------- London: Elizabeth Tower + Parliament, phone boxes, double-deckers ---------------- */
     uptown(A) {
       const N = -A.HZ;
-      { const x = -1.5, z = N - 2.7, F = A.frame(x, z, 1.05, 0), ST = '#c8a868', RIB = '#a8884c'; A.zone(x - 1.8, z, 3.3, 1.0); A.flood(0, 5);
-        F.box(0, 0, 0, .64, 2.9, .64, ST);
-        for (const k of [-.2, 0, .2]) { F.box(k, 0, .33, .035, 2.86, .03, RIB); F.box(.33, 0, k, .03, 2.86, .035, RIB); }
-        for (let r = 0; r < 6; r++) F.box(0, .5 + r * .4, .325, .26, .04, .015, '#ffd890', { flat: 1 });
-        F.box(0, 2.9, 0, .8, .8, .8, ST); F.box(0, 3.7, 0, .86, .06, .86, RIB);
-        for (const [ry, px, pz] of [[0, 0, .405], [PI / 2, .405, 0], [PI, 0, -.405], [-PI / 2, -.405, 0]]) {
-          F.disc(px, 3.3, pz, .3, '#e8d8a8', { ry, flat: 1, seg: 20 }); F.put(new THREE.RingGeometry(.3, .345, 20), px, 3.3, pz, '#e8b84a', { ry, flat: 1 });
-        }
-        F.beam([0, 3.3, .412], [.0, 3.51, .412], .022, '#151515', { flat: 1 }); F.beam([0, 3.3, .412], [.14, 3.24, .412], .026, '#151515', { flat: 1 });
-        F.glow('#fff0c0', 1.0, .22, 0, 3.3, .45); F.glow('#fff0c0', .8, .15, .45, 3.3, 0);
-        F.box(0, 3.76, 0, .62, .42, .62, '#bca060'); for (const k of [-.15, .15]) F.box(k, 3.84, .315, .1, .24, .01, '#ffe8a8', { flat: 1 });
-        F.cone(0, 4.18, 0, .46, 1.0, '#4a4e5a', 4, { ry: PI / 4 });
-        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.cone(a * .31, 4.18, b * .31, .05, .32, '#d8b050', 6);
-        F.beam([0, 5.1, 0], [0, 5.5, 0], .03, '#e8c060'); F.glow('#ffffff', .6, .7, 0, 4.1, 0);
+      { const x = -1.5, z = N - 2.7, F = A.frame(x, z, 1.05, 0), ST = '#c8a868', RIB = '#a8884c'; A.zone(x - 2.2, z, 2.4, 1.0); A.flood(0, 2.4);
         /* Palace of Westminster: long gothic wing with pinnacles, Victoria Tower at the far end */
         F.box(-1.95, 0, .05, 2.7, .95, .8, ST); F.box(-1.95, .95, .05, 2.6, .14, .58, '#4a4e5a');
         for (let k = 0; k < 17; k++) { const px = -3.2 + k * .16; F.box(px, 0, .46, .035, .95, .03, RIB); if (k % 2 === 0) F.cone(px, .95, .44, .035, .22, RIB, 4); if (k < 16) for (const yy of [.2, .56]) F.box(px + .08, yy, .455, .07, .2, .01, '#ffcf80', { flat: 1 }); }
@@ -808,21 +775,7 @@
     docks(A) {
       const N = -A.HZ;
       A.bay(-.2, A.HX + 1.5, N - 1.4);
-      { const s = 1.1, x = -2.8, z = N - 3.1, F = A.frame(x, z, s, 0), WM = '#c8cad0'; A.zone(x, z, 1.8, 1.2); A.flood(0, 2.4);
-        F.box(0, 0, 0, 2.9, .2, 1.4, '#c8c4ba'); F.box(0, .2, 0, 2.4, .55, 1.05, WM); F.box(0, .75, 0, 2.46, .05, 1.1, '#d0ccc4');
-        F.box(0, .2, .55, .86, .62, .2, WM); for (let k = 0; k < 4; k++) F.cyl(-.3 + k * .2, .2, .68, .04, .04, .55, '#e0e0e4', 8);
-        F.shape(new THREE.Shape([new THREE.Vector2(-.46, 0), new THREE.Vector2(.46, 0), new THREE.Vector2(0, .2)]), .06, 0, .82, .6, WM);
-        for (const r of [.32, .55]) for (let k = -4; k <= 4; k++) if (Math.abs(k) > 1) F.box(k * .26, r, .53, .08, .14, .01, '#fff0c8', { flat: 1 });
-        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { F.cyl(a * 1.05, .8, b * .38, .15, .15, .2, WM, 8); F.sph(a * 1.05, 1.0, b * .38, .16, '#d4d6dc', { half: 1, ws: 8, hs: 4, sy: 1.25 }); F.cone(a * 1.05, 1.18, b * .38, .025, .1, '#f4f2ee', 6); }
-        F.cyl(0, .8, 0, .44, .42, .32, WM, 16);
-        for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * PI; F.box(Math.sin(a) * .445, .82, Math.cos(a) * .445, .04, .28, .04, '#dcdce0'); }
-        F.sph(0, 1.12, 0, .46, '#d4d6dc', { half: 1, ws: 16, hs: 6, sy: 1.15 });
-        F.cyl(0, 1.64, 0, .1, .08, .18, WM, 8); F.sph(0, 1.82, 0, .09, '#f4f2ee', { half: 1, ws: 8, hs: 3 });
-        F.beam([0, 1.88, 0], [0, 2.1, 0], .05, '#2a2a2a'); F.beam([0, 2.04, 0], [-.11, 2.14, -.03], .025, '#2a2a2a'); F.beam([0, 2.04, 0], [.11, 2.14, -.03], .025, '#2a2a2a');
-        F.box(0, .0, 1.15, 1.5, .02, .45, '#153a5a', { flat: 1 }); F.glow('#9fd0ff', 1.6, .25, 0, .05, 1.15);
-        F.glow('#dce8ff', 3.2, .1, 0, 1.1, .4); F.pool('#dce8ff', 3.2, .2, 0, .6);
-        for (let k = 0; k < 7; k++) F.glow('#e8f0ff', .35, .45, -1.2 + k * .4, .12, .78);
-      }
+      
       /* the bridge: two great lattice towers, cantilever arms, a suspended span in the middle */
       { const z = N - 3.4, F = A.frame(0, z, 1, 0), SC = '#9aa8b4';
         const X = [-1.0, .7, 2.4, 4.1, 5.8, 7.5], Y = [.95, 2.7, 1.35, 1.35, 2.7, .95], top = x => { for (let k = 0; k < 5; k++) if (x <= X[k + 1]) return Y[k] + (Y[k + 1] - Y[k]) * (x - X[k]) / (X[k + 1] - X[k]); return Y[5]; };
@@ -846,18 +799,7 @@
     /* ---------------- Berlin: Brandenburg Gate + Fernsehturm ---------------- */
     projects(A) {
       const N = -A.HZ;
-      { const s = 1.2, x = -2.0, z = N - 2.6, F = A.frame(x, z, s, 0), ST = '#dccca4'; A.zone(x, z, 2.0, .8); A.flood(0, 1.6);
-        F.box(0, 0, 0, 2.6, .06, .76, '#8a826e');
-        const XS = [-1.05, -.63, -.21, .21, .63, 1.05];
-        for (const cx of XS) { for (const cz of [-.24, .24]) F.cyl(cx, .06, cz, .07, .062, .8, ST, 10); F.box(cx, .06, 0, .1, .78, .4, '#c8b890'); }
-        F.box(0, .86, 0, 2.5, .15, .66, ST); F.box(0, .93, .335, 2.4, .03, .01, '#fff0c0', { flat: 1 });
-        F.box(0, 1.01, 0, 1.3, .2, .52, ST); F.box(0, 1.21, 0, .92, .06, .44, '#c8b890');
-        const Q = '#4a6e5e'; F.box(0, 1.27, -.02, .16, .12, .12, Q);
-        for (let k = 0; k < 4; k++) { const hx = (k - 1.5) * .08; F.box(hx, 1.27, .12, .045, .08, .2, Q); F.box(hx, 1.33, .22, .04, .06, .06, Q, { rx: -.5 }); }
-        F.beam([0, 1.33, -.02], [0, 1.55, -.02], .04, Q); F.beam([.04, 1.4, -.02], [.06, 1.68, -.02], .015, Q); F.box(.06, 1.68, -.02, .07, .05, .02, Q);
-        for (const a of [-1, 1]) F.box(a * 1.5, 0, -.1, .5, .55, .5, '#c8b890');
-        F.glow('#ffe6b0', 3.4, .14, 0, .7, .45); for (let k = 0; k < 6; k++) F.glow('#fff0c8', .34, .5, XS[k], .08, .52); F.pool('#ffe6b0', 3.4, .3, 0, .6);
-      }
+      
       { const x = 3.2, z = N - 3.4, F = A.frame(x, z, 1, 0); A.zone(x, z, .8, .8); A.flood(0, 5.2);
         F.box(0, 0, 0, 1.0, .2, .8, '#5a6068');
         F.cyl(0, .2, 0, .17, .095, 3.25, '#c4c8cc', 12);
@@ -873,18 +815,17 @@
     /* ---------------- Tokyo: Tokyo Tower ---------------- */
     financial(A) {
       const N = -A.HZ;
-      { const s = 1.12, x = 2.6, z = N - 3.4, F = A.frame(x, z, s, 0); A.zone(x, z, 1.3, 1.3); A.flood(0, 5);
-        const band = y => Math.floor(y / .42) % 2 ? '#f4eee6' : '#ff5a16';
-        F.box(0, 0, 0, 1.7, .3, 1.7, '#2a2e38'); for (const [ry, px, pz] of [[0, 0, .86], [PI / 2, .86, 0]]) F.box(px, .06, pz, ry ? .01 : 1.5, .16, ry ? 1.5 : .01, '#9fe3ff', { flat: 1 });
-        lattice(F, [[.3, .82], [.8, .64], [1.3, .5], [1.8, .38]], band, .08);
-        F.box(0, 1.8, 0, .9, .26, .9, '#c8c4bc'); F.box(0, 1.87, 0, .92, .08, .92, '#e8c890', { flat: 1 });
-        lattice(F, [[2.06, .33], [2.6, .23], [3.1, .15]], band, .065);
-        F.box(0, 3.1, 0, .34, .12, .34, '#e8c890', { flat: 1 });
-        lattice(F, [[3.22, .13], [3.7, .065]], band, .05, { noX: 1 });
-        for (let k = 0; k < 5; k++) F.cyl(0, 3.7 + k * .18, 0, .045 - k * .006, .04 - k * .006, .18, k % 2 ? '#f4eee6' : '#ff5a16', 6);
-        F.blink(0, 4.62, 0, .55);
-        for (let k = 0; k < 60; k++) { const y = .3 + A.rng() * 3.3, hw = y < 1.8 ? .82 - (y - .3) * .29 : .33 - (y - 2.06) * .17; const sd = A.rng() * 4 | 0, u = (A.rng() * 2 - 1) * hw; F.glow('#ffa050', .16, .9, sd < 2 ? u : (sd === 2 ? hw : -hw), y, sd < 2 ? (sd ? hw : -hw) : u); }
-        F.glow('#ff7a30', 4, .16, 0, 1.9, 0); F.glow('#fff2d0', 1.0, .25, 0, 1.92, .5); F.pool('#ff7a30', 3.4, .32, 0, 0);
+      /* Tokyo Skytree on the skyline (Tokyo Tower stands inside the map) */
+      { const x = -2.4, z = N - 3.8, F = A.frame(x, z, 1, 0), WH = () => '#d8e4f0'; A.zone(x, z, .8, .8); A.flood(0, 6.4);
+        F.cyl(0, 0, 0, .62, .62, .14, '#2a2e38', 3);
+        lattice(F, [[.14, .4], [1.2, .3], [2.2, .21], [3.0, .16]], WH, .05);
+        F.cyl(0, 3.0, 0, .3, .26, .2, '#9fb8d0', 16); F.cyl(0, 3.2, 0, .31, .31, .05, '#cfe8ff', 16, { flat: 1 }); F.cyl(0, 3.25, 0, .24, .2, .1, '#9fb8d0', 16);
+        F.cyl(0, 3.35, 0, .14, .11, .85, '#d8e4f0', 10);
+        F.cyl(0, 4.2, 0, .19, .16, .1, '#9fb8d0', 12); F.cyl(0, 4.3, 0, .2, .2, .03, '#cfe8ff', 12, { flat: 1 });
+        F.cyl(0, 4.33, 0, .07, .025, 1.15, '#e8eef4', 8); F.blink(0, 5.5, 0, .55);
+        for (let k = 0; k < 40; k++) { const y = .2 + k * .07, hw = .4 - y * .08; F.glow(k % 3 ? '#7fb8ff' : '#b090ff', .16, .8, (k % 2 ? 1 : -1) * hw, y, hw); }
+        for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI; F.glow('#cfe8ff', .14, .9, Math.sin(a) * .32, 3.22, Math.cos(a) * .32); }
+        F.glow('#7fb8ff', 2.6, .16, 0, 2.2, .2); F.glow('#ffffff', .9, .5, 0, 3.2, 0); F.pool('#7fb8ff', 2.6, .3, 0, 0);
       }
     },
     /* ---------------- San Francisco: Golden Gate across the bay + Transamerica pyramid ---------------- */
@@ -910,28 +851,12 @@
         for (let x = xw; x < xa; x += .38) { F.glow('#ffc070', .3, .9, x, D + .07, .27); F.glow('#ffc070', .3, .7, x, D + .07, -.27); }
         for (let x = xw + .5; x < xa; x += 1.1) A.streakAt(x, z + .4, '#ffb060', .14, 1.8, .25);
       }
-      { const s = 1.0, x = 4.5, z = N - 2.7, F = A.frame(x, z, s, 0); A.zone(x, z, .9, .9); A.flood(0, 4.4);
-        F.box(0, 0, 0, 1.4, .08, 1.4, '#3a3e46');
-        F.cone(0, .08, 0, .76, 4.3, '#a8aaa8', 4, { ry: PI / 4 });
-        for (const a of [-1, 1]) F.box(a * .2, 2.55, 0, .12, .9, .26, '#d0cec6');
-        for (let k = 0; k < 9; k++) { const y = .35 + k * .38, hw = .54 * (1 - (y - .08) / 4.3); F.box(0, y, hw + .005, hw * 1.7, .03, .01, '#fff0c8', { flat: 1 }); }
-        A.blink(x, 4.42, z, .5); F.glow('#ffffff', 1.2, .2, 0, 3.9, 0); F.glow('#dce8ff', 2.4, .1, 0, 1.4, .3);
-      }
+      
     },
     /* ---------------- Rome: the Colosseum + St Peter's dome ---------------- */
     kingpin(A) {
       const N = -A.HZ;
-      { const s = 1.1, x = -3.0, z = N - 3.3, F = A.frame(x, z, s, 0), rx = 1.55, rz = 1.2, RH = .36; A.zone(x, z, 1.9, 1.5); A.flood(0, 2);
-        const AM = A.archMat();
-        const wall = (t0, t1, rows, kx, kz) => { const n = Math.max(2, Math.round(40 * (t1 - t0) / (2 * PI))), g = new THREE.CylinderGeometry(1, 1, rows * RH, n, 1, true, t0, t1 - t0).translate(0, rows * RH / 2, 0), uv = g.attributes.uv; for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) * n, uv.getY(q) * rows); F.put(g, 0, .06, 0, '#ffffff', { sx: kx, sz: kz, mat: AM, smooth: 1 }); };
-        F.cyl(0, 0, 0, 1, 1, .06, '#5a4a38', 32, { sx: rx * 1.12, sz: rz * 1.12 });
-        wall(.62 * PI, 1.38 * PI, 4, rx, rz); wall(.5 * PI, .62 * PI, 3, rx, rz); wall(1.38 * PI, 1.5 * PI, 3, rx, rz); wall(-.5 * PI, .5 * PI, 2, rx, rz);
-        wall(0, 2 * PI, 3, rx * .82, rz * .8);
-        const ring = (y, r0, r1, c) => F.put(new THREE.RingGeometry(r0, r1, 32).rotateX(-PI / 2), 0, y, 0, c, { sx: rx, sz: rz });
-        ring(1.14, .7, .82, '#8a6a48'); ring(.86, .58, .7, '#6a5038'); ring(.58, .47, .58, '#5a4430'); ring(.07, 0, .47, '#7a6040');
-        for (let k = 0; k < 18; k++) { const a = -.5 * PI + k / 17 * PI; F.glow('#ffb050', .9, .45, Math.sin(a) * rx * 1.08, .12, Math.cos(a) * rz * 1.08); }
-        F.glow('#ffc070', 4, .2, 0, .8, 0); F.pool('#ffb050', 4.4, .3, 0, .4);
-      }
+      
       { const s = 1.2, x = 3.2, z = N - 3.5, F = A.frame(x, z, s, 0), TV = '#dccfb2'; A.zone(x, z, 1.4, 1.2); A.flood(0, 3);
         F.box(0, 0, .5, 2.0, .86, .46, TV); F.box(0, .86, .5, 2.04, .14, .5, '#c8bc9e');
         for (let k = 0; k < 8; k++) F.cyl(-.7 + k * .2, 0, .76, .045, .045, .78, '#f0e6d0', 8);
@@ -948,6 +873,135 @@
         F.glow('#e8eeff', 2.8, .24, 0, 1.8, -.1); F.glow('#ffd890', 3, .2, 0, .5, .8); F.pool('#ffd890', 3.4, .3, 0, .8);
       }
     }
+  };
+
+  /* each city's in-map monument: built on one city block (a lit plaza) inside the playable grid.
+     hw/hd: local half footprint at scale 1; s: preferred scale (shrunk to fit the block). */
+  const CITY_IN = {
+    downtown: { name: 'EMPIRE STATE', hw: .7, hd: .56, s: .85, build(A, x, z, s) { const F = A.frame(x, z, s, 0);
+        A.shell('deco', x, z, 1.3 * s, 1.0 * s, 0, .7 * s); A.shell('office', x, z, .92 * s, .72 * s, .7 * s, 2.5 * s, 0); A.shell('office', x, z, .7 * s, .56 * s, 3.2 * s, .4 * s, 0); A.shell('deco', x, z, .52 * s, .44 * s, 3.6 * s, .3 * s, 0);
+        A.flood(0, 4.6);
+        for (const [w, d, y] of [[1.32, 1.02, .7], [.94, .74, 3.2], [.72, .58, 3.6]]) F.box(0, y - .03, 0, w, .03, d, '#ffd27a', { flat: 1 });
+        const T = [['#ffe9b0', .4, 3.9], ['#ffd27a', .33, 4.02], ['#ffe9b0', .26, 4.14], ['#ffd27a', .19, 4.26]];
+        for (const [c, w, y] of T) F.box(0, y, 0, w, .12, w * .85, c, { flat: 1 });
+        F.cyl(0, 4.38, 0, .08, .05, .36, '#c8c8d8', 8); F.beam([0, 4.74, 0], [0, 5.3, 0], .022, '#c8c8d8'); F.blink(0, 5.32, 0, .6);
+        F.glow('#ffd27a', 2.0, .35, 0, 4.1, .1); F.glow('#ffffff', .7, .5, 0, 4.55, 0);
+      } },
+    harbor: { name: 'GATEWAY OF INDIA', hw: 1.25, hd: 0.62, s: 1.3, build(A, x, z, s) { const F = A.frame(x, z, s, 0), BAS = '#d9b274';
+        A.flood(0, 2.2);
+        F.box(0, 0, 0, 2.4, .08, 1.0, '#8a7a62');
+        F.shape(archFacade(1, 1.25, .26, .78, [[-.63, .12, .12, .5], [.63, .12, .12, .5], [-.63, .78, .08, .95], [.63, .78, .08, .95]]), .7, 0, .08, -.35, BAS);
+        F.box(0, 1.33, 0, 2.1, .06, .8, '#c49c60'); F.box(0, 1.39, 0, 1.98, .14, .7, BAS);
+        F.box(0, 1.53, .1, .9, .1, .3, '#e0bc80');
+        /* carved jali screens either side of the great arch, and the central dome behind the parapet */
+        for (const a of [-1, 1]) for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) F.box(a * (.38 + c * .07), .95 + r * .09, .352, .045, .06, .006, '#ffe2a0', { flat: 1 });
+        for (const a of [-1, 1]) for (let r = 0; r < 2; r++) F.box(a * .63, .62 + r * .3, .352, .14, .025, .006, '#a88450');
+        F.sph(0, 1.55, -.12, .24, '#e0bc80', { half: 1, ws: 12, hs: 4, sy: .8 }); F.cone(0, 1.74, -.12, .03, .12, '#e8c88a', 6);
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { F.cyl(a * .8, 1.39, b * .24, .1, .09, .34, BAS, 8); F.sph(a * .8, 1.73, b * .24, .1, '#e8c88a', { half: 1, ws: 8, hs: 4 }); F.cone(a * .8, 1.82, b * .24, .025, .1, '#e8c88a', 6); }
+        for (let k = 0; k < 7; k++) F.glow('#ffd890', .4, .45, -1.05 + k * .35, .12, .58);
+        F.glow('#ffcf80', 3.4, .12, 0, .9, .4); F.pool('#ffcf80', 3, .3, 0, .9);
+      } },
+    oldtown: { name: 'EIFFEL TOWER', hw: 1.15, hd: 1.15, s: 1.12, build(A, x, z, s) { const F = A.frame(x, z, s, 0), G = '#d0963a', gold = () => G; A.flood(0, 5.4);
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {       /* four splayed piers */
+          const P0 = [a * .95, 0, b * .95], P1 = [a * .6, 1.0, b * .6];
+          for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) F.beam([P0[0] + u * .17, 0, P0[2] + v * .17], [P1[0] + u * .11, 1.0, P1[2] + v * .11], .04, G);
+          for (const y of [.33, .66]) { const k = y, cxp = P0[0] + (P1[0] - P0[0]) * k, czp = P0[2] + (P1[2] - P0[2]) * k, hw = .17 - .06 * k; F.box(cxp, y, czp, hw * 2, .03, hw * 2, G); }
+          F.cyl(P0[0], 0, P0[2], .26, .24, .06, '#6a5a40', 4, { ry: PI / 4 });
+        }
+        for (const [px, pz, ry] of [[0, .78, 0], [0, -.78, 0], [.78, 0, PI / 2], [-.78, 0, PI / 2]]) F.put(new THREE.TorusGeometry(.52, .035, 4, 14, PI), px, .42, pz, G, { ry });
+        F.box(0, .98, 0, 1.5, .1, 1.5, '#b07a2a'); for (const b of [1, -1]) F.box(0, 1.06, b * .7, 1.44, .03, .02, '#ffcf70', { flat: 1 }); for (const a of [1, -1]) F.box(a * .7, 1.06, 0, .02, .03, 1.44, '#ffcf70', { flat: 1 });
+        lattice(F, [[1.11, .52], [1.6, .41], [2.1, .32]], gold, .07);
+        F.box(0, 2.1, 0, .78, .07, .78, '#b07a2a');
+        lattice(F, [[2.17, .3], [2.7, .2], [3.3, .125], [3.9, .075], [4.4, .045]], gold, .06);
+        F.box(0, 4.4, 0, .14, .14, .14, '#ffd27a', { flat: 1 }); F.cyl(0, 4.54, 0, .03, .015, .5, G, 6);
+        for (let k = 0; k < 70; k++) { const y = A.rng() * 4.4, hw = y < 1 ? .95 - y * .35 : y < 2.1 ? .52 - (y - 1.1) * .2 : .3 - (y - 2.17) * .115; const sd = A.rng() * 4 | 0, u = (A.rng() * 2 - 1) * hw; F.glow(A.rng() < .25 ? '#ffffff' : '#ffc860', .14, .9, sd < 2 ? u : (sd === 2 ? hw : -hw), y, sd < 2 ? (sd ? hw : -hw) : u); }
+        F.glow('#ffb040', 4.2, .1, 0, 2.2, 0); F.glow('#fff2c0', .9, .8, 0, 4.6, 0);
+        F.pool('#ffb040', 3.6, .3, 0, 0);
+      } },
+    market: { name: 'INDIA GATE', hw: 0.82, hd: 1.08, s: 1.25, build(A, x, z, s) { const F = A.frame(x, z, s, 0), ST = '#cc9c6c'; A.flood(0, 3.2);
+        F.box(0, 0, 0, 1.6, .06, .7, '#7a6450');
+        F.shape(archFacade(.65, 1.95, .24, .95), .46, 0, .06, -.23, ST);
+        F.box(0, 2.01, 0, 1.42, .08, .56, '#b88a5c'); F.box(0, 2.09, 0, 1.06, .3, .44, ST); F.box(0, 2.39, 0, .74, .08, .34, '#b88a5c');
+        F.cyl(0, 2.47, 0, .22, .2, .07, ST, 10); F.sph(0, 2.54, 0, .19, '#d8ac7c', { half: 1, ws: 10, hs: 4, sy: .55 });
+        F.box(0, 1.55, .235, .5, .1, .02, '#ffe0a0', { flat: 1 });
+        F.box(0, .06, .75, .3, .12, .3, '#2a2420');
+        A.flame(F.wp(0, .28, .75), .9, '#ff9a30'); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.glow('#ffb050', .35, .9, a * .3, .2, .75 + b * .3);
+        F.glow('#ffcf90', 3.2, .22, 0, 1.2, .3); F.pool('#ffb060', 3, .32, 0, .6);
+      } },
+    docks: { name: 'VICTORIA MEMORIAL', hw: 1.47, hd: 1.4, s: 1.1, build(A, x, z, s) { const F = A.frame(x, z, s, 0), WM = '#c8cad0'; A.flood(0, 2.4);
+        F.box(0, 0, 0, 2.9, .2, 1.4, '#c8c4ba'); F.box(0, .2, 0, 2.4, .55, 1.05, WM); F.box(0, .75, 0, 2.46, .05, 1.1, '#d0ccc4');
+        F.box(0, .2, .55, .86, .62, .2, WM); for (let k = 0; k < 4; k++) F.cyl(-.3 + k * .2, .2, .68, .04, .04, .55, '#e0e0e4', 8);
+        F.shape(new THREE.Shape([new THREE.Vector2(-.46, 0), new THREE.Vector2(.46, 0), new THREE.Vector2(0, .2)]), .06, 0, .82, .6, WM);
+        for (const r of [.32, .55]) for (let k = -4; k <= 4; k++) if (Math.abs(k) > 1) F.box(k * .26, r, .53, .08, .14, .01, '#fff0c8', { flat: 1 });
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { F.cyl(a * 1.05, .8, b * .38, .15, .15, .2, WM, 8); F.sph(a * 1.05, 1.0, b * .38, .16, '#d4d6dc', { half: 1, ws: 8, hs: 4, sy: 1.25 }); F.cone(a * 1.05, 1.18, b * .38, .025, .1, '#f4f2ee', 6); }
+        F.cyl(0, .8, 0, .44, .42, .32, WM, 16);
+        for (let k = 0; k < 16; k++) { const a = k / 16 * 2 * PI; F.box(Math.sin(a) * .445, .82, Math.cos(a) * .445, .04, .28, .04, '#dcdce0'); }
+        F.sph(0, 1.12, 0, .46, '#d4d6dc', { half: 1, ws: 16, hs: 6, sy: 1.15 });
+        F.cyl(0, 1.64, 0, .1, .08, .18, WM, 8); F.sph(0, 1.82, 0, .09, '#f4f2ee', { half: 1, ws: 8, hs: 3 });
+        F.beam([0, 1.88, 0], [0, 2.1, 0], .05, '#2a2a2a'); F.beam([0, 2.04, 0], [-.11, 2.14, -.03], .025, '#2a2a2a'); F.beam([0, 2.04, 0], [.11, 2.14, -.03], .025, '#2a2a2a');
+        F.box(0, .0, 1.15, 1.5, .02, .45, '#153a5a', { flat: 1 }); F.glow('#9fd0ff', 1.6, .25, 0, .05, 1.15);
+        F.glow('#dce8ff', 3.2, .1, 0, 1.1, .4); F.pool('#dce8ff', 3.2, .2, 0, .6);
+        for (let k = 0; k < 7; k++) F.glow('#e8f0ff', .35, .45, -1.2 + k * .4, .12, .78);
+      } },
+    projects: { name: 'BRANDENBURG GATE', hw: 1.32, hd: 0.5, s: 1.2, build(A, x, z, s) { const F = A.frame(x, z, s, 0), ST = '#dccca4'; A.flood(0, 1.6);
+        F.box(0, 0, 0, 2.6, .06, .76, '#8a826e');
+        const XS = [-1.05, -.63, -.21, .21, .63, 1.05];
+        for (const cx of XS) { for (const cz of [-.24, .24]) F.cyl(cx, .06, cz, .07, .062, .8, ST, 10); F.box(cx, .06, 0, .1, .78, .4, '#c8b890'); }
+        F.box(0, .86, 0, 2.5, .15, .66, ST); F.box(0, .93, .335, 2.4, .03, .01, '#fff0c0', { flat: 1 });
+        F.box(0, 1.01, 0, 1.3, .2, .52, ST); F.box(0, 1.21, 0, .92, .06, .44, '#c8b890');
+        const Q = '#4a6e5e'; F.box(0, 1.27, -.02, .16, .12, .12, Q);
+        for (let k = 0; k < 4; k++) { const hx = (k - 1.5) * .08; F.box(hx, 1.27, .12, .045, .08, .2, Q); F.box(hx, 1.33, .22, .04, .06, .06, Q, { rx: -.5 }); }
+        F.beam([0, 1.33, -.02], [0, 1.55, -.02], .04, Q); F.beam([.04, 1.4, -.02], [.06, 1.68, -.02], .015, Q); F.box(.06, 1.68, -.02, .07, .05, .02, Q);
+        F.glow('#ffe6b0', 3.4, .14, 0, .7, .45); for (let k = 0; k < 6; k++) F.glow('#fff0c8', .34, .5, XS[k], .08, .52); F.pool('#ffe6b0', 3.4, .3, 0, .6);
+      } },
+    financial: { name: 'TOKYO TOWER', hw: 0.86, hd: 0.86, s: 1.12, build(A, x, z, s) { const F = A.frame(x, z, s, 0); A.flood(0, 5);
+        const band = y => Math.floor(y / .42) % 2 ? '#f4eee6' : '#ff5a16';
+        F.box(0, 0, 0, 1.7, .3, 1.7, '#2a2e38'); for (const [ry, px, pz] of [[0, 0, .86], [PI / 2, .86, 0]]) F.box(px, .06, pz, ry ? .01 : 1.5, .16, ry ? 1.5 : .01, '#9fe3ff', { flat: 1 });
+        lattice(F, [[.3, .82], [.8, .64], [1.3, .5], [1.8, .38]], band, .08);
+        F.box(0, 1.8, 0, .9, .26, .9, '#c8c4bc'); F.box(0, 1.87, 0, .92, .08, .92, '#e8c890', { flat: 1 });
+        lattice(F, [[2.06, .33], [2.6, .23], [3.1, .15]], band, .065);
+        F.box(0, 3.1, 0, .34, .12, .34, '#e8c890', { flat: 1 });
+        lattice(F, [[3.22, .13], [3.7, .065]], band, .05, { noX: 1 });
+        for (let k = 0; k < 5; k++) F.cyl(0, 3.7 + k * .18, 0, .045 - k * .006, .04 - k * .006, .18, k % 2 ? '#f4eee6' : '#ff5a16', 6);
+        F.blink(0, 4.62, 0, .55);
+        for (let k = 0; k < 60; k++) { const y = .3 + A.rng() * 3.3, hw = y < 1.8 ? .82 - (y - .3) * .29 : .33 - (y - 2.06) * .17; const sd = A.rng() * 4 | 0, u = (A.rng() * 2 - 1) * hw; F.glow('#ffa050', .16, .9, sd < 2 ? u : (sd === 2 ? hw : -hw), y, sd < 2 ? (sd ? hw : -hw) : u); }
+        F.glow('#ff7a30', 4, .16, 0, 1.9, 0); F.glow('#fff2d0', 1.0, .25, 0, 1.92, .5); F.pool('#ff7a30', 3.4, .32, 0, 0);
+      } },
+    bridges: { name: 'TRANSAMERICA', hw: 0.72, hd: 0.72, s: 1.25, build(A, x, z, s) { const F = A.frame(x, z, s, 0); A.flood(0, 4.4);
+        F.box(0, 0, 0, 1.4, .08, 1.4, '#3a3e46');
+        F.cone(0, .08, 0, .76, 4.3, '#a8aaa8', 4, { ry: PI / 4 });
+        for (const a of [-1, 1]) F.box(a * .2, 2.55, 0, .12, .9, .26, '#d0cec6');
+        for (let k = 0; k < 9; k++) { const y = .35 + k * .38, hw = .54 * (1 - (y - .08) / 4.3); F.box(0, y, hw + .005, hw * 1.7, .03, .01, '#fff0c8', { flat: 1 }); }
+        A.blink(x, 4.42, z, .5); F.glow('#ffffff', 1.2, .2, 0, 3.9, 0); F.glow('#dce8ff', 2.4, .1, 0, 1.4, .3);
+      } },
+    kingpin: { name: 'COLOSSEUM', hw: 1.76, hd: 1.36, s: 1.1, build(A, x, z, s) { const F = A.frame(x, z, s, 0), rx = 1.55, rz = 1.2, RH = .36; A.flood(0, 2);
+        const AM = A.archMat();
+        const wall = (t0, t1, rows, kx, kz) => { const n = Math.max(2, Math.round(40 * (t1 - t0) / (2 * PI))), g = new THREE.CylinderGeometry(1, 1, rows * RH, n, 1, true, t0, t1 - t0).translate(0, rows * RH / 2, 0), uv = g.attributes.uv; for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) * n, uv.getY(q) * rows); F.put(g, 0, .06, 0, '#ffffff', { sx: kx, sz: kz, mat: AM, smooth: 1 }); };
+        F.cyl(0, 0, 0, 1, 1, .06, '#5a4a38', 32, { sx: rx * 1.12, sz: rz * 1.12 });
+        wall(.62 * PI, 1.38 * PI, 4, rx, rz); wall(.5 * PI, .62 * PI, 3, rx, rz); wall(1.38 * PI, 1.5 * PI, 3, rx, rz); wall(-.5 * PI, .5 * PI, 2, rx, rz);
+        wall(0, 2 * PI, 3, rx * .82, rz * .8);
+        const ring = (y, r0, r1, c) => F.put(new THREE.RingGeometry(r0, r1, 32).rotateX(-PI / 2), 0, y, 0, c, { sx: rx, sz: rz });
+        ring(1.14, .7, .82, '#8a6a48'); ring(.86, .58, .7, '#6a5038'); ring(.58, .47, .58, '#5a4430'); ring(.07, 0, .47, '#7a6040');
+        for (let k = 0; k < 18; k++) { const a = -.5 * PI + k / 17 * PI; F.glow('#ffb050', .9, .45, Math.sin(a) * rx * 1.08, .12, Math.cos(a) * rz * 1.08); }
+        F.glow('#ffc070', 4, .2, 0, .8, 0); F.pool('#ffb050', 4.4, .3, 0, .4);
+      } },
+    uptown: { name: 'BIG BEN', hw: .48, hd: .48, s: 1.15, build(A, x, z, s) { const F = A.frame(x, z, s, 0), ST = '#c8a868', RIB = '#a8884c'; A.flood(0, 5);
+        F.box(0, 0, 0, .64, 2.9, .64, ST);
+        for (const k of [-.2, 0, .2]) { F.box(k, 0, .33, .035, 2.86, .03, RIB); F.box(.33, 0, k, .03, 2.86, .035, RIB); }
+        for (let r = 0; r < 6; r++) F.box(0, .5 + r * .4, .325, .26, .04, .015, '#ffd890', { flat: 1 });
+        F.box(0, 2.9, 0, .8, .8, .8, ST); F.box(0, 3.7, 0, .86, .06, .86, RIB);
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { F.box(a * .4, 2.9, b * .4, .07, .8, .07, RIB); F.cone(a * .4, 3.76, b * .4, .04, .32, RIB, 4); }
+        for (const [ry, px, pz] of [[0, 0, .412], [PI / 2, .412, 0]]) for (let k = 0; k < 12; k++) { const a = k / 12 * 2 * PI, ox = Math.sin(a) * .25, oy = Math.cos(a) * .25; F.box(ry ? px + .003 : ox, 3.29 + oy, ry ? ox : pz + .003, ry ? .006 : .025, .025, ry ? .025 : .006, '#3a2a10', { flat: 1 }); }
+        for (const [ry, px, pz] of [[0, 0, .405], [PI / 2, .405, 0], [PI, 0, -.405], [-PI / 2, -.405, 0]]) {
+          F.disc(px, 3.3, pz, .3, '#e8d8a8', { ry, flat: 1, seg: 20 }); F.put(new THREE.RingGeometry(.3, .345, 20), px, 3.3, pz, '#e8b84a', { ry, flat: 1 });
+        }
+        F.beam([0, 3.3, .412], [.0, 3.51, .412], .022, '#151515', { flat: 1 }); F.beam([0, 3.3, .412], [.14, 3.24, .412], .026, '#151515', { flat: 1 });
+        F.glow('#fff0c0', 1.0, .22, 0, 3.3, .45); F.glow('#fff0c0', .8, .15, .45, 3.3, 0);
+        F.box(0, 3.76, 0, .62, .42, .62, '#bca060'); for (const k of [-.15, .15]) F.box(k, 3.84, .315, .1, .24, .01, '#ffe8a8', { flat: 1 });
+        F.cone(0, 4.18, 0, .46, 1.0, '#4a4e5a', 4, { ry: PI / 4 });
+        for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.cone(a * .31, 4.18, b * .31, .05, .32, '#d8b050', 6);
+        F.beam([0, 5.1, 0], [0, 5.5, 0], .03, '#e8c060'); F.glow('#ffffff', .6, .7, 0, 4.1, 0);
+    } }
   };
 
   W.buildCity = function (scene, L, seed, shadows) {
@@ -1064,6 +1118,7 @@
     }
     const parkedB = new Batch(W.boxG, std('#ffffff', { roughness: .4, metalness: .4 })), cabB = new Batch(W.boxG, std('#0c1018', { roughness: .2, metalness: .6, emissive: '#1a2a44', emissiveIntensity: .25 }));
     const CARCOL = TH.cars || ['#c0392b', '#d8d8d8', '#2e86c1', '#1b1b1f', '#d4ac0d', '#5d6d7e', '#7d3c98', '#e8e8e0'];
+    const FRONTS = [], BLDS = [], TOPS = [];   /* recorded for the detail/dressing pass */
     const faceOf = (dx, dz) => Math.abs(dz) >= Math.abs(dx) ? (dz >= 0 ? 'z' : '-z') : (dx > 0 ? 'x' : '-x');
 
     /* ---------- buildings ---------- */
@@ -1086,6 +1141,7 @@
       const sx = face === 'x' ? 1 : face === '-x' ? -1 : 0, sz = face === 'z' ? 1 : face === '-z' ? -1 : 0;
       const fx = x + sx * (w / 2 + .004), fz = z + sz * (d / 2 + .004);
       MG.wall(STORE, fx, y0, fz, fl, .12, face, [u0, 0, u0 + fl, 1]);
+      FRONTS.push({ x, z, w, d, y0, face, col, fl });
       if (sz) neonBox(hex(col, .8), x, y0 + .135, fz + sz * .03, fl, .014, .06); else neonBox(hex(col, .8), fx + sx * .03, y0 + .135, z, .06, .014, fl);
       const px = x + sx * (w / 2 + .3), pz = z + sz * (d / 2 + .3);
       poolAt(col, .9, .22, px, pz, sz ? .6 : 1.1);
@@ -1132,6 +1188,7 @@
       shell(F, sx, sz, sw, sd, y0 + ph, h1, { vref: y0 });
       let tw = sw, td = sd, top = y0 + ph + h1;
       if (setback) { tw = sw * (.6 + rng() * .2); td = sd * (.6 + rng() * .2); const h2 = (h - ph) * .28; shell(F, sx, sz, tw, td, top, h2, { vref: y0 }); top += h2; }
+      TOPS.push({ x: sx, z: sz, w: tw, d: td, top });
       if (rng() < .75) crown(sx, sz, tw, td, top + .035, pick(TH.crown || ['#9fe3ff'], rng));
       if (tw > .45 && td > .45 && rng() < .4) {
         const s = Math.min(tw, td) * .82; padB.add(sx, top + .042, sz, 0, s, 1, s);
@@ -1156,7 +1213,8 @@
       if (w < .18 || d < .18) return;
       const y0 = o.y == null ? .08 : o.y, kh = o.kind ? [o.kind, o.h] : pickKH(w, d), kind = kh[0], h = kh[1];
       if (y0 < .2) MINI.b.push([x, z, w, d, h, kind]);
-      const F = skinOf(o.style || (kind === 'ware' ? (rng() < .6 ? 'warehouse' : 'rust') : kind === 'slab' ? 'concrete' : styleOf()));
+      const st = o.style || (kind === 'ware' ? (rng() < .6 ? 'warehouse' : 'rust') : kind === 'slab' ? 'concrete' : styleOf()), F = skinOf(st);
+      if (y0 < .2) BLDS.push({ x, z, w, d, y0, h, kind, st, face, F });
       if (kind === 'tower') return tower(x, z, w, d, h, face, y0, F);
       if (kind === 'ware') {
         shell(F, x, z, w, d, y0, h, { parapet: false });
@@ -1236,6 +1294,38 @@
       }
     }
 
+    /* ---------- in-map monument: one city block, lower-middle of the map, away from the start, open streets ---------- */
+    const LMIN = CITY_IN[TK];
+    let LMK = null;
+    if (LMIN) {
+      let best = -1e9;
+      for (let i = 0; i < NX; i++) for (let j = Math.floor(NZ * .3); j <= NZ - 3; j++) {
+        if (j === RB) continue;
+        const bw = gx(i + 1) - gx(i) - .8, bd = gz(j + 1) - gz(j) - .8;
+        const cl = ['h' + i + ',' + j, 'h' + i + ',' + (j + 1), 'v' + i + ',' + j, 'v' + (i + 1) + ',' + j].filter(e => M.closed.has(e)).length;
+        const fit = Math.min(bw / (2 * LMIN.hw), bd / (2 * LMIN.hd), LMIN.s);
+        const sc = -cl * 3 + fit * 4 - Math.abs(j - NZ * .6) * .6 - Math.abs(i + .5 - NX / 2) * .35;
+        if (sc > best) { best = sc; LMK = i + ',' + j; }
+      }
+    }
+    /* the plaza under the monument: paving, lawn beds, bollards along the kerb, corner floodlights */
+    function plaza(cx, cz, bw, bd) {
+      box('#3a3a40', cx, .05, cz, bw - .08, .1, bd - .08);
+      box('#4a4850', cx, .055, cz, bw - .3, .1, bd - .3);
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        box('#13301f', cx + a * (bw / 2 - .2), .11, cz + b * (bd / 2 - .2), .26, .03, .26);
+        tree(cx + a * (bw / 2 - .2), cz + b * (bd / 2 - .2), .13, .12);
+        poleB.add(cx + a * (bw / 2 - .07), .2, cz + b * (bd / 2 - .07), 0, .025, .4, .025); glowAt('#fff0d0', .5, .8, cx + a * (bw / 2 - .07), .41, cz + b * (bd / 2 - .07));
+      }
+      for (const [ax, n, len] of [['x', 0, bw], ['z', 0, bd]]) {
+        const cnt = Math.max(3, Math.round(len / .22));
+        for (let k = 1; k < cnt; k++) { const u = -len / 2 + len * k / cnt; if (Math.abs(u) < .25) continue;
+          for (const sg of [-1, 1]) { const x = ax === 'x' ? cx + u : cx + sg * (bw / 2 - .05), z = ax === 'x' ? cz + sg * (bd / 2 - .05) : cz + u;
+            box('#8a8a90', x, .14, z, .03, .08, .03); if (k % 2 === 0) glowAt('#ffe0b0', .16, .7, x, .19, z); } }
+      }
+      poolAt('#ffd8a0', Math.min(bw, bd) * 1.2, .3, cx, cz);
+    }
+
     /* ---------- blocks ---------- */
     const blockR = {};
     const kerb = (cx, cz, bw, bd) => { box('#3b4152', cx, .035, cz, bw + .06, .07, bd + .06); MG.box({ x: cx, z: cz, y: 0, w: bw - .04, h: .08, d: bd - .04, side: null, top: WALK, tt: .5 }); };
@@ -1246,6 +1336,7 @@
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, bw = x1 - x0, bd = z1 - z0;
       blockR[i + ',' + j] = { x0, x1, z0, z1 };
       kerb(cx, cz, bw, bd);
+      if (i + ',' + j === LMK) { plaza(cx, cz, bw, bd); continue; }
       const r = rng();
       if (r < TH.park) {
         const pt = TH.parkType || 'trees';
@@ -1283,19 +1374,21 @@
     }
 
     /* superblocks: build over closed streets between two blocks */
-    if (MERGE) for (const e of M.closed) {
+    /* every closed street (all cities) is built over by a full-height building bridging the two blocks.
+       It stops .8 short of each junction so the striped barrier + no-entry sign at each mouth stay in front of it. */
+    for (const e of M.closed) {
       if (inRiver(e)) continue;
       const [a, b] = e.slice(1).split(',').map(Number), hz = e[0] === 'h';
-      const A = hz ? blockR[a + ',' + (b - 1)] : blockR[(a - 1) + ',' + b], B = hz ? blockR[a + ',' + b] : blockR[a + ',' + b];
-      if (!A || !B) continue;
-      const x0 = hz ? Math.max(A.x0, B.x0) : A.x1 - .08, x1 = hz ? Math.min(A.x1, B.x1) : B.x0 + .08;
-      const z0 = hz ? A.z1 - .08 : Math.max(A.z0, B.z0), z1 = hz ? B.z0 + .08 : Math.min(A.z1, B.z1);
-      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-      kerb(cx, cz, w + (hz ? 0 : -.06), d + (hz ? -.06 : 0));
-      const r = rng(), iw = hz ? w - .22 : w, id = hz ? d : d - .22;
-      if (r < .55) bld(cx, cz, iw, id, cx, cz);                     // a building bridging both blocks
-      else if (r < .75) { box('#13301f', cx, .05, cz, iw, .1, id); for (let k = 0; k < 3; k++) tree(cx + (hz ? (k - 1) * iw * .32 : 0), cz + (hz ? 0 : (k - 1) * id * .32), .17, .1); }
-      else parking(cx, cz, iw, id);
+      const A = hz ? blockR[a + ',' + (b - 1)] : blockR[(a - 1) + ',' + b], B = blockR[a + ',' + b];
+      const u0 = (hz ? gx(a) : gz(b)) + .8, u1 = (hz ? gx(a + 1) : gz(b + 1)) - .8, c = hz ? gz(b) : gx(a);
+      if (u1 - u0 < .3) continue;
+      /* across the street: from block A's far kerb to block B's (or just the road strip at the map edge / river) */
+      const c0 = A && B ? (hz ? A.z1 - .08 : A.x1 - .08) : c - .48, c1 = A && B ? (hz ? B.z0 + .08 : B.x0 + .08) : c + .48;
+      const cx = hz ? (u0 + u1) / 2 : (c0 + c1) / 2, cz = hz ? (c0 + c1) / 2 : (u0 + u1) / 2, w = hz ? u1 - u0 : c1 - c0, d = hz ? c1 - c0 : u1 - u0;
+      kerb(cx, cz, w + .1, d + .1);
+      const h = Math.max(.48, TH.h[0] + rng() * (Math.min(1.05, TH.h[1]) - TH.h[0]) * 1.1);
+      if (rng() < .1 && w > .5 && d > .5) { box('#13301f', cx, .05, cz, w - .06, .1, d - .06); for (let k = 0; k < 3; k++) tree(cx + (hz ? (k - 1) * w * .3 : 0), cz + (hz ? 0 : (k - 1) * d * .3), .2, .1); }
+      else bld(cx, cz, w, d, cx, cz, { kind: TH.ware && rng() < .5 ? 'ware' : 'mid', h: TH.ware ? Math.max(.42, h * .8) : h });
     }
 
     /* closed streets: themed blockers */
@@ -1312,7 +1405,7 @@
         continue;
       }
       const type = TH.closed;
-      if (MERGE) continue;   /* built over: see superblocks above */
+      if (type) continue;   /* built over in every city: see superblocks above (old themed blockers kept below, unused) */
       if (type === 'roadworks') {
         box('#2f2923', cx, .03, cz, hz ? SL - .8 : .78, .06, hz ? .78 : SL - .8);
         for (const s of [-1, 1]) {
@@ -1404,7 +1497,7 @@
         const off = crossHalf + .05, wid = halfW(e) * 2 - .06;
         crossB.add(gx(i) + d.x * off, .012, gz(j) + d.z * off, d.x ? Math.PI / 2 : 0, wid, 1, .18);
       }
-      if (d.x > 0 || d.z > 0) openEdges.push({ x: (gx(i) + gx(i + d.x)) / 2, z: (gz(j) + gz(j + d.z)) / 2, hz: hzE, river: RB >= 0 && d.z > 0 && j === RB, alley: alley.has(e), ave: isAve(e) });
+      if (d.x > 0 || d.z > 0) openEdges.push({ x: (gx(i) + gx(i + d.x)) / 2, z: (gz(j) + gz(j + d.z)) / 2, hz: hzE, river: RB >= 0 && d.z > 0 && j === RB, alley: alley.has(e), ave: isAve(e), i, j });
     }
     for (const e of openEdges) {
       if (e.river || rng() > .45) continue;
@@ -1474,7 +1567,7 @@
       if (isAveJ(j)) sides.push(['z', R.z0 + .1, R.x0, R.x1, -1]); if (isAveJ(j + 1)) sides.push(['z', R.z1 - .1, R.x0, R.x1, 1]);
       for (const [ax, c, lo, hi, sg] of sides) {
         const n = Math.max(2, Math.round((hi - lo) / .5));
-        for (let k = 0; k < n; k++) { const u = lo + .22 + (hi - lo - .44) * (k / (n - 1)); if (k % 2) continue; if (ax === 'x') tree(c, u, .11, .08); else tree(u, c, .11, .08); }
+        for (let k = 0; k < n; k++) { const u = lo + .22 + (hi - lo - .44) * (k / (n - 1)); if (k % 2) continue; const tx = ax === 'x' ? c : u, tz = ax === 'x' ? u : c; tree(tx, tz, .11, .08); box('#5a5a62', tx, .1, tz, .12, .04, .12); box('#1a2a18', tx, .121, tz, .1, .004, .1); }
         const m = (lo + hi) / 2; if (ax === 'x') lamp(c, m, .6, sg, 0, 1.8); else lamp(m, c, .6, 0, sg, 1.8);
       }
     }
@@ -1591,6 +1684,8 @@
       return {
         wp, put,
         box: (x, y, z, w, h, d, col, o) => put(UBOX, x, y, z, col, Object.assign({}, o, { sx: w, sy: h, sz: d, smooth: 1 })),
+        /* a single 2-triangle panel, lying flat (facing +y) unless rotated with o.rx / o.ry */
+        quad: (x, y, z, w, d, col, o) => put(UQUAD, x, y, z, col, Object.assign({}, o, { sx: w, sz: d, smooth: 1 })),
         cyl: (x, y, z, rb, rt, h, col, seg, o) => put(new THREE.CylinderGeometry(rt, rb, h, seg || 12, 1).translate(0, h / 2, 0), x, y, z, col, o),
         cone: (x, y, z, r, h, col, seg, o) => put(new THREE.ConeGeometry(r, h, seg || 8).translate(0, h / 2, 0), x, y, z, col, o),
         sph: (x, y, z, r, col, o) => { o = o || {}; put(new THREE.SphereGeometry(r, o.ws || 12, o.hs || 8, 0, 2 * Math.PI, 0, o.half ? Math.PI / 2 : Math.PI), x, y, z, col, o); },
@@ -1602,7 +1697,7 @@
         blink: (x, y, z, size) => { const p = wp(x, y, z); blinkAt(p.x, p.y, p.z, size); }
       };
     }
-    const zoneR = (x0, x1, z0, z1) => { zones.push({ x0, x1, z0, z1 }); if (x1 > -HX - .75 && x0 < HX + .75 && z1 > -HZ - .75 && z0 < HZ + .75) MINI.b.push([(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 2, 'tower']); };
+    const zoneR = (x0, x1, z0, z1) => { if (LMA.inMap) return; zones.push({ x0, x1, z0, z1 }); if (x1 > -HX - .75 && x0 < HX + .75 && z1 > -HZ - .75 && z0 < HZ + .75) MINI.b.push([(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 2, 'tower']); };
     const inZone = (x, z, w, d) => zones.some(Z => x + w / 2 > Z.x0 && x - w / 2 < Z.x1 && z + d / 2 > Z.z0 && z - d / 2 < Z.z1);
     const LMA = {
       HX, HZ, NX, NZ, TH, rng, blockR, frame, edifice, glowAt, streakAt,
@@ -1633,6 +1728,347 @@
       }
     };
     if (CITY_LM[TK]) CITY_LM[TK](LMA);
+    if (LMIN && LMK) {
+      const R = blockR[LMK], cx = (R.x0 + R.x1) / 2, cz = (R.z0 + R.z1) / 2, bw = R.x1 - R.x0, bd = R.z1 - R.z0;
+      const s = Math.min(LMIN.s, (bw - .36) / (2 * LMIN.hw), (bd - .36) / (2 * LMIN.hd));
+      LMA.inMap = true; LMIN.build(LMA, cx, cz, s); LMA.inMap = false;
+      MINI.landmark = { x: cx, z: cz, w: bw, d: bd, name: LMIN.name };
+      W.map.landmark = MINI.landmark;
+    }
+
+    /* =====================================================================
+       Detail + city dressing pass. Skipped when HT.settings.quality === 'low' (the one quality switch).
+       Ledges, cornices, window sills, balconies, fire escapes, rooftop clutter, shop awnings,
+       street furniture, traffic lights, manholes, lane arrows, tram/cable tracks, overhead wires,
+       per-city sidewalk props and city vehicles queued outside the border barricade.
+       Everything is merged into the existing meshes (vertex coloured / baked) except one wire LineSegments.
+       Nothing is placed on a playable road: props sit on sidewalks, roofs, walls or outside the barricade.
+       ===================================================================== */
+    if (HT.settings.quality !== 'low') {
+      LMA.flood(0, 1.6); MARK.side = THREE.DoubleSide;
+      const inMap = (x, z) => Math.abs(x) < HX + .3 && Math.abs(z) < HZ + .3;
+      const P = (x, z, ry) => frame(x, z, 1, ry || 0);
+      const ryOf = f => f === 'z' ? 0 : f === '-z' ? PI : f === 'x' ? PI / 2 : -PI / 2;
+      const faceAt = (b, f) => { const sx = f === 'x' ? 1 : f === '-x' ? -1 : 0, sz = f === 'z' ? 1 : f === '-z' ? -1 : 0; return { cx: b.x + sx * b.w / 2, cz: b.z + sz * b.d / 2, len: sz ? b.w : b.d, ry: ryOf(f) }; };
+      const RHT = !/^(harbor|market|uptown|docks|financial)$/.test(TK);   /* India, UK, Japan drive on the left */
+      const CK = TK, Y = .08;
+      const wires = [];
+      const sag = (ax, ay, az, bx, by, bz, s, n) => { let px = ax, py = ay, pz = az; for (let q = 1; q <= n; q++) { const u = q / n, x = ax + (bx - ax) * u, y = ay + (by - ay) * u - s * 4 * u * (1 - u), z = az + (bz - az) * u; wires.push(px, py, pz, x, y, z); px = x; py = y; pz = z; } };
+
+      /* ---------- vehicles (local: length along +z, origin on the ground) ---------- */
+      const lights = (F, L, hy) => { F.glow('#fff2c8', .14, .7, -.04, hy, L / 2 + .01); F.glow('#fff2c8', .14, .7, .04, hy, L / 2 + .01); F.glow('#ff2a20', .1, .7, -.045, hy, -L / 2 - .01); F.glow('#ff2a20', .1, .7, .045, hy, -L / 2 - .01); };
+      const wheels = (F, W2, L, r) => { for (const a of [-1, 1]) for (const b of [-1, 1]) F.box(a * W2 / 2, 0, b * L * .32, .02, r * 2, r * 2, '#0c0c0e'); };
+      const car = (F, body, roof, o) => {
+        o = o || {}; const L = o.L || .27, Wd = o.W || .13, H = o.H || .05;
+        wheels(F, Wd, L, .02);
+        F.box(0, .015, 0, Wd, H, L, body); F.box(0, .015 + H, -L * .06, Wd * .88, .038, L * .55, '#1c2632'); F.box(0, .053 + H, -L * .06, Wd * .86, .01, L * .5, roof || body);
+        F.box(0, .02, L / 2, Wd * .9, .015, .006, '#c8c8c0', { flat: 1 });
+        if (o.sign) F.box(0, .063 + H, -L * .06, .045, .018, .025, o.sign, { flat: 1 });
+        lights(F, L, .045);
+      };
+      const bus = (F, body, band, decks, roof) => {
+        const L = .66, Wd = .17, H = decks > 1 ? .3 : .17;
+        wheels(F, Wd, L, .025);
+        F.box(0, .02, 0, Wd, H, L, body);
+        for (let k = 0; k < decks; k++) F.box(0, .075 + k * .13, 0, Wd + .004, .05, L - .06, band, { flat: 1 });
+        F.box(0, .02 + H, 0, Wd - .01, .01, L - .02, roof || body);
+        F.box(0, .06, L / 2 + .002, Wd - .02, .07, .004, '#ffe8b0', { flat: 1 }); lights(F, L, .05);
+        F.glow('#ffd890', .5, .25, 0, H * .6, 0);
+      };
+      const auto = (F, low, top) => {
+        F.box(0, 0, .06, .02, .04, .04, '#0c0c0e'); for (const a of [-1, 1]) F.box(a * .05, 0, -.04, .02, .04, .04, '#0c0c0e');
+        F.box(0, .015, 0, .11, .06, .16, low); F.box(0, .075, -.01, .12, .06, .15, top);
+        F.box(0, .05, .07, .09, .045, .006, '#1c2632'); F.glow('#fff2c8', .13, .7, 0, .05, .09);
+      };
+      const rickshaw = F => {   /* Kolkata hand-pulled rickshaw: two tall wheels, seat, hood, shafts */
+        for (const a of [-1, 1]) { F.cyl(a * .065, .055, -.01, .05, .05, .01, '#3a2a1a', 10, { rz: a * PI / 2 }); F.cyl(a * .065, .055, -.01, .012, .012, .012, '#8a6a3a', 6, { rz: a * PI / 2 }); }
+        F.box(0, .06, -.01, .11, .025, .07, '#8a1c1c'); F.box(0, .085, -.045, .11, .06, .012, '#7a1818'); F.box(0, .14, -.035, .12, .01, .05, '#2a2a2a');
+        for (const a of [-1, 1]) F.beam([a * .045, .065, .02], [a * .045, .025, .2], .008, '#6a4a2a');
+      };
+      const tram = (F, body, band, roof) => {
+        const L = .9; wheels(F, .17, L, .02);
+        F.box(0, .02, 0, .19, .09, L, body); F.box(0, .11, 0, .192, .06, L - .06, band, { flat: 1 }); F.box(0, .17, 0, .19, .03, L, roof);
+        F.beam([0, .2, -.1], [.05, .28, 0], .006, '#2a2a2a'); F.beam([.05, .28, 0], [0, .34, .1], .006, '#2a2a2a');
+        lights(F, L, .06); F.glow('#ffd890', .6, .25, 0, .12, 0);
+      };
+      const cablecar = F => {
+        const L = .46; wheels(F, .14, L, .02);
+        F.box(0, .02, 0, .16, .07, L, '#a01c18'); F.box(0, .09, 0, .15, .08, L - .08, '#e8dcc0'); F.box(0, .11, 0, .154, .04, L - .12, '#ffd890', { flat: 1 });
+        for (const b of [-1, 1]) F.box(0, .09, b * (L / 2 - .03), .15, .08, .06, '#a01c18');
+        F.box(0, .17, 0, .19, .015, L + .04, '#4a3a2e'); F.box(0, .185, 0, .06, .02, .1, '#e8dcc0');
+        lights(F, L, .06); F.glow('#ffd890', .5, .3, 0, .12, 0);
+      };
+      const vespa = (F, col, dx, y0) => {
+        dx = dx || 0; y0 = y0 || 0;
+        F.box(dx, y0, .035, .012, .03, .03, '#0c0c0e'); F.box(dx, y0, -.035, .012, .03, .03, '#0c0c0e');
+        F.box(dx, y0 + .02, -.01, .035, .03, .08, col); F.box(dx, y0 + .02, .04, .03, .05, .012, col); F.box(dx, y0 + .05, -.015, .028, .01, .045, '#1a1a1a');
+        F.beam([dx - .025, y0 + .075, .04], [dx + .025, y0 + .075, .04], .006, '#c8c8c8');
+      };
+      const CAB = { cab: (F, r) => car(F, '#f2c200', '#f2c200', { sign: '#fff4b0' }),
+        car: (F, r) => { const c = pick(CARCOL.filter(c => c !== '#f2c200') .concat(['#d8d8d8', '#5d6d7e']), r); car(F, c); },
+        kaali: F => car(F, '#151515', '#f2c200', { L: .25 }),
+        amby: F => car(F, '#f0c020', '#f0c020', { L: .26, H: .058 }),
+        black: F => car(F, '#141416', '#141416', { H: .06, sign: '#ffb030' }),
+        tokyo: (F, r) => car(F, rng() < .5 ? '#1d3d2a' : '#e8e4d8', null, { sign: '#ffe060', L: .25 }),
+        fiat: (F, r) => car(F, pick(['#e8e0c8', '#8ab0c8', '#c84a3a', '#d8c060', '#9ac0a0'], r), null, { L: .19, W: .115, H: .045 }),
+        trabi: (F, r) => car(F, pick(['#c8d0b0', '#8ab0c8', '#e0d8c0', '#7a8a6a'], r), '#e8e8e0', { L: .22, W: .12 }),
+        auto: F => auto(F, '#1f7a35', '#f2c200'), autoM: F => auto(F, '#151515', '#f2c200'),
+        rick: F => rickshaw(F), vespa: (F, r) => { for (const a of [-1, 1]) vespa(F, pick(['#e8e0c8', '#7ab0c8', '#c84a3a', '#b8d8a8'], r), a * .035); },
+        mta: F => bus(F, '#e8e8f0', '#2a5ab0', 1), best: F => bus(F, '#b81c1c', '#e8d8a0', rng() < .35 ? 2 : 1), dtc: F => bus(F, '#2a8a3a', '#d8c070', 1),
+        london: F => bus(F, '#d0182e', '#e8c070', 2), wbus: F => bus(F, '#e8a020', '#2a4a8a', 1), bvg: F => bus(F, '#f0c000', '#3a3a3a', 2), rbus: F => bus(F, '#d8dcd0', '#2a7a4a', 1),
+        tbus: F => bus(F, '#e8e8e0', '#2a8a5a', 1), atac: F => bus(F, '#c8501c', '#e8d8b0', 1), muni: F => bus(F, '#c8c8c0', '#a01c18', 1),
+        ktram: F => tram(F, '#e8e4d8', '#d8b060', '#3a6ab0'), btram: F => tram(F, '#f0c000', '#ffe0a0', '#e8e0c0'), cable: F => cablecar(F) };
+      const LEN = { mta: .7, best: .7, dtc: .7, london: .7, wbus: .7, bvg: .7, rbus: .7, tbus: .7, atac: .7, muni: .7, ktram: .94, btram: .94, cable: .5, fiat: .21, auto: .18, autoM: .18, rick: .24, vespa: .1 };
+      const FLEET = {
+        downtown: ['cab', 'cab', 'cab', 'cab', 'car', 'car', 'mta'], harbor: ['kaali', 'kaali', 'kaali', 'best', 'autoM', 'autoM', 'car'],
+        oldtown: ['car', 'car', 'fiat', 'car', 'rbus'], market: ['auto', 'auto', 'auto', 'auto', 'car', 'car', 'dtc'],
+        uptown: ['black', 'black', 'black', 'london', 'car', 'car'], docks: ['amby', 'amby', 'amby', 'amby', 'rick', 'rick', 'ktram', 'wbus'],
+        projects: ['trabi', 'trabi', 'car', 'car', 'car', 'bvg', 'btram'], financial: ['tokyo', 'tokyo', 'tokyo', 'car', 'car', 'tbus'],
+        bridges: ['car', 'car', 'car', 'cab', 'cable', 'muni'], kingpin: ['fiat', 'fiat', 'fiat', 'vespa', 'vespa', 'car', 'atac'] }[CK] || ['car'];
+      /* queues of city traffic just outside the barricade on every side (never inside the playable grid) */
+      {
+        const off = .93;
+        const lanes = [['x', HX + off, -HZ - .3, HZ + .3, RHT ? PI : 0], ['x', -HX - off, -HZ - .3, HZ + .3, RHT ? 0 : PI], ['z', HZ + off, -HX - .3, HX + .3, RHT ? -PI / 2 : PI / 2], ['z', -HZ - off, -HX - .3, HX + .3, RHT ? PI / 2 : -PI / 2]];
+        for (const [ax, c, lo, hi, ry] of lanes) {
+          let u = lo + rng() * .4;
+          while (u < hi) {
+            const kind = pick(FLEET, rng), L = LEN[kind] || .28, m = u + L / 2, x = ax === 'x' ? c : m, z = ax === 'x' ? m : c;
+            u += L + .12 + rng() * .5;
+            if (m + L / 2 > hi) break;
+            if (inZone(x, z, ax === 'x' ? .2 : L, ax === 'x' ? L : .2)) continue;
+            if (RB >= 0 && ax === 'x' && z > riverZ0 - .3 && z < riverZ1 + .3) continue;
+            if (WS && ax === 'x' && Math.sign(c) === WS) continue;
+            CAB[kind](P(x, z, ry), rng);
+          }
+        }
+      }
+
+      W._dbg = W._dbg || []; W._dbg.push([0, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
+      /* ---------- buildings: cornice, ledges, sills, door, balconies, fire escapes, roofs ---------- */
+      /* window-sill ledge across a +z wall: just a top and a front quad */
+      const sill = (x, y, z, w, col) => { const x0 = x - w / 2, x1 = x + w / 2, z1 = z + .014; MG.quad(PAINT, [x0, y, z1], [x1, y, z1], [x1, y, z], [x0, y, z], 0, 1, 0, [0, 0, 1, 1], col); MG.quad(PAINT, [x0, y - .008, z1], [x1, y - .008, z1], [x1, y, z1], [x0, y, z1], 0, 0, 1, [0, 0, 1, 1], col); };
+      const BAL = ['#2a8a8a', '#c84a2a', '#e8b830', '#4a6ac8', '#8a3aa8', '#3a9a4a', '#e87a9a'];
+      for (const b of BLDS) {
+        if (!inMap(b.x, b.z) || b.w < .22 || b.d < .22) continue;
+        const top = b.y0 + b.h, F0 = b.F, fh = F0.th / F0.rows, tc = hex(F0.trim, 1.5), fz = b.z + b.d / 2;
+        const tall = b.kind !== 'house' && b.kind !== 'ware';
+        if (tall) {
+          box(tc, b.x, top - .014, b.z, b.w + .032, .028, b.d + .032);
+          box(hex(F0.trim, 1.25), b.x, top - .04, b.z, b.w + .016, .012, b.d + .016);
+          box(tc, b.x, b.y0 + .145, b.z, b.w + .018, .012, b.d + .018);
+          if (!F0.glassy) { const sc = hex(F0.trim, 1.3); for (let y = b.y0 + fh; y < top - fh * .6; y += fh) if (y > b.y0 + .16) sill(b.x, y + fh * .23, fz, b.w * .95, sc); }
+          else if (F0.glassy) for (let y = b.y0 + fh * 2; y < top - .05; y += fh * 2) box('#5a7a9a', b.x, y, fz + .003, b.w + .006, .005, .008);
+        }
+        if (b.face === 'z' && b.kind !== 'shop') {   /* entrance: door, canopy, warm light */
+          const dx = b.x + (rng() - .5) * b.w * .4; box('#1a1410', dx, b.y0 + .045, fz + .003, .06, .09, .006); box(tc, dx, b.y0 + .1, fz + .02, .09, .008, .04);
+          glowAt('#ffd890', .2, .7, dx, b.y0 + .085, fz + .03); poolAt('#ffc070', .5, .25, dx, fz + .16);
+        }
+        /* city-specific facade dressing on the camera-facing (+z) wall */
+        const F = P(b.x, fz, 0);
+        if (CK === 'downtown' && tall && /brick|deco|brown|office/.test(b.st) && b.h > .4 && b.w > .38 && rng() < .7) {   /* NYC fire escape */
+          const ex = (rng() < .5 ? -1 : 1) * b.w * .24, n = Math.floor((b.h - .16) / fh);
+          for (let k = 1; k <= n; k++) {
+            const y = b.y0 + .16 + (k - 1) * fh + .004;
+            F.box(ex, y, .03, .2, .006, .06, '#24262c'); F.box(ex, y + .04, .06, .2, .005, .005, '#24262c');
+            if (k < n) F.beam([ex - .07, y, .045], [ex + .06, y + fh, .045], .008, '#2c2e34');
+          }
+        } else if ((CK === 'harbor' || CK === 'market' || CK === 'docks') && tall && b.h > .3 && rng() < .75) {   /* Indian balconies: colourful railings, AC boxes, laundry */
+          const nc = Math.max(1, Math.floor(b.w / .16));
+          for (let y = b.y0 + .16 + fh * .02; y < top - .1; y += fh) for (let c = 0; c < nc; c++) {
+            if (rng() < .6) continue; const bx = -b.w / 2 + (c + .5) * b.w / nc, col = pick(BAL, rng);
+            F.box(bx, y, .025, b.w / nc * .8, .006, .05, '#5a5a60'); F.quad(bx, y + .021, .05, b.w / nc * .8, .03, col, { rx: PI / 2 });
+            if (rng() < .3) F.box(bx + .03, y + .04, .012, .04, .03, .025, '#c8c8c0');
+            if (rng() < .25) F.quad(bx - .02, y + .042, .052, .03, .025, pick(['#e8e8e0', '#c83a5a', '#3a7ad8', '#e8c040'], rng), { flat: 1, rx: PI / 2 });
+          }
+        } else if (CK === 'oldtown' && tall && b.h > .35) {   /* Haussmann: wrought-iron balconies on the 2nd and top floors */
+          for (const y of [b.y0 + .16 + fh, b.y0 + .16 + fh * Math.max(1, Math.floor((b.h - .16) / fh) - 1)]) {
+            F.box(0, y, .02, b.w * .98, .008, .04, '#8a7e68'); F.quad(0, y + .019, .04, b.w * .98, .022, '#14161a', { rx: PI / 2 }); F.quad(0, y + .03, .03, b.w * .98, .02, '#2a2c30');
+          }
+        } else if (CK === 'projects' && b.st === 'concrete' && b.h > .4) {   /* Plattenbau balcony stacks */
+          for (const ex of [-b.w * .28, b.w * .28]) for (let y = b.y0 + .16; y < top - .08; y += fh) { F.box(ex, y, .02, .16, .005, .04, '#6a7068'); F.quad(ex, y + .019, .04, .16, .028, rng() < .3 ? '#7a9a6a' : '#8a8e88', { rx: PI / 2 }); }
+        } else if (CK === 'bridges' && b.st === 'victorian') {   /* SF bay windows, white trim */
+          const n = Math.max(1, Math.floor(b.w / .3));
+          for (let c = 0; c < n; c++) { const bx = -b.w / 2 + (c + .5) * b.w / n; for (let y = b.y0 + .16; y < top - .1; y += fh) { F.box(bx, y + .02, .03, .13, .1, .06, hex(F0.trim, .8)); F.quad(bx, y + .07, .061, .1, .06, '#ffd890', { flat: 1, rx: PI / 2 }); } }
+          box('#e8e0d0', b.x, top + .01, b.z + b.d / 2 + .01, b.w + .04, .03, .03);
+        } else if (CK === 'kingpin' && b.st === 'ochre' && b.h > .3) {   /* Rome: flower boxes under the windows */
+          for (let y = b.y0 + .16 + fh * .2; y < top - .08; y += fh) for (let k = -b.w / 2 + .07; k < b.w / 2 - .04; k += .15) if (rng() < .35) { F.box(k, y, .012, .06, .012, .02, '#5a3a2a'); F.quad(k, y + .014, .015, .06, .016, pick(['#3a8a3a', '#d83a5a', '#e8c040'], rng)); }
+        }
+        if (CK === 'projects' && b.face === 'z' && rng() < .55) {   /* Berlin graffiti on the ground floor */
+          for (let k = 0; k < 3; k++) { const gh = .03 + rng() * .05; F.quad((rng() - .5) * b.w * .8, b.y0 + .01 + gh / 2 + rng() * .05, .004, .05 + rng() * .12, gh, pick(['#ff3d8b', '#3df0ff', '#a6f03f', '#ffcf3d', '#b06bff', '#ff6a3d'], rng), { flat: 1, rx: PI / 2 }); }
+        }
+        if (CK === 'market' && b.h > .3 && rng() < .5) { const hx = b.x + b.w / 2, hy = b.y0 + .2 + rng() * .2; sag(hx, hy, fz, hx + .4 + rng() * .4, hy + .1, fz + .25 + rng() * .3, .05, 4); }
+        /* roof clutter */
+        if (tall) {
+          const R = P(b.x, b.z, 0), hw = b.w / 2 - .06, hd = b.d / 2 - .06, rx = () => (rng() * 2 - 1) * hw * .8, rz = () => (rng() * 2 - 1) * hd * .8;
+          if (rng() < .45) { const x = rx(), z = rz(); R.box(x, top, z, .13, .09, .11, '#3a3e48'); R.box(x, top + .005, z + .056, .045, .07, .004, '#1a1c22'); R.box(x, top + .09, z, .15, .01, .13, '#2a2e36'); }
+          for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) R.cyl(rx(), top, rz(), .016, .016, .04 + rng() * .04, '#6a6e78', 6);
+          if (rng() < .3) { const x = rx(), z = rz(); R.beam([x, top, z], [x, top + .25, z], .008, '#8a8e98'); R.beam([x - .04, top + .2, z], [x + .04, top + .2, z], .006, '#8a8e98'); }
+          if (rng() < .3) { const x = rx(), z = rz(); R.beam([x, top, z], [x, top + .05, z], .01, '#6a6e78'); R.cyl(x, top + .05, z, .035, .005, .015, '#c8ccd4', 7, { rx: -.6 }); }
+          if (CK === 'downtown' && rng() < .55 && b.w > .35) {   /* NYC wooden water tower on legs */
+            const x = rx() * .7, z = rz() * .7, hT = .1 + rng() * .04;
+            for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) R.beam([x + a * .045, top, z + c * .045], [x + a * .045, top + .07, z + c * .045], .01, '#2a2a2e');
+            R.box(x, top + .07, z, .12, .008, .12, '#2a2a2e'); R.cyl(x, top + .078, z, .065, .062, hT, '#6a4a2e', 8);
+            R.cyl(x, top + .078 + hT * .5, z, .067, .067, .006, '#2a2a2e', 8);
+            R.cone(x, top + .078 + hT, z, .072, .06, '#3a2a20', 8);
+          } else if ((CK === 'harbor' || CK === 'market' || CK === 'docks') && rng() < .8) {   /* black plastic water tanks + dish */
+            for (let k = 0, n = 1 + Math.floor(rng() * 3); k < n; k++) { const x = rx(), z = rz(); R.cyl(x, top, z, .04, .04, .07, '#141416', 7); }
+            if (rng() < .5) { const x = rx(), z = rz(); R.beam([x, top, z], [x, top + .04, z], .008, '#6a6e78'); R.cyl(x, top + .04, z, .03, .004, .012, '#d8d8dc', 7, { rx: -.7 }); }
+            if (rng() < .3) { const x = rx(), z = rz(); R.beam([x - .1, top + .07, z], [x + .1, top + .07, z], .004, '#2a2a2a'); for (let k = -2; k <= 2; k++) R.box(x + k * .035, top + .035, z, .025, .035, .003, pick(BAL, rng)); }
+          } else if ((CK === 'uptown' || CK === 'oldtown' || CK === 'bridges') && rng() < .75) {   /* chimney stacks with pots */
+            for (let k = 0, n = 1 + Math.floor(rng() * 2); k < n; k++) { const x = rx(), z = rz(); R.box(x, top, z, .12, .08, .045, CK === 'oldtown' ? '#8a7e68' : '#6a3a2a'); for (let q = -1; q <= 1; q++) R.cyl(x + q * .035, top + .08, z, .011, .013, .03, '#b0602a', 6); }
+          } else if (CK === 'financial' && rng() < .6) {   /* Tokyo rooftop: AC grid + lit rooftop sign frame */
+            for (let k = 0; k < 4; k++) R.box(rx(), top, rz(), .06, .04, .05, '#c8ccd0');
+            if (rng() < .4) { const x = rx() * .5; R.box(x, top, -hd * .6, .02, .14, .02, '#3a3e48'); R.box(x, top + .1, -hd * .6, .3, .08, .015, pick(['#ff3d8b', '#3df0ff', '#ffcf3d'], rng), { flat: 1 }); glowAt('#ff7ab0', .4, .3, b.x + x, top + .14, b.z - hd * .6); }
+          } else if (CK === 'kingpin' && rng() < .55) {   /* Roman roof terrace: pergola, planters, umbrella */
+            const x = rx() * .6, z = rz() * .6; R.box(x, top, z, .22, .01, .16, '#8a5a3a');
+            for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) R.box(x + a * .09, top + .015, z + c * .06, .03, .03, .03, '#3a7a3a');
+            R.beam([x, top, z], [x, top + .08, z], .006, '#e8e0d0'); R.cone(x, top + .07, z, .07, .03, '#e8e0d0', 8);
+          }
+        }
+      }
+      W._dbg = W._dbg || []; W._dbg.push([1, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
+      /* tower tops: rooftop plant, aviation masts */
+      for (const t of TOPS) if (inMap(t.x, t.z) && t.w > .3) { const R = P(t.x, t.z, 0); R.box(.0, t.top, 0, t.w * .5, .06, t.d * .4, '#3a3e48'); R.box(0, t.top + .06, 0, t.w * .55, .01, t.d * .45, '#4a4e58'); for (let k = 0; k < 3; k++) R.box((k - 1) * t.w * .15, t.top + .07, 0, .05, .05, .05, '#5a5e68'); }
+
+      W._dbg = W._dbg || []; W._dbg.push([2, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
+      /* ---------- shop awnings (+ café terraces, lanterns) ---------- */
+      const AWN = { downtown: [.55, ['#1a4a2a', '#6a1a1a', '#1a2a5a', '#3a3a3a'], 0], harbor: [.65, ['#2a5ab8', '#c83a2a', '#e8a020', '#2a8a4a'], 1], oldtown: [.85, ['#a8202a', '#1a5a3a', '#1a2a5a'], 1],
+        market: [.9, ['#e8302a', '#f0a020', '#2a8ae8', '#e83a8a', '#2aa84a'], 1], uptown: [.55, ['#1a3a2a', '#5a1a2a', '#1a1a3a'], 0], docks: [.7, ['#2a5ab8', '#c83a2a', '#e8a020'], 1],
+        projects: [.35, ['#3a3a3a', '#8a2a2a', '#2a4a6a'], 0], financial: [.35, ['#e8e0d0', '#2a2a2a', '#a82a2a'], 0], bridges: [.55, ['#7a1a1a', '#1a4a5a', '#2a5a2a'], 1], kingpin: [.75, ['#2a5a3a', '#a8402a', '#e8c070'], 1] }[CK];
+      for (const f of FRONTS) {
+        if (!inMap(f.x, f.z)) continue;
+        const fa = faceAt(f, f.face), F = P(fa.cx, fa.cz, fa.ry), L = f.fl * .94;
+        if (rng() < AWN[0]) {
+          const n = Math.max(2, Math.round(L / .06)), sw = L / n, c1 = pick(AWN[1], rng), c2 = AWN[2] && rng() < .7 ? '#e8e0d0' : hex(c1, .7);
+          for (let k = 0; k < n; k++) F.quad(-L / 2 + (k + .5) * sw, f.y0 + .128, .05, sw + .001, .1, k % 2 ? c2 : c1, { rx: .42 });
+          F.quad(0, f.y0 + .098, .096, L, .022, c1, { rx: PI / 2 });
+        }
+        if ((CK === 'oldtown' || CK === 'kingpin') && f.face === 'z' && rng() < .6) {   /* café terrace: round tables + chairs */
+          for (let k = 0, n = Math.max(1, Math.floor(L / .2)); k < n; k++) { const tx = -L / 2 + (k + .5) * L / n;
+            F.box(tx, Y, .17, .008, .045, .008, '#2a2a2e'); F.cyl(tx, Y + .045, .17, .025, .025, .005, '#d8d0c0', 7);
+            for (const a of [-1, 1]) F.box(tx + a * .04, Y, .17, .025, .03, .025, '#6a3a22');
+            const p = F.wp(tx, Y + .06, .17); glowAt('#ffd890', .14, .6, p.x, p.y, p.z); }
+        }
+        if (CK === 'financial' && rng() < .7) for (const a of [-1, 1]) { F.cyl(a * (L / 2 - .03), f.y0 + .09, .04, .018, .018, .045, '#e83020', 8); F.cyl(a * (L / 2 - .03), f.y0 + .135, .04, .01, .01, .006, '#1a1a1a', 6); const p = F.wp(a * (L / 2 - .03), f.y0 + .11, .05); glowAt('#ff5030', .2, .8, p.x, p.y, p.z); }
+        if (CK === 'financial' && f.face === 'z' && rng() < .4) for (const a of [-1, 1]) { const vx = a * (L / 2 + .06); F.box(vx, Y, .03, .07, .13, .05, pick(['#e8e8e8', '#c82020', '#2a6ad8'], rng)); F.box(vx, Y + .045, .056, .055, .07, .002, '#e8f4ff', { flat: 1 }); const p = F.wp(vx, Y + .08, .08); glowAt('#cfeaff', .28, .55, p.x, p.y, p.z); }
+      }
+
+      W._dbg = W._dbg || []; W._dbg.push([3, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
+      /* ---------- sidewalk furniture + city props ---------- */
+      const bin = F => { F.box(0, Y, 0, .04, .055, .04, '#2a4a32'); F.box(0, Y + .055, 0, .046, .008, .046, '#1a1a1a'); };
+      const hydrant = (F, c) => { F.cyl(0, Y, 0, .014, .014, .05, c, 6); F.box(0, Y + .05, 0, .024, .012, .024, c); F.box(0, Y + .022, 0, .045, .012, .012, c); };
+      const bench = F => { F.box(0, Y + .022, 0, .13, .008, .036, '#6a4a2a'); F.box(0, Y + .03, -.018, .13, .03, .006, '#6a4a2a'); for (const a of [-1, 1]) F.box(a * .055, Y, 0, .008, .022, .03, '#2a2a2e'); };
+      const news = F => { ['#c82a2a', '#2a5ab8', '#e8b830'].forEach((c, k) => F.box((k - 1) * .035, Y, 0, .03, .05, .03, c)); };
+      const pillar = F => { F.cyl(0, Y, 0, .022, .022, .08, '#c8102e', 8); F.sph(0, Y + .08, 0, .024, '#a00c24', { half: 1, ws: 8, hs: 2 }); F.box(0, Y + .06, .02, .02, .005, .006, '#111111'); };
+      const morris = (F, x, z) => { F.cyl(0, Y, 0, .04, .04, .04, '#1e4a32', 8); F.cyl(0, Y + .04, 0, .043, .043, .14, '#e8d8b0', 8, { flat: 1 }); F.cone(0, Y + .18, 0, .047, .05, '#1e4a32', 8); F.cone(0, Y + .24, 0, .01, .03, '#1e4a32', 6); F.glow('#ffe8c0', .3, .45, 0, Y + .1, .05); };
+      const wallace = F => { F.cyl(0, Y, 0, .025, .022, .03, '#1e4a32', 8); for (let k = 0; k < 4; k++) { const a = k / 4 * 2 * PI; F.beam([Math.sin(a) * .012, Y + .03, Math.cos(a) * .012], [Math.sin(a) * .012, Y + .08, Math.cos(a) * .012], .006, '#1e4a32'); } F.cone(0, Y + .08, 0, .026, .04, '#1e4a32', 8); };
+      const chai = F => { F.box(0, Y, 0, .12, .06, .07, '#8a5a2a'); F.box(0, Y + .06, 0, .13, .008, .08, '#5a3a1a'); for (const a of [-1, 1]) F.beam([a * .06, Y + .06, -.03], [a * .06, Y + .14, -.03], .006, '#3a3a3a'); F.box(0, Y + .14, .0, .15, .008, .1, pick(['#2a5ab8', '#c83a2a', '#e8a020'], rng), { rx: .2 }); F.cyl(.03, Y + .068, 0, .012, .01, .025, '#c8c8c8', 6); F.glow('#ffb050', .3, .8, 0, Y + .12, .02); };
+      const fruit = F => { F.box(0, Y, 0, .14, .05, .08, '#6a4a2a'); for (let k = 0; k < 6; k++) F.box(-.05 + (k % 3) * .05, Y + .05, (k < 3 ? -.018 : .018), .045, .02, .035, pick(['#e87a20', '#3a9a2a', '#d82a2a', '#e8c820', '#8a2a8a'], rng)); F.glow('#ffd070', .3, .7, 0, Y + .12, 0); };
+      const books = F => { F.box(0, Y, 0, .16, .05, .07, '#4a3a2a'); for (let k = 0; k < 10; k++) F.box(-.07 + k * .016, Y + .05, 0, .012, .03 + rng() * .02, .05, pick(['#c83a2a', '#2a5ab8', '#e8c040', '#3a8a3a', '#e8e0d0', '#8a3a8a'], rng)); F.glow('#ffd890', .3, .6, 0, Y + .1, .03); };
+      const ampel = (F, green) => { F.beam([0, Y, 0], [0, Y + .26, 0], .012, '#2a2a2e'); F.box(0, Y + .16, .008, .03, .07, .018, '#141416'); F.glow(green ? '#3dff6a' : '#ff2a20', .14, .95, 0, Y + (green ? .175 : .21), .02); };
+      const ubahn = F => { F.beam([0, Y, 0], [0, Y + .3, 0], .012, '#2a2a2e'); F.box(0, Y + .3, 0, .08, .08, .012, '#1e5ab0', { flat: 1 }); F.box(-.02, Y + .315, .007, .012, .05, .002, '#ffffff', { flat: 1 }); F.box(.02, Y + .315, .007, .012, .05, .002, '#ffffff', { flat: 1 }); F.box(0, Y + .315, .007, .052, .012, .002, '#ffffff', { flat: 1 }); F.glow('#5aa0ff', .35, .5, 0, Y + .34, .03); };
+      const subway = F => { F.box(0, Y + .002, 0, .09, .002, .16, '#050505', { flat: 1 }); for (const a of [-1, 1]) { F.box(a * .05, Y, 0, .008, .05, .16, '#1e4a32'); F.beam([a * .05, Y, .08], [a * .05, Y + .14, .08], .008, '#1e4a32'); F.box(a * .05, Y + .13, .08, .03, .03, .03, '#3dff6a', { flat: 1 }); F.glow('#5aff8a', .22, .9, a * .05, Y + .155, .08); } };
+      const vend = F => { for (const a of [-1, 1]) { F.box(a * .04, Y, 0, .07, .13, .05, pick(['#e8e8e8', '#c82020', '#2a6ad8'], rng)); F.box(a * .04, Y + .045, .026, .055, .07, .002, '#e8f4ff', { flat: 1 }); } F.glow('#cfeaff', .35, .5, 0, Y + .08, .05); };
+      const nasone = F => { F.cyl(0, Y, 0, .014, .016, .07, '#2a2c30', 8); F.beam([0, Y + .055, 0], [0, Y + .05, .025], .006, '#2a2c30'); F.box(0, Y, .02, .04, .006, .03, '#5a5a60'); };
+      const cstop = F => { F.beam([0, Y, 0], [0, Y + .25, 0], .01, '#5a3a2a'); F.box(0, Y + .19, 0, .07, .045, .008, '#e8dcc0', { flat: 1 }); F.box(0, Y + .2, .005, .05, .012, .002, '#a01c18', { flat: 1 }); };
+      const phone = F => { F.box(0, Y, 0, .06, .2, .06, '#2a8a4a'); F.box(0, Y + .04, .031, .045, .12, .002, '#d8f0e0', { flat: 1 }); F.glow('#b0ffd0', .25, .5, 0, Y + .12, .04); };
+      const hydC = { downtown: '#c83020', bridges: '#e8e0c8', uptown: null, projects: '#c83020', financial: '#c83020' }[CK];
+      const KIT = {
+        downtown: [news, news, bench, bin], harbor: [chai, chai, fruit, bin], oldtown: [morris, wallace, bench, bin], market: [chai, fruit, fruit, bin],
+        uptown: [pillar, bench, bin], docks: [books, chai, chai, bin], projects: [ubahn, morris, bench, bin], financial: [vend, vend, phone, bin],
+        bridges: [news, cstop, bench, bin], kingpin: [F => { for (const a of [-1, 0, 1]) vespa(F, pick(['#e8e0c8', '#7ab0c8', '#c84a3a', '#b8d8a8'], rng), a * .045, Y); }, nasone, bench, bin]
+      }[CK] || [bench, bin];
+      for (const key in blockR) {
+        if (key === LMK) continue;
+        const [bi, bj] = key.split(',').map(Number), R = blockR[key];
+        const sides = [['z', R.z1 - .055, R.x0, R.x1, 0, isAveJ(bj + 1)], ['-z', R.z0 + .055, R.x0, R.x1, PI, isAveJ(bj)], ['x', R.x1 - .055, R.z0, R.z1, PI / 2, isAveI(bi + 1)], ['-x', R.x0 + .055, R.z0, R.z1, -PI / 2, isAveI(bi)]];
+        for (const [f, c, lo, hi, ry, ave] of sides) {
+          const len = hi - lo, n = Math.max(1, Math.floor(len / .8));
+          for (let k = 0; k < n; k++) {
+            if (rng() < .45 && !(ave && k === 0)) continue;
+            const u = lo + len * (.15 + .7 * (k + .2 + rng() * .6) / n), x = f === 'z' || f === '-z' ? u : c, z = f === 'z' || f === '-z' ? c : u;
+            const F = P(x, z, ry);
+            if (ave && k === 0 && rng() < .7) {   /* bus stop shelter on avenues (NYC: subway entrance) */
+              if (CK === 'downtown' && rng() < .6) { subway(P(x, z - (f === 'z' ? .03 : 0), ry)); continue; }
+              F.box(0, Y + .15, -.005, .32, .008, .075, '#9ab0c0'); F.box(0, Y, -.04, .32, .15, .004, '#2a3a4a'); for (const a of [-1, 1]) F.box(a * .155, Y, -.005, .006, .15, .07, '#5a6068');
+              F.box(.162, Y + .02, -.005, .006, .1, .06, '#e8f4ff', { flat: 1 }); bench(P(x, z, ry)); const p = F.wp(.17, Y + .08, 0); glowAt('#cfeaff', .35, .6, p.x, p.y, p.z);
+              continue;
+            }
+            pick(KIT, rng)(F, x, z);
+          }
+          if (hydC && rng() < .35) hydrant(P(f === 'z' || f === '-z' ? lo + len * .1 : c, f === 'z' || f === '-z' ? c : lo + len * .1, ry), hydC);
+        }
+        if (CK === 'uptown' || CK === 'bridges' || CK === 'kingpin' || CK === 'oldtown') { /* a few planted trees in pits along the south pavement */
+          if (rng() < .4) { const tx = R.x0 + (R.x1 - R.x0) * (.3 + rng() * .4); if (CK === 'kingpin') { pine(tx, R.z1 - .06); } else { tree(tx, R.z1 - .055, .07, .09); box('#4a4a50', tx, .085, R.z1 - .055, .07, .012, .07); } }
+        }
+        /* traffic lights on the two corners without a street lamp, where an avenue meets the block */
+        const corners = [[R.x0 + .06, R.z0 + .06, -1, -1], [R.x1 - .06, R.z1 - .06, 1, 1], [R.x1 - .06, R.z0 + .06, 1, -1], [R.x0 + .06, R.z1 - .06, -1, 1]];
+        const tl = (bi + bj) % 2 ? [corners[0], corners[1]] : [corners[2], corners[3]];
+        for (const [x, z, sx, sz] of tl) {
+          const aveX = sx > 0 ? isAveI(bi + 1) : isAveI(bi), aveZ = sz > 0 ? isAveJ(bj + 1) : isAveJ(bj);
+          if (!aveX && !aveZ) { if (rng() < .5) { MG.flat(FLAT, x - sx * .02, .082, z + sz * .03, .05, .03, '#101114'); } continue; }
+          const F = P(x, z, 0), ax = aveZ ? 0 : sx * .28, az = aveZ ? sz * .28 : 0;
+          F.beam([0, Y, 0], [0, Y + .5, 0], .016, '#2a2c32'); F.beam([0, Y + .48, 0], [ax, Y + .48, az], .012, '#2a2c32');
+          F.box(ax * .85, Y + .37, az * .85, .03, .1, .03, '#141416');
+          const ph = (bi * 3 + bj) % 3, lc = ['#ff2a20', '#ffb020', '#3dff6a'][ph], ly = Y + .45 - ph * .032;
+          glowAt(lc, .3, .95, x + ax * .85 + (aveZ ? 0 : 0), ly, z + az * .85 + .018);
+          F.box(sx * .01, Y + .2, sz * .01 + .0, .025, .045, .02, '#141416'); glowAt(CK === 'projects' ? '#3dff6a' : '#ffffff', CK === 'projects' ? .14 : .1, .85, x, Y + .225, z + .015);
+          if (CK === 'projects') ampel(P(x - sx * .02, z + sz * .03, 0), (bi + bj) % 2 === 0);
+        }
+      }
+      function pine(x, z) {   /* Rome umbrella pine / cypress */
+        const F = P(x, z, 0);
+        if (rng() < .5) { F.beam([0, .08, 0], [.03, .42, 0], .02, '#4a3020'); F.sph(.03, .4, 0, .2, '#1e4a22', { ws: 10, hs: 5, sy: .32 }); MINI.tree.push([x, z, .14]); }
+        else { F.cyl(0, .08, 0, .012, .012, .05, '#4a3020', 5); F.cone(0, .12, 0, .045, .42, '#183a1e', 7); MINI.tree.push([x, z, .06]); }
+      }
+      if (CK === 'kingpin') for (const key in blockR) { if (key === LMK || rng() > .25) continue; const R = blockR[key]; pine(R.x0 + .06, R.z0 + (R.z1 - R.z0) * (.3 + rng() * .4)); }
+
+      W._dbg = W._dbg || []; W._dbg.push([4, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
+      /* ---------- road furniture: manholes, kerb drains, lane arrows ---------- */
+      for (const e of openEdges) {
+        if (e.river) continue;
+        const o = (rng() - .5) * 1.0;
+        if (!e.alley && rng() < .55) { const mx = e.hz ? e.x + o : e.x + (rng() < .5 ? -.2 : .2), mz = e.hz ? e.z + (rng() < .5 ? -.2 : .2) : e.z + o; MG.flat(FLAT, mx, .008, mz, .1, .1, '#14161a'); MG.flat(MARK, mx, .01, mz, .07, .07, '#3a3e46'); }
+        const hw = e.ave ? .7 : .38;
+        for (const sg of [-1, 1]) if (rng() < .4) { const dx = e.hz ? e.x + (rng() - .5) * 1.2 : e.x + sg * hw, dz = e.hz ? e.z + sg * hw : e.z + (rng() - .5) * 1.2; MG.flat(FLAT, dx, .008, dz, e.hz ? .12 : .04, e.hz ? .04 : .12, '#0c0d10'); }
+        if (e.ave) {   /* lane arrows approaching each junction, on the correct side of the road for the city */
+          const a0 = e.hz ? gx(e.i) : gz(e.j), a1 = e.hz ? gx(e.i + 1) : gz(e.j + 1), c = e.hz ? gz(e.j) : gx(e.i);
+          for (const dir of [1, -1]) {   /* travelling toward +axis (dir 1) ends near a1 */
+            const lane = (RHT ? 1 : -1) * (e.hz ? 1 : -1) * dir * .2, at = dir > 0 ? a1 - 1.25 : a0 + 1.25;
+            if ((a1 - a0) < 3) continue;
+            const ux = e.hz ? dir : 0, uz = e.hz ? 0 : dir, px = e.hz ? at : c + lane, pz = e.hz ? c - lane : at, wx = e.hz ? 0 : .025, wz = e.hz ? .025 : 0;
+            MG.quad(MARK, [px - ux * .14 - wx, .013, pz - uz * .14 - wz], [px - ux * .14 + wx, .013, pz - uz * .14 + wz], [px + wx, .013, pz + wz], [px - wx, .013, pz - wz], 0, 1, 0, [0, 0, 1, 1], '#e8e8e0');
+            const hx = px + ux * .09, hz2 = pz + uz * .09, bx2 = e.hz ? 0 : .06, bz2 = e.hz ? .06 : 0;
+            MG.quad(MARK, [px - bx2, .013, pz - bz2], [px + bx2, .013, pz + bz2], [hx, .013, hz2], [hx, .013, hz2], 0, 1, 0, [0, 0, 1, 1], '#e8e8e0');
+          }
+        }
+      }
+      /* ---------- tram / cable-car tracks along the first avenue (Kolkata trams, SF cable cars, Berlin trams) ---------- */
+      if (CK === 'docks' || CK === 'bridges' || CK === 'projects') {
+        const rails = CK === 'bridges' ? [-.25, -.15, .15, .25] : [-.27, -.17, .17, .27], slot = CK === 'bridges' ? [-.2, .2] : [];
+        for (const e of openEdges) {
+          if (!e.ave || e.river) continue;
+          const a0 = (e.hz ? gx(e.i) : gz(e.j)) + .45, a1 = (e.hz ? gx(e.i + 1) : gz(e.j + 1)) - .45, c = e.hz ? gz(e.j) : gx(e.i);
+          for (const r of rails) { if (e.hz) solid(a0, c + r, a1, c + r, .012, '#8a9098'); else solid(c + r, a0, c + r, a1, .012, '#8a9098'); }
+          for (const r of slot) { if (e.hz) solid(a0, c + r, a1, c + r, .008, '#08090b'); else solid(c + r, a0, c + r, a1, .008, '#08090b'); }
+        }
+      }
+      /* ---------- overhead wires: Indian cities and Tokyo back streets ---------- */
+      if (CK === 'harbor' || CK === 'market' || CK === 'docks' || CK === 'financial') {
+        const pw = { harbor: .45, market: .75, docks: .55, financial: .4 }[CK];
+        for (const e of openEdges) {
+          if (e.river || e.ave || rng() > pw) continue;
+          const hw = e.alley ? .32 : .48, n = 1 + Math.floor(rng() * (CK === 'market' ? 4 : 2));
+          for (let q = 0; q < n; q++) {
+            const o1 = (rng() - .5) * 1.2, o2 = o1 + (rng() - .5) * .5, h1 = .42 + rng() * .18, h2 = .42 + rng() * .18;
+            if (e.hz) sag(e.x + o1, h1, e.z - hw, e.x + o2, h2, e.z + hw, .04 + rng() * .06, 5); else sag(e.x - hw, h1, e.z + o1, e.x + hw, h2, e.z + o2, .04 + rng() * .06, 5);
+          }
+          if (rng() < .5) { const px = e.hz ? e.x + (rng() - .5) : e.x - hw - .02, pz = e.hz ? e.z - hw - .02 : e.z + (rng() - .5); poleB.add(px, .34, pz, 0, .03, .68, .03); box('#2a2a2e', px, .6, pz, .12, .015, .015); if (CK !== 'financial') box('#3a3e48', px, .5, pz + .02, .05, .07, .04); }
+        }
+      }
+      W._dbg = W._dbg || []; W._dbg.push([5, [...MG.groups.values()].reduce((a, g) => a + g.i.length / 3, 0)]); /*DBG*/
+      if (wires.length) { const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); city.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#07070a' }))); }
+    }
 
     /* ---------- skyline ring, searchlights, landmark ---------- */
     const edgeG = new THREE.Mesh(W.planeG, std(TH.env.ground, { roughness: 1 })); edgeG.rotation.x = -Math.PI / 2; edgeG.scale.set(160, 160, 1); edgeG.position.y = -.02; city.add(edgeG);

@@ -1209,11 +1209,12 @@
 
   /* ---------- mini-map (bottom-left HUD): streets cached per city, live dots for player, cops, loot ---------- */
   const MM = { el: null, ctx: null, base: null, key: null, w: 0, h: 0, sc: 1, x0: 0, z0: 0, pad: 6, dpr: 1 };
+  addEventListener('resize', () => { MM.key = null; });
   function mmSetup() {
     if (!MM.el) { MM.el = document.getElementById('mmap'); if (!MM.el) return false; MM.ctx = MM.el.getContext('2d'); }
     if (MM.key === city && MM.base) return true;
     const O = .75, x0 = gx(0) - O, x1 = gx(M.NX) + O, z0 = gz(0) - O, z1 = gz(M.NZ) + O, ww = x1 - x0, wh = z1 - z0;
-    const maxW = 150, maxH = 196, pad = MM.pad = 3, sc = Math.min((maxW - pad * 2) / ww, (maxH - pad * 2) / wh);
+    const maxW = Math.min(190, innerWidth * .46), maxH = Math.min(250, innerHeight * .34), pad = MM.pad = 3, sc = Math.min((maxW - pad * 2) / ww, (maxH - pad * 2) / wh);
     MM.w = Math.round(ww * sc + pad * 2); MM.h = Math.round(wh * sc + pad * 2); MM.sc = sc; MM.x0 = x0; MM.z0 = z0;
     const dpr = MM.dpr = Math.min(window.devicePixelRatio || 1, 3);
     MM.el.width = MM.w * dpr; MM.el.height = MM.h * dpr; MM.el.style.width = MM.w + 'px'; MM.el.style.height = MM.h + 'px';
@@ -1385,5 +1386,6 @@
     au('setLayer', 1);
   }
 
-  HT.game = { init, start, update, pause, resume, retry, quit, isPaused: () => paused, debug: () => ({ x: pl && pl.x, z: pl && pl.z, stopped: pl && pl.stopped, d: pl && pl.d, money, heists }) };
+  HT.game = { init, start, update, pause, resume, retry, quit, isPaused: () => paused, debug: () => ({ x: pl && pl.x, z: pl && pl.z, stopped: pl && pl.stopped, d: pl && pl.d, money, heists }),
+    _probe: () => ({ pl, cops, cam, camera, carRoot, carTilt, state, acc, shake, la }) };
 })(window.HT);
