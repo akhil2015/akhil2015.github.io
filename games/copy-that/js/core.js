@@ -34,6 +34,15 @@ window.HT = {};
   ];
   HT.LEVELS.forEach((L, i) => { L.par = Math.round(L.goal * 3.6 + 10); L.cash = L.goal * 200; L.quick = Math.max(1.8, 2.4 - i * .06); L.base = 3.9 + i * .05; });
   HT.ENDLESS = { name: 'Endless heat', blurb: 'No safehouse. No end.', nx: 5, nz: 8, cut: 6, goal: Infinity, pat: 1, seed: 0, quick: 2.2, base: 3.9 };
+  /* power-ups on the road (dur: effect seconds; 0 = lasts until used) */
+  HT.POWERUPS = {
+    shield: { name: 'Shield', tag: 'SH', color: '#4cc3ff', dur: 0, hint: 'Shield: shrugs off one cop hit' },
+    emp: { name: 'EMP', tag: 'EM', color: '#b77dff', dur: 3.2, hint: 'EMP: nearby cops stall, sirens dead, for 3s' },
+    ghost: { name: 'Ghost', tag: 'GH', color: '#dfe7ff', dur: 5, hint: 'Ghost: slip right through cops for 5s' },
+    magnet: { name: 'Magnet', tag: 'MG', color: '#ff4d66', dur: 8, hint: 'Magnet: loot nearby flies to you for 8s' },
+    overdrive: { name: 'Overdrive', tag: 'OD', color: '#ff9a2a', dur: 4, hint: 'Overdrive: top speed up, nitro refilled' }
+  };
+  HT.PU_KEYS = Object.keys(HT.POWERUPS);
 
   HT.SKINS = [
     { name: 'Sodium Gold', body: '#ffc23d', stars: 0 },
@@ -714,6 +723,33 @@ window.HT = {};
     A.hit(.4, .05, 9000, 'highpass', t + .05); A.duck(.6, .3);
   };
   A.jewelLost = function () { if (!sfxOn()) return; const t = A.t(); const o = blip(520, t, .3, .04, 'triangle'); o.frequency.exponentialRampToValueAtTime(220, t + .3); };
+  /* power-ups: shared rising pickup chime + a per-kind signature */
+  A.powerup = function (kind) {
+    if (!sfxOn()) return; const t = A.t();
+    [72, 79, 84].forEach((m, i) => blip(mtof(m), t + i * .05, .16, .045, 'square', null, 3800));
+    blip(mtof(91), t + .15, .45, .02, 'sine', A.roomIn);
+    if (kind === 'shield') { const g = G(0, A.sfx), f = F('lowpass', 600, 6, g), o = O('sawtooth', 110, t + .05, E(g, t + .05, .06, .5, .03), f); o.frequency.exponentialRampToValueAtTime(220, t + .4); f.frequency.exponentialRampToValueAtTime(2400, t + .35); }
+    else if (kind === 'emp') A.emp();
+    else if (kind === 'ghost') { const o = blip(880, t + .08, .6, .03, 'sine', A.roomIn); o.frequency.exponentialRampToValueAtTime(440, t + .6); const w = G(14); w.connect(o.frequency); O('sine', 7, t + .08, t + .7, w); }
+    else if (kind === 'magnet') { const g = G(0, A.sfx), f = F('bandpass', 400, 3, g), o = O('square', 70, t + .05, E(g, t + .05, .05, .45, .02), f); f.frequency.exponentialRampToValueAtTime(1600, t + .4); o.frequency.linearRampToValueAtTime(90, t + .45); }
+    else if (kind === 'overdrive') A.nitro();
+  };
+  A.emp = function () {                     /* electric discharge: zap sweep down + crackle */
+    if (!sfxOn()) return; const t = A.t();
+    const g = G(0, A.sfx), f = F('lowpass', 5000, 2, g), o = O('sawtooth', 1800, t, E(g, t, .08, .55, .005), f);
+    o.frequency.exponentialRampToValueAtTime(60, t + .5); f.frequency.exponentialRampToValueAtTime(400, t + .5);
+    for (let i = 0; i < 6; i++) A.hit(.03, .05, 3000 + Math.random() * 4000, 'bandpass', t + .04 + i * .06 + Math.random() * .03);
+    const k = G(0, A.sfx), ko = O('sine', 140, t, E(k, t, .3, .35), k); ko.frequency.exponentialRampToValueAtTime(35, t + .3);
+    A.duck(.5, .3);
+  };
+  A.shieldBreak = function () {             /* shield absorbs a hit: glassy ping + low thud */
+    if (!sfxOn()) return; const t = A.t();
+    const g = G(0, A.sfx), o = O('sine', 160, t, E(g, t, .4, .35, .002), g); o.frequency.exponentialRampToValueAtTime(50, t + .3);
+    [1760, 2637, 3520].forEach((f, i) => blip(f, t + i * .02, .5, .03, 'sine', A.roomIn));
+    sweep(t, .35, 3000, 600, .08, 1.5);
+    A.duck(.4, .3);
+  };
+  A.puEnd = function () { if (!sfxOn()) return; const t = A.t(); blip(784, t, .1, .03, 'triangle'); blip(523, t + .08, .16, .03, 'triangle'); };
 
   /* stingers: musical punctuation, played on the sfx bus (so they follow the SFX toggle) */
   A.stinger = function (name, delay) {

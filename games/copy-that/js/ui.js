@@ -275,7 +275,25 @@
     $('label').textContent = o.label || '';
     const nf = $('nfill'); nf.style.width = (HT.clamp(o.nitro == null ? 1 : o.nitro, 0, 1) * 100) + '%';
     nf.className = o.nitroActive ? 'active' : (o.nitro < 1 ? 'charging' : '');
+    if (o.pu) puChips(o.pu);
   };
+  /* active power-up chips (bottom-right): built once, then only class + bar width change */
+  const puEls = {};
+  function puChips(p) {
+    const box = $('pups'); if (!box || !HT.POWERUPS) return;
+    for (const k of HT.PU_KEYS) {
+      const D = HT.POWERUPS[k], v = HT.clamp(p[k] || 0, 0, 1);
+      let e = puEls[k];
+      if (!e) {
+        const el = document.createElement('div'); el.className = 'pu'; el.style.setProperty('--c', D.color);
+        el.innerHTML = '<b></b><i><s></s></i>'; el.firstChild.textContent = D.dur ? D.name : D.name + ' · 1 hit';
+        box.appendChild(el); e = puEls[k] = { el, bar: el.querySelector('s'), on: false, w: -1 };
+      }
+      const on = v > 0;
+      if (on !== e.on) { e.el.classList.toggle('on', on); e.on = on; }
+      if (on) { const w = Math.round(v * 100); if (w !== e.w) { e.bar.style.width = w + '%'; e.w = w; } }
+    }
+  }
   U.float = function (text, color, x, y, size) {
     const d = document.createElement('div'); d.className = 'fl'; d.textContent = text; d.style.color = color || '#fff'; d.style.fontSize = (size || 24) + 'px';
     d.style.left = x + 'px'; d.style.top = y + 'px'; $('floats').appendChild(d); setTimeout(() => d.remove(), 1150);

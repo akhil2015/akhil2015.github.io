@@ -31,6 +31,10 @@
   let timeScale = 1, shake = 0, stateT = 0, introLen = 1.6, waves = 0, waveMul = 1;
   let heat = 0, heatShown = 0, layer = 1, heli = null, heliHinted = false, engT = 0;
   let tut = -1, hintT = 0, tutPauseT = 0, highlightCop = null, crash = null, resultDone = false;
+  /* power-ups: pooled road pickups + active effects (sim-time timers, ticked in step()) */
+  const PU = HT.POWERUPS, PK = HT.PU_KEYS, PU_LIFE = 20, PU_GRAB = .62, EMP_R = 6, MAG_R = 4.8, OD_MUL = 1.32, PU_SLOTS = 3;
+  const puSlots = [], fx = { shield: false, ghostT: 0, magnetT: 0, odT: 0, empT: 0, safeT: 0, safeMax: 1 }, puHud = {};
+  let puT = 0, lastPu = null, shieldG = null, shieldMat = null, shieldWire = null, magRing = null, ghostGlow = null, carOp = 1, carOpSet = 1;
   let fitLook = new THREE.Vector3(), fitDist = 30, amb = null; const la = { x: 0, z: 0 };
   const cam = { lx: 0, ly: 0, lz: 0, dist: 30, elev: ELEV, yaw: 0, fov: FOV };
   /* shadow light basis (light shines along (7,-16,-5)): right + up axes of its view, for texel snapping */
@@ -298,8 +302,55 @@
     skid = makeSkid(360); scene.add(skid.mesh);
     lines = makeLines(60); scene.add(lines.ls);
     makeDebris(18);
+    buildPowerups();
 
     if (HT.onResize) HT.onResize.push((w, h) => { if (!camera) return; camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); if (city) fit(); });
+  }
+
+  /* ---------- power-up meshes: shared geometry/materials, PU_SLOTS pooled pickups (all icons per slot, one shown) ---------- */
+  function buildPowerups() {
+    const mat = (c, e, ei, x) => new THREE.MeshStandardMaterial(Object.assign({ color: c, emissive: e, emissiveIntensity: (ei == null ? .75 : ei) * .6, roughness: .35, metalness: .35 }, x || {}));
+    const ext = (sh, d) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: .014, bevelThickness: .014, bevelSegments: 1 }); g.translate(0, 0, -d / 2); return g; };
+    const shape = pts => { const s = new THREE.Shape(); pts.forEach((p, k) => k ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); s.closePath(); return s; };
+    const white = mat('#ffffff', '#ffffff', .6);
+    /* parts: [geometry, material, x, y, z, rx, ry, rz] */
+    const P = {};
+    { const s = new THREE.Shape(); s.moveTo(-.2, .22); s.lineTo(.2, .22); s.lineTo(.2, .03); s.quadraticCurveTo(.19, -.15, 0, -.27); s.quadraticCurveTo(-.19, -.15, -.2, .03); s.closePath();
+      P.shield = [[ext(s, .06), mat('#bfe8ff', '#1f94ff', .8)], [new THREE.BoxGeometry(.06, .4, .1), white, 0, -.02, 0]]; }
+    P.emp = [[ext(shape([[.08, .29], [-.15, .0], [-.02, .0], [-.1, -.29], [.15, .05], [.02, .05]]), .06), mat('#f4ebff', '#9a4dff', .9)]];
+    { const gm = mat('#f5f7ff', '#8f9fff', .55, { side: THREE.DoubleSide }), eye = new THREE.MeshBasicMaterial({ color: '#141826' }), cone = new THREE.ConeGeometry(.055, .09, 8), eyeG = new THREE.SphereGeometry(.034, 8, 6);
+      P.ghost = [[new THREE.SphereGeometry(.18, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), gm, 0, .06, 0], [new THREE.CylinderGeometry(.18, .2, .17, 16, 1, true), gm, 0, -.025, 0],
+        [eyeG, eye, -.065, .08, .16], [eyeG, eye, .065, .08, .16]];
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; P.ghost.push([cone, gm, Math.sin(a) * .13, -.15, Math.cos(a) * .13, Math.PI, 0, 0]); } }
+    { const red = mat('#ff6a7c', '#ff1a3a', .8), steel = mat('#eef2fa', '#9aa6c0', .45), leg = new THREE.BoxGeometry(.1, .15, .1), tip = new THREE.BoxGeometry(.1, .07, .1);
+      P.magnet = [[new THREE.TorusGeometry(.14, .05, 8, 20, Math.PI), red, 0, .05, 0], [leg, red, -.14, -.02, 0], [leg, red, .14, -.02, 0], [tip, steel, -.14, -.13, 0], [tip, steel, .14, -.13, 0]]; }
+    { const ch = ext(shape([[-.2, -.04], [0, .16], [.2, -.04], [.2, -.15], [0, .05], [-.2, -.15]]), .055), om = mat('#ffd9a8', '#ff7a00', .9);
+      P.overdrive = [[ch, om, 0, .1, 0], [ch, om, 0, -.1, 0]]; }
+    const baseG = new THREE.TorusGeometry(.36, .022, 6, 40);
+    for (let n = 0; n < PU_SLOTS; n++) {
+      /* icons face the fixed north-up chase camera (tilted back by its elevation) and wobble rather than spin edge-on */
+      const g = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group(), icons = {};
+      tilt.position.y = .5; tilt.rotation.x = -ELEV; spin.scale.setScalar(1.15); tilt.add(spin); g.add(tilt);
+      for (const k of PK) {
+        const ig = new THREE.Group();
+        for (const [geo, m, x, y, z, rx, ry, rz] of P[k]) { const me = new THREE.Mesh(geo, m); me.position.set(x || 0, y || 0, z || 0); me.rotation.set(rx || 0, ry || 0, rz || 0); ig.add(me); }
+        ig.visible = false; spin.add(ig); icons[k] = ig;
+      }
+      const glow = W.glow('#ffffff', 1.3, .3); glow.position.y = .48; glow.material.depthTest = false; glow.renderOrder = 5; g.add(glow);
+      const base = new THREE.Mesh(baseG, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false }));
+      base.rotation.x = -Math.PI / 2; base.position.y = .06; g.add(base);
+      g.visible = false; scene.add(g);
+      puSlots.push({ g, tilt, spin, icons, glow, base, on: false, type: null, x: 0, z: 0, t: 0, ph: n * 2.1 });
+    }
+    /* effects on the player car */
+    shieldMat = new THREE.MeshBasicMaterial({ color: PU.shield.color, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false });
+    shieldG = new THREE.Group(); shieldG.position.y = .2; shieldG.scale.set(.46, .36, .68);
+    shieldG.add(new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), shieldMat));
+    shieldWire = new THREE.Mesh(new THREE.IcosahedronGeometry(1.02, 1), new THREE.MeshBasicMaterial({ color: PU.shield.color, wireframe: true, transparent: true, opacity: .32, blending: THREE.AdditiveBlending, depthWrite: false }));
+    shieldG.add(shieldWire); shieldG.visible = false; carRoot.add(shieldG);
+    magRing = new THREE.Mesh(new THREE.TorusGeometry(1, .02, 6, 48), new THREE.MeshBasicMaterial({ color: PU.magnet.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    magRing.rotation.x = -Math.PI / 2; magRing.position.y = .07; magRing.visible = false; carRoot.add(magRing);
+    ghostGlow = W.glow('#cfdcff', 1.7, 0); ghostGlow.position.y = .25; ghostGlow.visible = false; carRoot.add(ghostGlow);
   }
 
   /* ---------- city / level ---------- */
@@ -381,6 +432,7 @@
     spawnPatrols();
     placeItem('cash');
     tut = (lvl === 0 && !HT.save.tut) ? 0 : -1;
+    clearPowerups(); puT = lvl === 0 ? 9 : 6;
     hint(null);
   }
 
@@ -406,7 +458,7 @@
   function addCop(px, pz, n, opt) {
     const line = ribbon(px, pz, n, opt.patrol ? .07 : .09, opt.color, opt.patrol ? .2 : .3);
     const mesh = getCopMesh();
-    const c = { px, pz, n, i: opt.i || 0, d: 1, x: px[opt.i || 0], z: pz[opt.i || 0], ox: 0, oz: 0, born: opt.born, grace: opt.grace || 0, mesh, line, hd: 0, label: opt.label, color: opt.color, near: false, op: -1, baseOp: line.material.opacity, v: -1, acc: 0, yr: 0, phd: null, body: newBody(), rb: null, conv: null };
+    const c = { px, pz, n, i: opt.i || 0, d: 1, x: px[opt.i || 0], z: pz[opt.i || 0], ox: 0, oz: 0, born: opt.born, grace: opt.grace || 0, mesh, line, hd: 0, label: opt.label, color: opt.color, near: false, op: -1, baseOp: line.material.opacity, v: -1, acc: 0, yr: 0, phd: null, body: newBody(), rb: null, conv: null, stun: 0, kb: null, bumped: false };
     c.ox = c.x; c.oz = c.z; c.pi = c.i;
     const j = Math.min(n - 1, c.i + 4); c.hd = Math.atan2(px[j] - c.x, pz[j] - c.z) || 0;
     mesh.position.set(c.x, 0, c.z); mesh.rotation.set(0, c.hd, 0);
@@ -486,6 +538,137 @@
     spawnRing(p.x, p.z, '#ff6ad5', .7, .2, 1.8, 1);
     floatAt(p.x, p.z, 'Big score! 6s', '#ff9ae6', 22);
     au('jewelSpawn');
+  }
+
+  /* ---------- power-ups: spawn on open road edges, pick up, effects ---------- */
+  const puMax = () => lvl < 0 ? 2 : lvl <= 1 ? 1 : lvl <= 5 ? 2 : 3;
+  const rgbOf = hex => { const c = new THREE.Color(hex); return Math.round(c.r * 255) + ',' + Math.round(c.g * 255) + ',' + Math.round(c.b * 255); };
+  const PU_RGB = {}; PK.forEach(k => { PU_RGB[k] = rgbOf(PU[k].color); });
+  function clearPowerups() {
+    for (const p of puSlots) { p.on = false; p.g.visible = false; }
+    fx.shield = false; fx.ghostT = fx.magnetT = fx.odT = fx.empT = fx.safeT = 0;
+    for (const c of cops) { c.stun = 0; c.kb = null; }
+    if (shieldG) { shieldG.visible = magRing.visible = ghostGlow.visible = false; }
+    carOp = 1; if (carOpSet !== 1) { carCall(carModel, 'setOpacity', 1); carOpSet = 1; }
+  }
+  function pickPuType() {
+    const live = cops.some(c => !c.leaving);
+    const w = { shield: 3, emp: live ? 2.6 : 0, ghost: live ? 2.4 : 0, magnet: item && item.kind !== 'exit' ? 2.4 : .4, overdrive: 2.4 };
+    if (fx.shield) w.shield = .3;
+    for (const p of puSlots) if (p.on) w[p.type] *= .15;
+    if (lastPu) w[lastPu] *= .3;   // variety: rarely the same kind twice running
+    let sum = 0; for (const k of PK) sum += w[k];
+    let r = Math.random() * sum;
+    for (const k of PK) { r -= w[k]; if (r < 0) return (lastPu = k); }
+    return (lastPu = 'overdrive');
+  }
+  /* midpoint of a random open edge (closed streets / river are not valid edges), ~1-3 blocks from the car, clear of loot/start/cops */
+  function puSpot() {
+    let best = null, bs = -1e9;
+    const sx = gx(M.start.i), sz = gz(M.start.j);
+    for (let k = 0; k < 60; k++) {
+      const i = Math.floor(rand(0, M.NX + 1)), j = Math.floor(rand(0, M.NZ + 1)), d = DIRS[Math.floor(rand(0, 4))];
+      if (!W.valid(i, j, d)) continue;
+      const x = (gx(i) + gx(i + d.x)) / 2, z = (gz(j) + gz(j + d.z)) / 2, dp = Math.hypot(x - pl.x, z - pl.z);
+      let s = -Math.abs(dp - 6) + rand(0, 2.5);
+      if (dp < 3) s -= 20;
+      if (item && Math.hypot(item.x - x, item.z - z) < 1.6) s -= 20;
+      if (jewel && Math.hypot(jewel.x - x, jewel.z - z) < 1.6) s -= 20;
+      if (Math.hypot(sx - x, sz - z) < 1.5) s -= 10;
+      for (const q of puSlots) if (q.on && Math.hypot(q.x - x, q.z - z) < 3) s -= 15;
+      for (const c of cops) if (Math.hypot(c.x - x, c.z - z) < 1.6) s -= 6;
+      if (s > bs) { bs = s; best = { x, z }; }
+    }
+    return best;
+  }
+  function spawnPU(type, at) {
+    const p = puSlots.find(q => !q.on); if (!p) return null;
+    const pos = at || puSpot(); if (!pos) return null;
+    type = type || pickPuType();
+    p.on = true; p.type = type; p.x = pos.x; p.z = pos.z; p.t = 0;
+    for (const k of PK) p.icons[k].visible = k === type;
+    const col = PU[type].color;
+    p.glow.material.color.set(col); p.base.material.color.set(col);
+    p.g.position.set(p.x, 0, p.z); p.g.scale.setScalar(.01); p.g.visible = true;
+    spawnRing(p.x, p.z, col, .6, .2, 1.3, .7);
+    return p;
+  }
+  function knock(c, vx, vz) {
+    const K = c.kb || (c.kb = { x: 0, z: 0, vx: 0, vz: 0 });
+    K.vx += vx; K.vz += vz;
+    if (c.body) { c.body.roll.v += (Math.random() < .5 ? -1 : 1) * 1.4; c.body.heave.v += .2; }
+  }
+  function fireEMP() {
+    const D = PU.emp, col = D.color; let n = 0;
+    fx.empT = D.dur;
+    for (const c of cops) {
+      if (c.leaving || Math.hypot(c.x - pl.x, c.z - pl.z) > EMP_R) continue;
+      c.stun = D.dur; c.near = false; n++;
+      sparks.burst(c.x, c.z, col, 18, 2.5, 3, .6); sparks.burst(c.x, c.z, '#ffffff', 8, 2, 2.5, .4);
+    }
+    spawnRing(pl.x, pl.z, col, .75, .4, EMP_R, 1); spawnRing(pl.x, pl.z, '#ffffff', .45, .3, EMP_R * .55, .6);
+    shake = Math.max(shake, .16);
+    return n;
+  }
+  function shieldSave(c) {
+    const col = PU.shield.color, dx = c.x - pl.x, dz = c.z - pl.z, l = Math.hypot(dx, dz) || 1;
+    fx.shield = false; fx.safeT = fx.safeMax = 1.4;
+    c.stun = Math.max(c.stun || 0, 2.2); c.near = false;
+    knock(c, dx / l * 4.5, dz / l * 4.5);
+    pl.body.heave.v += .25; pl.body.roll.v += (Math.random() < .5 ? -1 : 1) * 1.2;
+    const mx = (pl.x + c.x) / 2, mz = (pl.z + c.z) / 2;
+    sparks.burst(mx, mz, col, 36, 4, 5); sparks.burst(mx, mz, '#ffffff', 14, 3, 4, .5);
+    spawnRing(pl.x, pl.z, col, .6, .4, 2.4, 1); spawnRing(pl.x, pl.z, '#ffffff', .35, .3, 1.4, .7);
+    floatAt(pl.x, pl.z, 'SHIELD SAVED YOU', '#9fe0ff', 24);
+    au('shieldBreak'); ui('flash', PU_RGB.shield, .25); buzz([20, 30, 20]); shake = Math.max(shake, .25);
+  }
+  function grabPU(p) {
+    const k = p.type, D = PU[k], col = D.color;
+    p.on = false; p.g.visible = false;
+    sparks.burst(p.x, p.z, col, 30, 3.5, 5); sparks.burst(p.x, p.z, '#ffffff', 10, 2.5, 4, .5);
+    spawnRing(p.x, p.z, col, .5, .3, 1.8, .9);
+    let label = D.name.toUpperCase();
+    if (k === 'shield') fx.shield = true;
+    else if (k === 'emp') { const n = fireEMP(); if (n) label += ' ×' + n; }
+    else if (k === 'ghost') { fx.ghostT = D.dur; fx.safeT = 0; }
+    else if (k === 'magnet') fx.magnetT = D.dur;
+    else if (k === 'overdrive') { fx.odT = D.dur; pl.cd = 0; pl.body.pitch.v -= 1.2; pl.body.heave.v += .12; }
+    floatAt(p.x, p.z, label, col, 26);
+    au('powerup', k); buzz(15); ui('flash', PU_RGB[k], .12);
+    const seen = HT.save.pu || (HT.save.pu = {});
+    if (!seen[k] && (tut < 0 || tut >= 5)) { seen[k] = 1; try { HT.persist(); } catch (e) { } hint(D.hint, 3.4); }   // first pickup of each kind explains it once
+    puT = Math.max(puT, 4);
+  }
+  /* per sim step: effect timers, spawning, pickup, magnet pull */
+  function stepPowerups() {
+    if (fx.ghostT > 0 && fx.ghostT <= STEP) fx.safeT = fx.safeMax = .9;   // a beat to clear any cop you are inside
+    fx.ghostT = puEnd(fx.ghostT); fx.magnetT = puEnd(fx.magnetT); fx.odT = puEnd(fx.odT);
+    fx.empT = Math.max(0, fx.empT - STEP); fx.safeT = Math.max(0, fx.safeT - STEP);
+    for (const p of puSlots) {
+      if (!p.on) continue;
+      p.t += STEP;
+      if (p.t >= PU_LIFE) { p.on = false; p.g.visible = false; continue; }
+      if (Math.hypot(p.x - pl.x, p.z - pl.z) < PU_GRAB) grabPU(p);
+    }
+    if (fx.magnetT > 0) {
+      if (item && item.kind !== 'exit') magnetPull(item);
+      if (jewel) magnetPull(jewel);
+    }
+    if (tut >= 0 && tut < 3) return;   // not during the first-run tutorial's opening steps
+    puT -= STEP;
+    if (puT <= 0) {
+      let n = 0; for (const p of puSlots) if (p.on) n++;
+      if (n < puMax()) spawnPU();
+      puT = rand(6, 10) + (lvl === 0 ? 3 : 0);
+    }
+  }
+  function puEnd(t) { if (t > 0 && t <= STEP) au('puEnd'); return Math.max(0, t - STEP); }
+  function magnetPull(o) {
+    const dx = pl.x - o.x, dz = pl.z - o.z, d = Math.hypot(dx, dz);
+    o.mag = d < MAG_R && d > 1e-3;
+    if (!o.mag) return;
+    const sp = Math.min(d, (2.5 + (MAG_R - d) * 2.4) * STEP);
+    o.x += dx / d * sp; o.z += dz / d * sp;
   }
 
   /* ---------- input → wanted direction ---------- */
@@ -577,13 +760,13 @@
   /* ---------- simulation step (fixed 60Hz) ---------- */
   function stepPlayer() {
     const base = (L.base + Math.min(cops.length * .06, 1.4)) * waveMul;
-    let target = base * (pl.nitroT > 0 ? NITRO_MUL : 1);
+    let target = base * (pl.nitroT > 0 ? NITRO_MUL : fx.odT > 0 ? OD_MUL : 1);
     if (!pl.stopped) {
       const n = nextNode();
       const turning = pl.want && W.inB(n.i, n.j) && W.valid(n.i, n.j, pl.want);
       if (!turning && !(W.inB(n.i, n.j) && W.valid(n.i, n.j, pl.d))) target = Math.min(target, Math.sqrt(2 * 16 * n.dist) + .6);
     }
-    const v0 = pl.v, k = target > pl.v ? (pl.nitroT > 0 ? 10 : 6) : 5;
+    const v0 = pl.v, k = target > pl.v ? (pl.nitroT > 0 || fx.odT > 0 ? 10 : 6) : 5;
     pl.v += (target - pl.v) * (1 - Math.exp(-k * STEP));
     drive(pl.v * STEP);
     pl.acc += ((pl.v - v0) / STEP - pl.acc) * .15;
@@ -611,15 +794,32 @@
     }
   }
   function stepCops(live) {
+    const ghost = fx.ghostT > 0, immune = ghost || fx.safeT > 0;
     for (const c of cops) {
       c.ox = c.x; c.oz = c.z; c.pi = c.i; // pi: previous path index (visual interpolation only)
+      if (c.stun > 0) {
+        /* stalled (EMP / shield hit): frozen on its route, harmless; touching it just shoves it aside */
+        c.stun = Math.max(0, c.stun - STEP); c.v = 0; c.acc = 0; c.near = false;
+        const dd = Math.hypot(c.x - pl.x, c.z - pl.z);
+        if (c.stun === 0 && dd < 1.1) c.stun = .1;   // never wake up on top of the car
+        if (live && dd < HIT && !c.bumped && !ghost) {
+          c.bumped = true; const l = dd || 1; knock(c, (c.x - pl.x) / l * 2.6, (c.z - pl.z) / l * 2.6);
+          sparks.burst((c.x + pl.x) / 2, (c.z + pl.z) / 2, '#ffd9a0', 10, 2, 3, .5); au('tone', 140, .05, 'square', .04); shake = Math.max(shake, .1); buzz(10);
+        } else if (dd > NEAR_OUT) c.bumped = false;
+        continue;
+      }
       c.i += c.d; if (c.i >= c.n - 1) { c.i = c.n - 1; c.d = -1; } else if (c.i <= 0) { c.i = 0; c.d = 1; }
       c.x = c.px[c.i]; c.z = c.pz[c.i];
       const cv = Math.hypot(c.x - c.ox, c.z - c.oz) / STEP;
       if (c.v < 0) c.v = cv; c.acc += ((cv - c.v) / STEP - c.acc) * .15; c.v = cv;
       if (!live || st - c.born < c.grace) continue;
       const dd = Math.hypot(c.x - pl.x, c.z - pl.z);
-      if (dd < HIT) { bust(c); return; }
+      if (ghost) { c.near = false; continue; }    // no close-shave farming through cops while a ghost
+      if (dd < HIT) {
+        if (immune || fx.safeT > 0) continue;   // safeT re-read: a shield save earlier in this loop covers a 2nd cop too
+        if (fx.shield) { shieldSave(c); continue; }
+        bust(c); return;
+      }
       if (dd < NEAR) c.near = true;
       else if (c.near && dd > NEAR_OUT) { c.near = false; closeShave(c); }
     }
@@ -671,6 +871,7 @@
     stepPlayer();
     stepCops(true); if (state !== 'play') return;
     stepHeli();
+    stepPowerups();
     if (Math.hypot(item.x - pl.x, item.z - pl.z) < .58) { collect(); if (state !== 'play') return; }
     if (jewel) {
       jewel.t += STEP;
@@ -767,6 +968,7 @@
     loot.visible = ring.visible = false;
     jewel = null; jewelG.visible = jewelRing.visible = false;
     for (const c of cops) c.leaving = true;
+    clearPowerups();
     saveTut();
     if (lvl >= 0) {
       HT.save.stars[lvl] = Math.max(HT.save.stars[lvl] || 0, stars);
@@ -1029,7 +1231,7 @@
     const bdir = dirs[worst];
     dirs = dirs.filter((_, k) => k !== worst).map(d => ({ d, R: 0 }));
     if (dirs.length < 2 && bdir) dirs.push({ d: bdir, R: 1.15 }); // second unit pulls up behind the one that hit
-    const cand = cops.filter(c => c !== bc && !c.leaving && st - c.born >= c.grace && Math.hypot(c.x - px, c.z - pz) < 11);
+    const cand = cops.filter(c => c !== bc && !c.leaving && !(c.stun > 0) && st - c.born >= c.grace && Math.hypot(c.x - px, c.z - pz) < 11);
     let k = 0;
     const hx = M.NX * S / 2 + 1, hz = M.NZ * S / 2 + 1;
     for (const sl of dirs.slice(0, 3)) {
@@ -1098,6 +1300,29 @@
       const fx = Math.sin(hd), fz = Math.cos(hd);
       for (let q = 0, n = emitN(48, dt); q < n; q++) sparks.emit(x - fx * .45 + rand(-.06, .06), .16, z - fz * .45 + rand(-.06, .06), -fx * rand(.5, 1.5), rand(.2, .8), -fz * rand(.5, 1.5), Math.random() < .5 ? '#5ef0ff' : '#b8f8ff', rand(.25, .5));
       for (let q = 0, n = emitN(84, dt); q < n; q++) { const side = rand(-.9, .9); lines.emit(x + fz * side + fx * rand(-.2, 1.2), rand(.08, .6), z - fx * side + fz * rand(-.2, 1.2), fx, fz, rand(.4, .9), 7); }
+    } else if (fx.odT > 0 && state === 'play') {   // overdrive: orange exhaust flames + lighter speed lines
+      const fx_ = Math.sin(hd), fz = Math.cos(hd);
+      for (let q = 0, n = emitN(30, dt); q < n; q++) sparks.emit(x - fx_ * .45 + rand(-.06, .06), .15, z - fz * .45 + rand(-.06, .06), -fx_ * rand(.4, 1.2), rand(.2, .6), -fz * rand(.4, 1.2), Math.random() < .5 ? '#ff9a2a' : '#ffd27a', rand(.2, .4));
+      for (let q = 0, n = emitN(36, dt); q < n; q++) { const side = rand(-.9, .9); lines.emit(x + fz * side + fx_ * rand(-.2, 1.2), rand(.08, .6), z - fx_ * side + fz * rand(-.2, 1.2), fx_, fz, rand(.3, .7), 7); }
+    }
+    updateCarFx(dt);
+  }
+  /* active power-up looks on the player car: shield bubble, ghost fade, magnet pulse */
+  function updateCarFx(dt) {
+    if (!shieldG) return;
+    const live = state === 'play' || state === 'tutpause' || state === 'busting';
+    shieldG.visible = live && fx.shield;
+    if (shieldG.visible) { shieldWire.rotation.y += dt * .9; shieldWire.rotation.x += dt * .35; shieldMat.opacity = .15 + .03 * Math.sin(rt * 3); }
+    const gh = live && fx.ghostT > 0;
+    const want = gh ? .38 : live && fx.safeT > 0 ? 1 - .55 * clamp(fx.safeT / fx.safeMax, 0, 1) : 1;
+    carOp += (want - carOp) * expK(10, dt); if (Math.abs(carOp - want) < .005) carOp = want;
+    if (Math.abs(carOp - carOpSet) > .01 || (carOp === 1 && carOpSet !== 1)) { carCall(carModel, 'setOpacity', carOp); carOpSet = carOp; }
+    ghostGlow.visible = gh || carOp < .95;
+    if (ghostGlow.visible) ghostGlow.material.opacity = .5 * (1 - carOp) / .62;
+    magRing.visible = live && fx.magnetT > 0;
+    if (magRing.visible) {
+      const f = (rt * 1.1) % 1, fade = clamp(fx.magnetT / .6, 0, 1);
+      magRing.scale.setScalar(.55 + f * (MAG_R - .55)); magRing.material.opacity = .55 * (1 - f) * fade;
     }
   }
   /* cop paths are grid polylines with hard 90° corners: render them through a short moving average so units
@@ -1137,6 +1362,12 @@
         const dh = angTo(c.hd, Math.atan2(hx, hz)); c.hd += dh * expK(Math.abs(dh) > .5 ? 9 : 30, dt);
       }
       let hdR = c.hd;
+      if (c.kb && dt > 0) {   // shove offset (shield hit / bump): damped spring back onto its route
+        const K = c.kb, n = Math.min(8, Math.ceil(dt / SUB)), h = dt / n;
+        for (let q = 0; q < n; q++) { K.vx += (-49 * K.x - 8.4 * K.vx) * h; K.vz += (-49 * K.z - 8.4 * K.vz) * h; K.x += K.vx * h; K.z += K.vz * h; }
+        x += K.x; z += K.z;
+        if (Math.abs(K.x) + Math.abs(K.z) + Math.abs(K.vx) + Math.abs(K.vz) < 2e-3) c.kb = null;
+      }
       if (c.rb) {
         rbStep(c.rb, dt); x += c.rb.x; z += c.rb.z; hdR += c.rb.a; sp = Math.hypot(c.rb.vx, c.rb.vz);
         const rs = sp + Math.abs(c.rb.w) * .22;
@@ -1152,19 +1383,28 @@
       c.mesh.position.set(x, clamp(heave, -.03, .06), z);
       c.mesh.rotation.set(clamp(pitch, -.25, .25), hdR, clamp(roll, -.3, .3));
       carCall(c.mesh, 'tick', rt, dt, sp);
+      if (c.stun > 0) {   // EMP'd: light bar dead, wheels still, a few sparks crawling over the body
+        const u = c.mesh.userData;
+        if (u.sirR) { u.sirR.material.opacity = 0; u.sirB.material.opacity = 0; }
+        if (u.barR) { u.barR.color.setHex(0x3a0a0c); u.barB.color.setHex(0x0a1240); }
+        if (u.flashPool) u.flashPool.material.opacity = 0;
+        for (let q = 0, n = emitN(high() ? 9 : 4, dt); q < n; q++) sparks.emit(x + rand(-.2, .2), rand(.25, .45), z + rand(-.2, .2), rand(-.5, .5), rand(.6, 1.4), rand(-.5, .5), Math.random() < .6 ? PU.emp.color : '#ffffff', rand(.15, .3));
+      }
       const spawning = st - c.born < c.grace;
       let op = spawning ? .35 + .25 * Math.sin(rt * 20) : 1, lop = c.baseOp;
       if (spawning) lop = c.baseOp * (.6 + .6 * Math.abs(Math.sin(rt * 8)));
       if (c === highlightCop && state === 'tutpause') { lop = .45 + .35 * Math.abs(Math.sin(rt * 6)); op = 1; }
       if (c.leaving) { c.fade = (c.fade == null ? 1 : c.fade) - dt * 1.6; op = Math.max(0, c.fade); lop = c.baseOp * op; if (c.fade <= 0) { sparks.burst(c.x, c.z, c.color, 8, 1.5, 2, .5); removeCops([c]); continue; } }
       if (Math.abs(op - c.op) > .02 || (op === 1 && c.op !== 1)) { carCall(c.mesh, 'setOpacity', op); c.op = op; }
-      c.line.material.opacity = lop;
+      c.line.material.opacity = c.stun > 0 ? lop * .3 : lop;
       const lu = c.line.userData;
       if (c === highlightCop && state === 'tutpause') c.line.geometry.setDrawRange(0, Infinity);
       else { const k = lu.ki[clamp(c.i, 0, c.n - 1)], s0 = c.d > 0 ? Math.max(0, k - 1) : Math.max(0, k - ROUTE_AHEAD), s1 = c.d > 0 ? Math.min(lu.segs, k + ROUTE_AHEAD) : Math.min(lu.segs, k + 1); c.line.geometry.setDrawRange(s0 * 6, Math.max(0, s1 - s0) * 6); }
     }
   }
   function updateItems(dt) {
+    updatePickups(dt);
+    if (fx.magnetT > 0 && state === 'play') { magTrail(item, dt); magTrail(jewel, dt); }
     if (item && loot.visible) {
       item.t += dt;
       const s = Math.min(1, item.t * 4);
@@ -1188,6 +1428,23 @@
       jewelRing.geometry.setDrawRange(0, Math.ceil(left * 48) * 6);
       jewelRing.material.opacity = urgent ? .5 + .5 * Math.abs(Math.sin(rt * 12)) : .9;
       jewelG.userData.jg.material.opacity = urgent ? .5 + .5 * Math.abs(Math.sin(rt * 12)) : .9;
+    }
+  }
+  function magTrail(o, dt) {
+    if (!o || !o.mag) return;
+    const dx = carRoot.position.x - o.x, dz = carRoot.position.z - o.z, d = Math.hypot(dx, dz) || 1;
+    for (let q = 0, n = emitN(26, dt); q < n; q++) sparks.emit(o.x, rand(.2, .45), o.z, dx / d * rand(2, 4), rand(0, .4), dz / d * rand(2, 4), Math.random() < .6 ? PU.magnet.color : '#ffd0d8', rand(.15, .3));
+  }
+  function updatePickups(dt) {
+    for (const p of puSlots) {
+      if (!p.on) continue;
+      const s = Math.min(1, p.t * 4), pop = s * (1 + .3 * Math.sin(s * Math.PI)), out = clamp(PU_LIFE - p.t, 0, 1);
+      p.g.scale.setScalar(Math.max(.01, pop * (out < 1 ? ease(out) : 1)));
+      p.spin.rotation.y = Math.sin(rt * 2.4 + p.ph) * .55; p.tilt.position.y = .5 + Math.sin(rt * 3 + p.ph) * .06;
+      p.glow.material.opacity = .3 + .06 * Math.sin(rt * 4 + p.ph);
+      p.base.rotation.z += dt * 1.4;
+      /* last 4 s: the base ring tightens (no blinking) so a pickup about to vanish reads as urgent */
+      const late = clamp((PU_LIFE - p.t) / 4, 0, 1); p.base.scale.setScalar(.7 + .3 * late); p.base.material.opacity = .75 - .25 * (1 - late);
     }
   }
   function updateArrows() {
@@ -1228,6 +1485,7 @@
   }
   function pushHud() {
     if (!pl) return;
+    puHud.shield = fx.shield ? 1 : 0; puHud.emp = fx.empT / PU.emp.dur; puHud.ghost = fx.ghostT / PU.ghost.dur; puHud.magnet = fx.magnetT / PU.magnet.dur; puHud.overdrive = fx.odT / PU.overdrive.dur;
     const d = money - shown; shown = Math.abs(d) < 1 ? money : shown + d * Math.min(1, .16) + Math.sign(d);
     if ((d > 0 && shown > money) || (d < 0 && shown < money)) shown = money;
     const exit = item && item.kind === 'exit';
@@ -1239,7 +1497,7 @@
       money: Math.round(shown), heat, goal, goalExit: !!exit, mult: streak ? '×' + (streak + 1) + ' streak' : '',
       nitro: pl.nitroT > 0 ? pl.nitroT / NITRO_T : 1 - pl.cd / NITRO_CD, nitroActive: pl.nitroT > 0,
       label: lvl < 0 ? 'Endless · Record ' + HT.fmt(Math.max(HT.save.best || 0, money)) : 'Level ' + (lvl + 1) + ' · ' + L.name,
-      helicopter: !!(heli && heli.on)
+      helicopter: !!(heli && heli.on), pu: puHud
     });
   }
 
@@ -1248,7 +1506,7 @@
   function panOf(x, z) { if (!camera) return 0; panV.set(x, .3, z).project(camera); return clamp(panV.x, -1, 1) || 0; }
   function audioScene() {
     let best = null, bd = 1e9;
-    for (const c of cops) { if (c.leaving || st - c.born < c.grace) continue; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c; } }
+    for (const c of cops) { if (c.leaving || c.stun > 0 || st - c.born < c.grace) continue; const d = Math.hypot(c.x - pl.x, c.z - pl.z); if (d < bd) { bd = d; best = c; } }
     au('copNear', best ? bd : null, best ? panOf(best.x, best.z) : 0);
     if (heli && heli.on && heli.fade > 0) { const d = Math.hypot(heli.x - pl.x, heli.z - pl.z); au('chopper', heli.fade * (heli.spotted ? 1 : .45 + .4 * clamp(1 - d / 8, 0, 1)), panOf(heli.x, heli.z)); }
     else au('chopper', 0);
@@ -1406,6 +1664,16 @@
       else { g.fillStyle = col; g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? 1.8 : 4.2; g.lineTo(p[0] + Math.cos(a) * rr, p[1] + Math.sin(a) * rr); } g.closePath(); g.fill(); }
       g.shadowBlur = 0;
     }
+    /* power-ups: coloured disc with the kind's initial */
+    g.font = '800 6px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const q of puSlots) {
+      if (!q.on) continue;
+      const p = P(q.x, q.z), D = PU[q.type], r = 3.8 * clamp((PU_LIFE - q.t) / 1, .3, 1);
+      g.shadowColor = D.color; g.shadowBlur = 7; g.fillStyle = D.color; g.beginPath(); g.arc(p[0], p[1], r, 0, 6.2832); g.fill(); g.shadowBlur = 0;
+      g.strokeStyle = 'rgba(5,7,14,.8)'; g.lineWidth = .8; g.stroke();
+      g.fillStyle = '#070a12'; g.fillText(D.name[0], p[0], p[1] + .4);
+    }
+    g.textBaseline = 'alphabetic';
     if (jewel) { const p = P(jewel.x, jewel.z); g.shadowColor = '#ff6ad5'; g.shadowBlur = 8; g.fillStyle = '#ff9ae6'; g.beginPath(); g.moveTo(p[0], p[1] - 4); g.lineTo(p[0] + 3.5, p[1]); g.lineTo(p[0], p[1] + 4); g.lineTo(p[0] - 3.5, p[1]); g.closePath(); g.fill(); g.shadowBlur = 0; }
     /* cops: black-and-white cruisers with flashing bars */
     for (const c of cops) {
@@ -1477,10 +1745,12 @@
     if (cops.length) removeCops(cops.slice());
     if (sparks) { sparks.clear(); smoke.clear(); lines.clear(); skid.clear(); clearDebris(); }
     if (loot) loot.visible = ring.visible = jewelG.visible = jewelRing.visible = heliG.visible = false;
+    clearPowerups();
     jewel = null; item = null; state = 'idle'; timeScale = 1;
     au('setLayer', 1);
   }
 
   HT.game = { init, start, update, pause, resume, retry, quit, isPaused: () => paused, debug: () => ({ x: pl && pl.x, z: pl && pl.z, stopped: pl && pl.stopped, d: pl && pl.d, money, heists }),
-    _probe: () => ({ pl, cops, cam, camera, carRoot, carTilt, state, acc, shake, la }) };
+    _probe: () => ({ pl, cops, cam, camera, carRoot, carTilt, state, acc, shake, la, fx, puSlots, item, jewel, heists, money }),
+    _pu: { spawn: (type, x, z) => spawnPU(type, x == null ? null : { x, z }), bust: c => bust(c || cops[0]) } };
 })(window.HT);
