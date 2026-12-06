@@ -100,7 +100,7 @@
   }
   function spawn() {
     var top = stack[stack.length - 1], i = stack.length, s = (i >> 1) % 2 ? 1 : -1;
-    sl = { axis: i % 2, pos: s * R, dir: -s, w: top.w, d: top.d, i: i, mesh: slabMesh(top.w, top.d, i) };
+    sl = { axis: i % 2, pos: s * R, dir: -s, w: top.w, d: top.d, i: i, age: 0, mesh: slabMesh(top.w, top.d, i) };
     updSlider(0);
   }
   function blur() { try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {} }
@@ -142,8 +142,17 @@
     if (G.state !== 'paused') return;
     G.state = 'play'; S.ui.hideScreens(); S.audio.duck(false); blur();
   };
+  /* would dropping right now miss the tower completely? */
+  function wouldMiss() {
+    if (!sl) return false;
+    var top = stack[stack.length - 1], n = stack.length - 1, ax = sl.axis;
+    var c0 = ax ? top.z : top.x, s0 = ax ? top.d : top.w, c1 = c0 + sl.pos - (ax ? offZ(n) : offX(n));
+    return Math.abs(c1 - c0) >= s0;
+  }
   G.tap = function () {
-    if (G.state === 'play') drop();
+    // a fresh floor still sliding in from the edge: a tap that would throw it away entirely is an accidental
+    // double tap (second finger of a quick double tap lands just after the previous drop) - ignore it
+    if (G.state === 'play') { if (sl && sl.age < 0.6 && wouldMiss()) return; drop(); }
     else if (G.state === 'over' && !resultsShown && overT > 0.25) overT = 1.1;
     else if (G.state === 'over' && resultsShown && S.ui.current() === 'over') G.restart();
   };
@@ -180,7 +189,7 @@
   /* ---------- core mechanic ---------- */
   function updSlider(dt) {
     if (!sl) return;
-    sl.pos += sl.dir * speed() * dt;
+    sl.pos += sl.dir * speed() * dt; sl.age += dt;
     if (sl.pos > R) { sl.pos = R; sl.dir = -1; } else if (sl.pos < -R) { sl.pos = -R; sl.dir = 1; }
     var top = stack[stack.length - 1], n = stack.length - 1;
     sl.mesh.position.set(sl.axis ? top.x + offX(n) : top.x + sl.pos, yAt(sl.i), sl.axis ? top.z + sl.pos : top.z + offZ(n));
